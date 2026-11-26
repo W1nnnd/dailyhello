@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { TOKEN_KEY } from "../api/client";
@@ -114,4 +114,12 @@ test("the sign-in page shows the centre's day, with the morning check-in first",
   const day = await screen.findByRole("region", { name: "Every day at the centre" });
   const times = Array.from(day.querySelectorAll("dt")).map((dt) => dt.textContent);
   expect(times).toEqual(["07:00 to 10:00", "10:30", "12:00 to 13:00", "15:30", "18:00 to 19:00"]);
+});
+
+test("the email tab shows a short label on narrow screens but keeps its full name", async () => {
+  mockApi({});
+  renderLogin("/login?mode=senior");
+  const tab = screen.getByRole("button", { name: "Staff, volunteers, family and donors" });
+  expect(within(tab).getByText("Staff and others")).toBeInTheDocument();
+  expect(within(tab).getByText("Staff, volunteers, family and donors")).toBeInTheDocument();
 });

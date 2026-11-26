@@ -1,0 +1,170 @@
+/* DailyHello tokens: custom properties only. Values from the DailyHello design system
+   (.superpowers/sdd/开发计划/design-system.md); type is Inter. Two densities share them:
+   .staff/.member/.public use the source scale, .senior scales it up (22px body, 56px targets). */
+
+:root {
+  /* Colour: primary */
+  --color-primary: #5645d4; /* the one main action on a screen */
+  --color-primary-pressed: #4534b3;
+  --color-primary-deep: #3a2a99;
+  --color-on-primary: #ffffff;
+  /* Colour: links */
+  --color-link-blue: #0075de; /* inline links on white only (4.57:1) */
+  --color-link-blue-pressed: #005bab;
+  /* Colour: brand */
+  --color-brand-orange: #dd5b00;
+  --color-brand-orange-deep: #793400;
+  --color-brand-pink: #ff64c8;
+  --color-brand-purple-800: #391c57;
+  --color-brand-teal: #2a9d99;
+  --color-brand-green: #1aae39;
+  --color-brand-yellow: #f5d75e;
+  /* Colour: tints */
+  --color-tint-peach: #ffe8d4;
+  --color-tint-rose: #fde0ec;
+  --color-tint-mint: #d9f3e1;
+  --color-tint-lavender: #e6e0f5;
+  --color-tint-sky: #dcecfa;
+  --color-tint-yellow: #fef7d6;
+  --color-tint-yellow-bold: #f9e79f;
+  --color-tint-cream: #f8f5e8;
+  --color-tint-gray: #f0eeec;
+  /* Colour: surfaces */
+  --color-canvas: #ffffff;
+  --color-surface: #f6f5f4;
+  --color-surface-soft: #fafaf9;
+  --color-hairline: #e5e3df;
+  --color-hairline-soft: #ede9e4;
+  --color-hairline-strong: #c8c4be;
+  /* Colour: text */
+  --color-ink: #1a1a1a;
+  --color-charcoal: #37352f;
+  --color-slate: #5d5b54;
+  --color-steel: #787671;
+  --color-stone: #a4a097;
+  --color-muted: #bbb8b1;
+  /* Colour: semantic */
+  --color-success: #1aae39;
+  --color-warning: #dd5b00;
+  --color-error: #e03131;
+
+  /* Care states: pastel tint with deep text, 4.5:1 or better (design-system.md §5; darkened where the source fell short) */
+  --state-ok-bg: var(--color-tint-mint); /* checked in, done, delivered */
+  --state-ok-ink: #157a2c; /* brand-green darkened: 4.64:1 on mint */
+  --state-waiting-bg: var(--color-tint-sky); /* waiting, to sign, open */
+  --state-waiting-ink: var(--color-link-blue-pressed); /* 5.65:1 */
+  --state-family-bg: var(--color-tint-peach); /* family alerted, near expiry, late */
+  --state-family-ink: var(--color-brand-orange-deep); /* 7.70:1 */
+  --state-centre-bg: var(--color-tint-rose); /* centre alerted, overdue, failed, expired */
+  --state-centre-ink: #b02525; /* error darkened: 5.43:1 on rose */
+  --state-away-bg: var(--color-tint-gray); /* away, cancelled, closed */
+  --state-away-ink: var(--color-slate); /* 5.87:1 */
+  --state-urgent-bg: var(--color-tint-yellow-bold); /* the one most urgent banner on a screen */
+  --state-urgent-ink: var(--color-ink); /* 14.06:1 */
+
+  /* Accessibility overrides */
+  --color-control-line: var(--color-steel); /* input edges need 3:1 on white; hairline-strong is 1.74:1 */
+
+  --color-ink-deep: #000000; /* pill-tab-active and button-dark */
+  --color-on-dark: #ffffff;
+
+  /* Type */
+  --font-sans: "Inter", -apple-system, system-ui, "Segoe UI", Helvetica, sans-serif;
+  --font-size-heading-1: 48px;
+  --font-size-heading-2: 36px;
+  --font-size-heading-3: 28px;
+  --font-size-heading-4: 22px;
+  --font-size-heading-5: 18px;
+  --font-size-subtitle: 18px;
+  --font-size-body-md: 16px;
+  --font-size-body-sm: 14px;
+  --font-size-caption: 13px;
+  --font-size-button-md: 14px;
+  --font-size-senior-body: 22px; /* senior adaptation: body at least 20px */
+  --font-size-senior-small: 20px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px; /* buttons, inputs */
+  --radius-lg: 12px; /* cards */
+  --radius-xl: 16px;
+  --radius-xxl: 20px;
+  --radius-full: 9999px; /* badges and pill tabs only */
+
+  /* Spacing, 4px base */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 20px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --space-xxxl: 40px;
+  --space-section-sm: 48px;
+  --space-section: 64px;
+
+  /* Elevation: flat by default */
+  --shadow-1: rgba(15, 15, 15, 0.04) 0 1px 2px;
+  --shadow-2: rgba(15, 15, 15, 0.08) 0 4px 12px;
+  --shadow-modal: rgba(15, 15, 15, 0.16) 0 16px 48px -8px;
+
+  /* Layout */
+  --column: 1100px;
+  --gutter: var(--space-xxl);
+  --bar-height: 64px;
+  --motion: 160ms ease;
+}
+
+/* Densities. Each class sets its own sizes, so the senior sign-in grows inside the public shell. */
+.public,
+.member,
+.staff {
+  --text-greeting: var(--font-size-heading-1);
+  --lh-greeting: 1.15;
+  --text-h1: var(--font-size-heading-3);
+  --lh-h1: 1.25;
+  --text-h2: var(--font-size-heading-5);
+  --lh-h2: 1.4;
+  --text-subtitle: var(--font-size-subtitle);
+  --text-body: var(--font-size-body-md);
+  --lh-body: 1.55;
+  --text-small: var(--font-size-body-sm);
+  --lh-small: 1.5;
+  --text-button: var(--font-size-button-md);
+  --control-height: 44px;
+  --button-height: 44px;
+}
+.senior {
+  --text-greeting: var(--font-size-heading-1);
+  --lh-greeting: 1.15;
+  --text-h1: var(--font-size-heading-2);
+  --lh-h1: 1.2;
+  --text-h2: var(--font-size-heading-3);
+  --lh-h2: 1.25;
+  --text-subtitle: var(--font-size-senior-body);
+  --text-body: var(--font-size-senior-body);
+  --lh-body: 1.45;
+  --text-small: var(--font-size-senior-small);
+  --lh-small: 1.4;
+  --text-button: var(--font-size-senior-body);
+  --control-height: 56px;
+  --button-height: 56px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: var(--space-md);
+  }
+  .public,
+  .member,
+  .staff {
+    --text-greeting: var(--font-size-heading-2);
+    --lh-greeting: 1.2;
+  }
+  .senior {
+    --text-greeting: var(--font-size-heading-2);
+    --lh-greeting: 1.2;
+    --text-h1: var(--font-size-heading-3);
+  }
+}

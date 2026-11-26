@@ -98,8 +98,17 @@ export default function LoginPage() {
       <div className="auth-grid">
         <section className="card auth-panel" aria-label="Sign in">
           <div className="pill-tabs mode-switch" role="group" aria-label="Who is signing in">
-            <button type="button" data-mode="email" aria-pressed={mode === "email"} onClick={() => choose("email")}>
-              Staff, volunteers, family and donors
+            <button
+              type="button"
+              data-mode="email"
+              aria-label="Staff, volunteers, family and donors"
+              aria-pressed={mode === "email"}
+              onClick={() => choose("email")}
+            >
+              <span className="label-full">Staff, volunteers, family and donors</span>
+              <span className="label-short" aria-hidden="true">
+                Staff and others
+              </span>
             </button>
             <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
               Seniors

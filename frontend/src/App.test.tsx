@@ -210,3 +210,12 @@ test("on a phone the staff menu opens and closes the navigation", async () => {
   expect(await screen.findByRole("heading", { name: "Stock" })).toBeInTheDocument();
   expect(menu).toHaveAttribute("aria-expanded", "false");
 });
+
+test("while a stored session is being checked, the signed-out layout never shows", async () => {
+  sessionStorage.setItem(TOKEN_KEY, "token");
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {}))); // /api/auth/me has not answered yet
+  const { container } = renderAt("/staff");
+  expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  expect(container.querySelector(".public")).toBeNull();
+  expect(screen.queryByRole("link", { name: "DailyHello" })).not.toBeInTheDocument();
+});

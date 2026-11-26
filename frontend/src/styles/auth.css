@@ -1,0 +1,109 @@
+/* Sign in and register: the greeting, then the form card and a tonal side panel on the 12-column grid
+   (a 7 + 5 row is 635 + 16 + 449 = 1100; a 6 + 6 row in senior mode). */
+
+/* ---------- sign in and register: the greeting, then the form card and a tonal panel ---------- */
+.greeting {
+  margin-bottom: var(--space-section-sm);
+}
+.hello {
+  font-size: var(--text-greeting);
+  line-height: var(--lh-greeting);
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.greeting .sub {
+  font-size: var(--text-subtitle);
+  line-height: 1.5;
+}
+/* The two blocks share a bottom edge: the side panel's rows share out the height the form needs. */
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+.auth-panel {
+  grid-column: span 7;
+}
+.side-panel {
+  grid-column: span 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.side-panel .schedule {
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+.side-panel .schedule-row {
+  align-content: center; /* the row sits in the middle of its share of the height */
+  align-items: baseline; /* term and value share a first baseline */
+}
+@media (min-width: 1025px) {
+  .auth.senior .auth-panel,
+  .auth.senior .side-panel {
+    grid-column: span 6; /* the larger type needs the side panel wider, so the two end level */
+  }
+  .auth.senior .pill-tabs {
+    flex-direction: column; /* at senior size the two options do not share a 6-column line */
+  }
+}
+
+.mode-switch {
+  margin-bottom: var(--space-xl);
+}
+.mode-switch .label-short {
+  display: none;
+}
+
+.phone-input {
+  display: flex;
+}
+.phone-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-control-line);
+  border-right: 0;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 500;
+}
+.phone-input input {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.pin {
+  letter-spacing: 0.4em;
+}
+.auth-foot {
+  color: var(--color-slate);
+}
+
+.auth-panel .form .btn-primary {
+  justify-self: start;
+}
+.senior .auth-panel .form .btn-primary {
+  justify-self: stretch;
+}
+
+@media (max-width: 1024px) {
+  .auth-panel,
+  .side-panel {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 640px) {
+  .greeting {
+    margin-bottom: var(--space-xxl);
+  }
+  /* On a phone the two options stack, full width, instead of one wrapping under the other. */
+  .pill-tabs {
+    flex-direction: column;
+  }
+  /* Narrow screens show the email option's short label; its accessible name stays the full wording. */
+  .mode-switch .label-full {
+    display: none;
+  }
+  .mode-switch .label-short {
+    display: inline;
+  }
+}

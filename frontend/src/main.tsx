@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 
 import { TOKEN_KEY } from "./api/client";
 import App from "./App";
-import "./styles.css";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/auth.css";
 
 // Development only (dropped from production builds): `?devtoken=<token>` signs this tab in, so the design
 // inspector can open screens behind the login. The token is removed from the address bar at once.

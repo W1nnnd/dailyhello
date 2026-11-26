@@ -17,9 +17,9 @@ const STAFF_NAV: [string, string][] = [
   ["Activity", "/staff/audit"],
 ];
 
-/** The scale for the signed-in role: big for seniors, the design system's own scale for everyone else. */
-function scaleFor(role: Role | undefined): string {
-  if (role === "senior") return "senior";
+/** The scale: big for seniors (signed in, or on the senior sign-in), the design system's own for everyone else. */
+function scaleFor(role: Role | undefined, seniorSignIn: boolean): string {
+  if (role === "senior" || (!role && seniorSignIn)) return "senior";
   if (role === "staff") return "staff";
   return role ? "member" : "public";
 }
@@ -38,7 +38,7 @@ function useCentreName(user: UserOut | null): string | null {
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const role = user?.role;
@@ -47,6 +47,24 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]); // a chosen page closes the collapsed menu
+
+  const seniorSignIn = location.pathname === "/login" && new URLSearchParams(location.search).get("mode") === "senior";
+
+  // A stored session is still being checked: an empty bar, never a flash of the signed-out page.
+  if (loading) {
+    return (
+      <div className="shell member" aria-busy="true">
+        <header className="topbar">
+          <div className="topbar-inner" />
+        </header>
+        <main className="column">
+          <p className="loading" role="status">
+            Loading…
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   function signOut() {
     const to = loginPathFor(role ? [role] : []);
@@ -62,7 +80,7 @@ export default function Layout() {
   );
 
   return (
-    <div className={`shell ${scaleFor(role)} ${menuOpen ? "menu-open" : ""}`}>
+    <div className={`shell ${scaleFor(role, seniorSignIn)} ${menuOpen ? "menu-open" : ""}`}>
       {user && role ? (
         <header className="topbar">
           <div className="topbar-inner">
@@ -100,7 +118,7 @@ export default function Layout() {
           {isStaff && <DemoClock />}
         </header>
       ) : null}
-      <main className="column">
+      <main className={user ? "column" : "column column-public"}>
         {!user && <div className="column-brand">{wordmark}</div>}
         <Outlet />
       </main>
