@@ -1,0 +1,703 @@
+/* Staff pages: the today board, the follow-up panel and the tasks page. Dense tables at body-sm (14px), reading
+   text at 16px, 40-44px controls, 8px control corners, 12px cards; pills only for the tab row.
+   The page sits in the shell's 1100px column, so the title, the strip and the tables share the top bar's two
+   edges. With the follow-up panel open the board narrows from the right: 1100 = 716 + 24 + 360. */
+
+.staff-page {
+  display: grid;
+  gap: var(--space-xl);
+}
+.staff-page .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.staff-stack {
+  display: grid;
+  gap: var(--space-md);
+}
+.staff-retry {
+  justify-self: start;
+}
+.staff-page .loading {
+  padding: var(--space-md) 0;
+}
+.staff-page .dash {
+  color: var(--color-slate);
+}
+
+/* ---------- the title row ---------- */
+.staff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-xl);
+}
+.staff-answer {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+.staff-answer h1 {
+  text-wrap: balance;
+}
+.staff-answer h1:focus {
+  outline: none; /* takes focus only when a closed case's row button has gone; not a control */
+}
+.staff-answer-rest {
+  color: var(--color-charcoal);
+  font-size: var(--font-size-subtitle);
+  line-height: 1.5;
+}
+.staff-stamp {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the summary strip: one container split by hairlines, label over value ---------- */
+.strip {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-hairline); /* shows through the 1px gaps as the dividers */
+  list-style: none;
+}
+.strip-cell {
+  display: grid;
+  gap: var(--space-xxs);
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--color-canvas);
+}
+.strip-label {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+.strip-value {
+  color: var(--color-ink);
+  font-size: var(--font-size-heading-4);
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.strip-alert .strip-value,
+.strip-alert .strip-label {
+  color: var(--state-centre-ink);
+}
+
+/* ---------- dense staff tables ---------- */
+.staff-table {
+  table-layout: auto;
+}
+.staff-table th,
+.staff-table td {
+  padding: var(--space-sm) var(--space-md);
+  vertical-align: middle;
+  line-height: var(--lh-small);
+}
+.staff-table thead th {
+  padding-top: var(--space-xs);
+  padding-bottom: var(--space-xs);
+}
+.staff-table tbody th {
+  border-bottom: 1px solid var(--color-hairline-soft);
+  color: var(--color-ink);
+  font-size: var(--font-size-body-sm);
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+}
+.staff-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.staff-table .badge {
+  line-height: 24px;
+}
+.staff-table .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+.col-action {
+  width: 1%;
+  text-align: right;
+}
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 500;
+}
+.stage-centre {
+  color: var(--state-centre-ink);
+}
+.stage-family {
+  color: var(--state-family-ink);
+}
+.deliveries {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+/* The one most urgent row: the centre is alerted. Rose tint, and its chip turns white so it still reads as a chip. */
+.board .row-centre > * {
+  background: var(--state-centre-bg);
+}
+.board .row-centre .badge {
+  background: var(--color-canvas);
+}
+.board .row-centre:first-child > :first-child {
+  border-top-left-radius: calc(var(--radius-md) - 1px);
+}
+.board .row-centre:first-child > :last-child {
+  border-top-right-radius: calc(var(--radius-md) - 1px);
+}
+.board .row-selected:not(.row-centre) > * {
+  background: var(--color-surface);
+}
+/* One pitch for every row, with or without a button: 40px control + 2 x 8px, or a 24px chip + 2 x 16px. */
+.board tbody th,
+.board tbody td {
+  height: 56px;
+  padding-top: var(--space-xs);
+  padding-bottom: var(--space-xs);
+}
+/* Fixed columns, so a refresh that changes a word never shifts the board. With the panel open the board is
+   716px: the deliveries column folds away while one case is worked, and the case column takes the rest. */
+@media (min-width: 1025px) {
+  .board {
+    table-layout: fixed;
+  }
+  .board .col-name {
+    width: 200px;
+  }
+  .board .col-checkin {
+    width: 168px;
+    white-space: nowrap;
+  }
+  .board .col-stage {
+    width: 248px;
+  }
+  .board .col-action {
+    width: 164px;
+  }
+  .has-panel .board .col-name {
+    width: 176px;
+  }
+  .has-panel .board .col-stage {
+    width: auto;
+  }
+  .has-panel .board .col-deliveries {
+    display: none;
+  }
+}
+
+/* ---------- the board beside its panel ---------- */
+.board-layout {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+.board-main {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+@media (min-width: 1025px) {
+  .board-layout.has-panel {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+/* ---------- the follow-up panel ---------- */
+.case-panel {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-xl);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--lh-small);
+}
+@media (min-width: 1025px) {
+  .case-panel {
+    position: sticky;
+    top: var(--space-md);
+    max-height: calc(100vh - 2 * var(--space-md));
+    overflow-y: auto;
+  }
+}
+.case-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.case-title {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+.case-label {
+  margin: 0;
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.case-title h2 {
+  font-size: var(--font-size-heading-4);
+  line-height: 1.3;
+}
+.case-title h2:focus,
+.case-title h2:focus-visible {
+  outline: none; /* focus lands here when the panel opens, for keyboard and screen readers; it is not a control */
+}
+.case-close {
+  flex: none;
+  margin-right: calc(-1 * var(--space-sm)); /* the label, not the hover box, sits on the panel's inner edge */
+}
+.case-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+.case-status .badge {
+  line-height: 24px;
+}
+.case-status .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+.case-day {
+  color: var(--color-slate);
+}
+.case-section {
+  display: grid;
+  gap: var(--space-sm);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.case-facts {
+  display: grid;
+  gap: var(--space-xs);
+}
+.case-facts > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.case-facts dt {
+  color: var(--color-slate);
+}
+.case-facts a {
+  font-variant-numeric: tabular-nums;
+}
+.case-contacts {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.case-contacts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-xs);
+}
+.case-panel .care-note {
+  padding: var(--space-sm) var(--space-md);
+}
+.case-panel .care-note .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px; /* centred on the first line of 14/21 text */
+}
+.case-steps {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.case-steps li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.case-steps-dated li {
+  grid-template-columns: 96px minmax(0, 1fr); /* "27 Nov 11:06" on one line */
+}
+.case-steps time {
+  color: var(--color-slate);
+  white-space: nowrap;
+}
+.case-step-text {
+  display: grid;
+}
+.case-step-note {
+  color: var(--color-slate);
+}
+.case-actions {
+  gap: var(--space-md);
+}
+.case-send {
+  display: grid;
+  gap: var(--space-xs);
+}
+.case-send-row {
+  display: flex;
+  gap: var(--space-xs);
+}
+.case-send-row select {
+  flex: 1;
+  min-width: 0;
+}
+.case-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-xs);
+}
+.case-closing {
+  display: grid;
+  gap: var(--space-md);
+}
+.case-closing .answers {
+  display: grid;
+  gap: var(--space-xs);
+}
+.case-closing .answer {
+  font-weight: 400;
+}
+.case-closing textarea {
+  min-height: 88px;
+}
+.case-outcome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  font-weight: 500;
+}
+.case-dismiss {
+  justify-self: start;
+}
+
+/* Below 1024px the panel is a full-width sheet over the board. */
+@media (max-width: 1024px) {
+  .case-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    align-content: start;
+    overflow-y: auto;
+    padding: var(--space-xl) var(--gutter);
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* ---------- the tab row ---------- */
+.tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.tab {
+  min-height: 40px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-full);
+  background: var(--color-canvas);
+  color: var(--color-slate);
+  font: inherit;
+  font-size: var(--font-size-button-md);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--motion), color var(--motion), border-color var(--motion);
+}
+.tab:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.tab[aria-selected="true"] {
+  border-color: var(--color-ink-deep);
+  background: var(--color-ink-deep);
+  color: var(--color-on-dark);
+}
+
+/* ---------- the tasks table ---------- */
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+.tasks .col-kind,
+.tasks .col-status {
+  width: 1%;
+  white-space: nowrap;
+}
+.tasks .col-when,
+.tasks tbody .col-name {
+  white-space: nowrap;
+}
+.tasks .col-what {
+  text-wrap: pretty;
+}
+.tasks .col-when,
+.tasks .col-status {
+  font-variant-numeric: tabular-nums;
+}
+.col-when .stage,
+.task-reason {
+  display: flex;
+  margin-top: var(--space-xxs);
+}
+.task-reason {
+  max-width: 24ch;
+  color: var(--color-slate);
+  white-space: normal;
+}
+.tasks .col-volunteer {
+  width: 264px;
+}
+/* The select, Assign and (when changing) Cancel on one line; an error under them */
+.assign {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: start; /* free space stays empty; it is never shared into the buttons */
+  gap: var(--space-xs);
+}
+.assign select {
+  min-height: 40px; /* one height with the 40px row buttons */
+  font-size: var(--font-size-body-sm);
+}
+.assign-error {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--state-centre-ink);
+  font-weight: 500;
+}
+.volunteer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 168px;
+  white-space: nowrap;
+}
+.btn.quiet {
+  color: var(--color-slate);
+}
+.btn.quiet:hover {
+  color: var(--color-ink);
+}
+
+/* ---------- designed empty state: keeps the table's frame ---------- */
+.staff-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxxl) var(--space-xl);
+  border: 1px dashed var(--color-hairline-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+.staff-empty-icon {
+  display: flex;
+  margin-bottom: var(--space-xxs);
+  color: var(--color-slate);
+}
+.staff-page .staff-empty-icon .icon {
+  width: 32px;
+  height: 32px;
+}
+.staff-empty-title {
+  font-weight: 600;
+}
+.staff-empty-text {
+  max-width: 44ch;
+  text-wrap: balance;
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+}
+
+/* ---------- tablet: the strip in three columns ---------- */
+@media (max-width: 1024px) {
+  .strip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .strip-cell:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+  .strip-cell:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
+}
+
+/* ---------- phone: the strip in two columns, the volunteer select full width ---------- */
+@media (max-width: 640px) {
+  .tasks .assign {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+  }
+  .strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strip-cell:last-child:nth-child(3n + 1),
+  .strip-cell:last-child:nth-child(3n + 2) {
+    grid-column: auto;
+  }
+  .strip-cell:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .strip-cell {
+    padding: var(--space-sm) var(--space-md);
+  }
+}
+
+/* ---------- 1024px and below: tables become stacked rows (the tablet band and the phone) ---------- */
+@media (max-width: 1024px) {
+  .staff-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .staff-table,
+  .staff-table tbody {
+    display: block;
+  }
+  .staff-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .staff-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .staff-table tbody th,
+  .staff-table tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .staff-table .is-empty {
+    display: none;
+  }
+  /* the board: the name with the action on its right, then the chip, the case and the deliveries under it */
+  .board tbody th,
+  .board tbody td {
+    height: auto;
+    grid-column: 1;
+  }
+  .board tbody th.col-name {
+    align-self: center;
+  }
+  .board .row-centre {
+    background: var(--state-centre-bg);
+  }
+  .board .row-centre > * {
+    background: none;
+  }
+  .board .row-selected:not(.row-centre) {
+    background: var(--color-surface);
+  }
+  .board .row-selected:not(.row-centre) > * {
+    background: none;
+  }
+  .board .col-name,
+  .board .col-checkin {
+    width: auto;
+  }
+  .board tbody td.col-action {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .row-actions .btn-small {
+    min-height: 44px;
+  }
+  /* the tasks: kind and status, then who, what, when and the volunteer */
+  .tasks tbody tr {
+    grid-template-areas: "kind status" "name name" "what what" "when when" "volunteer volunteer";
+  }
+  .tasks .col-kind,
+  .tasks .col-status,
+  .tasks .col-volunteer {
+    width: auto;
+  }
+  .tasks .col-kind {
+    grid-area: kind;
+  }
+  .tasks .col-status {
+    grid-area: status;
+    display: grid;
+    justify-items: end;
+    white-space: normal;
+  }
+  .tasks .col-name {
+    grid-area: name;
+    white-space: normal;
+  }
+  .tasks .col-what {
+    grid-area: what;
+    color: var(--color-charcoal);
+  }
+  .tasks .col-when {
+    grid-area: when;
+  }
+  .tasks .col-volunteer {
+    grid-area: volunteer;
+  }
+  .tasks .col-volunteer {
+    width: auto;
+  }
+  .assign {
+    grid-template-columns: minmax(0, 320px);
+  }
+  .assign select {
+    min-height: 44px;
+  }
+  .assign .btn-small {
+    min-height: 44px;
+  }
+  .volunteer {
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .task-reason {
+    max-width: none;
+    text-align: right;
+  }
+}

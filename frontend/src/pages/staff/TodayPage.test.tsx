@@ -1,0 +1,421 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import type {
+  DemoClockOut,
+  EscalationDetailOut,
+  SeniorDetailOut,
+  StaffUserOut,
+  TodayRow,
+  UserOut,
+} from "../../api/types";
+import { renderAt, signedInAs } from "../../test/app";
+import { reply, requestsTo } from "../../test/mockApi";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const STAFF: UserOut = { id: 1, name: "Nur Aisyah", role: "staff", centre_id: 1 };
+
+/** "10:01" → the UTC instant of that Singapore time on 1 Dec 2026. */
+function sgt(hhmm: string, day = 1): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(Date.UTC(2026, 11, day, h - 8, m)).toISOString();
+}
+
+function row(name: string, id: number, fields: Partial<TodayRow> = {}): TodayRow {
+  return {
+    senior_id: id,
+    name,
+    state: "CHECKED_IN",
+    checked_in_at: sgt("07:42"),
+    escalation_id: null,
+    escalation_stage: null,
+    unclosed_earlier: 0,
+    meals: [],
+    goods: [],
+    overdue_deliveries: 0,
+    family_asked_at: null,
+    centre_alerted_at: null,
+    ...fields,
+  };
+}
+
+const LIM_CENTRE = row("Lim Boon Huat", 355, {
+  state: "CENTRE_ALERTED",
+  checked_in_at: null,
+  escalation_id: 97,
+  escalation_stage: "centre",
+  family_asked_at: sgt("10:01"),
+  centre_alerted_at: sgt("11:01"),
+});
+const LIM_FAMILY = { ...LIM_CENTRE, state: "FAMILY_ALERTED" as const, escalation_stage: "family" as const, centre_alerted_at: null };
+const RAJAN = row("Rajan Pillai", 357, { checked_in_at: sgt("07:17"), escalation_id: 96, unclosed_earlier: 1 });
+const TAN_WAITING = row("Tan Ah Mei", 354, { state: "WAITING", checked_in_at: null });
+const LIM_WAITING = row("Lim Boon Huat", 355, { state: "WAITING", checked_in_at: null });
+const GOH = row("Goh Kim Seng", 360, {
+  checked_in_at: sgt("07:42"),
+  meals: [
+    {
+      meal: "lunch",
+      dish_name: "Fish porridge",
+      stall_name: "Ah Lim Stall",
+      window_start: sgt("12:00"),
+      window_end: sgt("13:00"),
+      status: "placed",
+    },
+  ],
+  goods: [{ category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
+  overdue_deliveries: 1,
+});
+const CHEN_AWAY = row("Chen Mei Hua", 358, { state: "AWAY", checked_in_at: null });
+const HAL_CLOSED = row("Hal Closed", 362, { state: "CLOSED", checked_in_at: null, escalation_id: 90 });
+
+const MORNING = [RAJAN, LIM_WAITING, TAN_WAITING, GOH, CHEN_AWAY];
+const ELEVEN = [LIM_CENTRE, RAJAN, GOH, CHEN_AWAY];
+
+const CLOCK: DemoClockOut = { now: sgt("11:01"), offset_minutes: 181, is_demo: true };
+
+const LIM: SeniorDetailOut = {
+  id: 355,
+  name: "Lim Boon Huat",
+  phone: "+6580000002",
+  address: "Blk 79 Redhill Lane, #08-03",
+  x: 26000,
+  y: 30000,
+  checkin_start: "07:00:00",
+  checkin_end: "10:00:00",
+  diet_flags: [],
+  weekly_meal_credit_cents: 3000,
+  consent_at: sgt("09:00", 2),
+  staff_notes: null,
+  care_note: "Ring the bell and wait; he walks slowly",
+  contacts: [{ family_id: 20, family_name: "Lim Mei Ling", priority: 1 }],
+};
+
+const CASE: EscalationDetailOut = {
+  id: 97,
+  senior_id: 355,
+  senior_name: "Lim Boon Huat",
+  day: "2026-12-01",
+  opened_at: sgt("10:01"),
+  family_contact_name: "Lim Mei Ling",
+  family_notified_at: sgt("10:01"),
+  family_reply: null,
+  family_reply_at: null,
+  centre_alerted_at: sgt("11:01"),
+  closed_at: null,
+  outcome: null,
+  note: null,
+  visits: [],
+};
+const VISITING: EscalationDetailOut = {
+  ...CASE,
+  visits: [
+    {
+      id: 400,
+      volunteer_name: "Ahmad Ismail",
+      status: "assigned",
+      window_end: sgt("13:05"),
+      completed_at: null,
+      seen_well: null,
+      note: null,
+    },
+  ],
+};
+const CLOSED: EscalationDetailOut = {
+  ...VISITING,
+  visits: [{ ...VISITING.visits[0], status: "done", completed_at: sgt("11:40"), seen_well: true, note: "Phone battery was flat" }],
+  closed_at: sgt("11:40"),
+  outcome: "volunteer_seen_well",
+};
+
+const VOLUNTEERS: StaffUserOut[] = [
+  { id: 340, name: "Ahmad Ismail", email: "ahmad@example.com", role: "volunteer" }, // taste-skill-ignore: spec §11 uses example.com addresses
+  { id: 341, name: "Ong Wei Jie", email: "weijie@example.com", role: "volunteer" }, // taste-skill-ignore: spec §11 uses example.com addresses
+];
+
+function board(rows: () => TodayRow[], routes: Record<string, unknown> = {}) {
+  return signedInAs(STAFF, {
+    "GET /api/today": () => ({ rows: rows() }),
+    "GET /api/demo-clock": CLOCK,
+    "GET /api/seniors/355": LIM,
+    "GET /api/users?role=volunteer": VOLUNTEERS,
+    "GET /api/escalations/97": CASE,
+    ...routes,
+  });
+}
+
+function main() {
+  return within(screen.getByRole("main"));
+}
+
+async function boardRows() {
+  const table = await main().findByRole("table", { name: "Today's seniors" });
+  return within(table).getAllByRole("row").slice(1); // the first row is the header
+}
+
+async function rowOf(name: string) {
+  const rows = await boardRows();
+  const found = rows.find((r) => within(r).queryByText(name, { selector: "th *, th" }));
+  if (!found) throw new Error(`No row for ${name}`);
+  return found;
+}
+
+async function openPanel() {
+  const lim = await rowOf("Lim Boon Huat");
+  await userEvent.click(within(lim).getByRole("button", { name: "Follow up" }));
+  return within(await screen.findByRole("region", { name: "Follow up: Lim Boon Huat" }));
+}
+
+// --- the board ---------------------------------------------------------------------------------------------------
+
+test("the board puts centre-alerted seniors first, tinted red with words, with Send a visit and Close with outcome", async () => {
+  board(() => ELEVEN);
+  renderAt("/staff");
+  const [first] = await boardRows();
+  expect(first).toHaveTextContent("Lim Boon Huat");
+  expect(first).toHaveClass("row-centre");
+  expect(within(first).getByText("No check-in")).toHaveClass("state-centre");
+  expect(first).toHaveTextContent("Centre alerted at 11:01");
+
+  const panel = await openPanel();
+  expect(await panel.findByRole("button", { name: "Send" })).toBeInTheDocument();
+  expect(panel.getByRole("combobox", { name: "Send a visit" })).toBeInTheDocument();
+  expect(panel.getByRole("button", { name: "Close with outcome" })).toBeInTheDocument();
+});
+
+test.each([
+  ["the morning", MORNING, "1 senior needs follow-up now", "2 have not checked in yet"],
+  ["11:01", [LIM_CENTRE, { ...RAJAN }, { ...LIM_FAMILY, senior_id: 400, name: "Wong Siew Lan" }, CHEN_AWAY],
+    "2 seniors need follow-up now", "1 family is being asked"],
+  ["10:01", [LIM_FAMILY, { ...LIM_FAMILY, senior_id: 354, name: "Tan Ah Mei" }, GOH],
+    "No one needs follow-up now", "2 families are being asked"],
+  ["a quiet day", [GOH, CHEN_AWAY, HAL_CLOSED], "Everyone has checked in or is accounted for", null],
+])("the title row answers who needs me now: %s", async (_label, rows, lead, rest) => {
+  board(() => rows as TodayRow[]);
+  renderAt("/staff");
+  const heading = await main().findByRole("heading", { level: 1, name: lead });
+  const titleRow = heading.closest("header")!;
+  if (rest) expect(titleRow).toHaveTextContent(`${lead}${rest}`);
+  else expect(titleRow.querySelector(".staff-answer")).toHaveTextContent(new RegExp(`^${lead}$`));
+});
+
+test("the summary strip counts each state, and follow-up apart", async () => {
+  board(() => [LIM_CENTRE, RAJAN, LIM_WAITING, TAN_WAITING, GOH, CHEN_AWAY]);
+  renderAt("/staff");
+  const strip = within(await main().findByRole("list", { name: "Today in numbers" }));
+  const count = (label: string) => strip.getByText(label).closest("li");
+  expect(count("Needs follow-up")).toHaveTextContent("2");
+  expect(count("Checked in")).toHaveTextContent("2");
+  expect(count("Still to check in")).toHaveTextContent("2");
+  expect(count("Family asked")).toHaveTextContent("0");
+  expect(count("Away")).toHaveTextContent("1");
+});
+
+test("row actions appear only where there is something to do", async () => {
+  board(() => [LIM_FAMILY, RAJAN, TAN_WAITING, GOH, CHEN_AWAY, HAL_CLOSED]);
+  renderAt("/staff");
+  const buttons = async (name: string) =>
+    within(await rowOf(name))
+      .queryAllByRole("button")
+      .map((b) => b.textContent);
+  expect(await buttons("Lim Boon Huat")).toEqual(["Follow up"]);
+  expect(await buttons("Rajan Pillai")).toEqual(["Follow up"]);
+  expect(await buttons("Tan Ah Mei")).toEqual(["Record check-in"]);
+  expect(await buttons("Goh Kim Seng")).toEqual([]);
+  expect(await buttons("Chen Mei Hua")).toEqual([]);
+  expect(await buttons("Hal Closed")).toEqual([]);
+});
+
+test("each row says its stage, its meals and goods, and late deliveries in words", async () => {
+  board(() => [LIM_FAMILY, RAJAN, GOH]);
+  renderAt("/staff");
+  expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Family asked at 10:01");
+  expect(await rowOf("Rajan Pillai")).toHaveTextContent("Unclosed from an earlier day");
+  const goh = await rowOf("Goh Kim Seng");
+  expect(within(goh).getByText(/Checked in/)).toHaveTextContent("Checked in 07:42");
+  expect(goh).toHaveTextContent("Lunch 12:00 to 13:00");
+  expect(goh).toHaveTextContent("Adult diapers (pack) × 2, to assign");
+  expect(goh).toHaveTextContent("1 delivery late");
+});
+
+test("Record check-in posts for the senior and refreshes the board", async () => {
+  let rows = [TAN_WAITING, GOH];
+  const api = board(() => rows, {
+    "POST /api/seniors/354/checkins": () => {
+      rows = [{ ...TAN_WAITING, state: "CHECKED_IN", checked_in_at: sgt("09:10") }, GOH];
+      return reply(201, {});
+    },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Tan Ah Mei")).getByRole("button", { name: "Record check-in" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/seniors/354/checkins")).toEqual([{}]));
+  expect(await rowOf("Tan Ah Mei")).toHaveTextContent("Checked in 09:10");
+});
+
+test("a board that cannot load says so and offers to try again", async () => {
+  board(() => ELEVEN, { "GET /api/today": reply(500, { error: "boom", message: "boom" }) });
+  renderAt("/staff");
+  expect(await main().findByRole("alert")).toHaveTextContent("We cannot load today's board");
+  expect(main().getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("the board refetches every 15 seconds", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const api = board(() => ELEVEN);
+  renderAt("/staff");
+  await boardRows();
+  const before = requestsTo(api, "GET /api/today").length;
+  await act(async () => {
+    vi.advanceTimersByTime(15_000);
+  });
+  await waitFor(() => expect(requestsTo(api, "GET /api/today").length).toBeGreaterThan(before));
+});
+
+// --- the follow-up panel -----------------------------------------------------------------------------------------
+
+test("the panel shows who, the contacts and the case as a timeline in plain words", async () => {
+  board(() => ELEVEN, { "GET /api/escalations/97": VISITING });
+  renderAt("/staff");
+  const panel = await openPanel();
+  expect(await panel.findByText("+65 8000 0002")).toBeInTheDocument();
+  expect(panel.getByText("Blk 79 Redhill Lane, #08-03")).toBeInTheDocument();
+  expect(panel.getByText("Ring the bell and wait; he walks slowly")).toBeInTheDocument();
+  expect(panel.getByText("Lim Mei Ling")).toBeInTheDocument();
+  const steps = within(panel.getByRole("list", { name: "What has happened" }))
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(steps).toEqual([
+    "10:00No check-in",
+    "10:01Lim Mei Ling asked by SMS",
+    "11:01No reply. Centre alerted",
+    "11:05Ahmad Ismail sent to visit, due by 13:05",
+  ]);
+});
+
+test("send a visit posts the chosen volunteer, then refreshes the panel and the board", async () => {
+  let detail = CASE;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => detail,
+    "POST /api/escalations/97/visit": () => {
+      detail = VISITING;
+      return reply(201, {});
+    },
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  const send = await panel.findByRole("button", { name: "Send" });
+  expect(send).toHaveClass("btn-primary");
+  await userEvent.selectOptions(panel.getByRole("combobox", { name: "Send a visit" }), "Ong Wei Jie");
+  const boardLoads = requestsTo(api, "GET /api/today").length;
+  await userEvent.click(send);
+  await waitFor(() => expect(requestsTo(api, "POST /api/escalations/97/visit")).toEqual([{ volunteer_id: 341 }]));
+  expect(await panel.findByText("Ahmad Ismail sent to visit, due by 13:05")).toBeInTheDocument();
+  expect(requestsTo(api, "GET /api/today").length).toBeGreaterThan(boardLoads);
+  // A visit is on its way: sending another is no longer the main action.
+  expect(panel.getByRole("button", { name: "Send" })).not.toHaveClass("btn-primary");
+});
+
+test("closing needs one of the five outcomes, then posts it with the note", async () => {
+  let detail = VISITING;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => detail,
+    "POST /api/escalations/97/close": () => {
+      detail = CLOSED;
+      return {};
+    },
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Close with outcome" }));
+  const group = within(panel.getByRole("group", { name: "What happened?" }));
+  expect(group.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
+    "Fine, they forgot to check in",
+    "A volunteer saw them and they are well",
+    "Unwell, referred for help",
+    "Away and did not tell us",
+    "Could not reach them. Emergency steps taken",
+  ]);
+  await userEvent.click(panel.getByRole("button", { name: "Close case" }));
+  expect(panel.getByRole("alert")).toHaveTextContent("Choose what happened");
+  expect(requestsTo(api, "POST /api/escalations/97/close")).toEqual([]);
+
+  await userEvent.click(group.getByLabelText("A volunteer saw them and they are well"));
+  await userEvent.type(panel.getByLabelText("Note (optional)"), "Phone battery was flat");
+  await userEvent.click(panel.getByRole("button", { name: "Close case" }));
+  await waitFor(() =>
+    expect(requestsTo(api, "POST /api/escalations/97/close")).toEqual([
+      { outcome: "volunteer_seen_well", note: "Phone battery was flat" },
+    ]),
+  );
+  expect(await panel.findByText("Case closed: a volunteer saw them and they are well")).toBeInTheDocument();
+  expect(panel.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+  await userEvent.click(panel.getByRole("button", { name: "Done" }));
+  expect(screen.queryByRole("region", { name: "Follow up: Lim Boon Huat" })).not.toBeInTheDocument();
+});
+
+test("a case closed elsewhere says so and refreshes", async () => {
+  let detail = CASE;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => detail,
+    "POST /api/escalations/97/close": () => {
+      detail = { ...CASE, closed_at: sgt("11:10"), outcome: "late_checkin" };
+      return reply(409, { error: "escalation_closed", message: "This case is already closed" });
+    },
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Close with outcome" }));
+  await userEvent.click(panel.getByLabelText("Fine, they forgot to check in"));
+  const loads = requestsTo(api, "GET /api/escalations/97").length;
+  await userEvent.click(panel.getByRole("button", { name: "Close case" }));
+  expect(await panel.findByRole("alert")).toHaveTextContent("This case has already been closed");
+  await waitFor(() => expect(requestsTo(api, "GET /api/escalations/97").length).toBeGreaterThan(loads));
+  expect(await panel.findByText("Case closed: they checked in late")).toBeInTheDocument();
+});
+
+test("Record check-in in the panel posts for the senior", async () => {
+  const api = board(() => ELEVEN, { "POST /api/seniors/355/checkins": reply(201, {}) });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Record check-in" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/seniors/355/checkins")).toEqual([{}]));
+});
+
+test("moving the demo clock refetches the board and keeps the panel open with what was typed", async () => {
+  let rows = [LIM_FAMILY, RAJAN];
+  const api = board(() => rows, {
+    "POST /api/demo-clock": () => {
+      rows = [LIM_CENTRE, RAJAN];
+      return CLOCK;
+    },
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Close with outcome" }));
+  await userEvent.type(panel.getByLabelText("Note (optional)"), "Called twice");
+  const loads = requestsTo(api, "GET /api/today").length;
+
+  await userEvent.click(screen.getByRole("button", { name: "11:00" }));
+  await waitFor(() => expect(requestsTo(api, "GET /api/today").length).toBeGreaterThan(loads));
+  expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Centre alerted at 11:01");
+  expect(screen.getByRole("region", { name: "Follow up: Lim Boon Huat" })).toBeInTheDocument();
+  expect(panel.getByLabelText("Note (optional)")).toHaveValue("Called twice");
+});
+
+test("focus moves into the panel, and Escape returns it to the row's button", async () => {
+  board(() => ELEVEN);
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  const follow = within(lim).getByRole("button", { name: "Follow up" });
+  await userEvent.click(follow);
+  const region = await screen.findByRole("region", { name: "Follow up: Lim Boon Huat" });
+  await waitFor(() => expect(region.contains(document.activeElement)).toBe(true));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: "Follow up: Lim Boon Huat" })).not.toBeInTheDocument();
+  expect(within(await rowOf("Lim Boon Huat")).getByRole("button", { name: "Follow up" })).toHaveFocus();
+});

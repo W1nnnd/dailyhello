@@ -4,17 +4,12 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
-import type { TaskDoneIn, TaskKind, VolunteerTaskOut } from "../api/types";
-import { IconBowl, IconBox, IconCheck, IconHome, IconInbox, IconInfo } from "../components/icons";
+import type { TaskDoneIn, VolunteerTaskOut } from "../api/types";
+import { IconCheck, IconInbox, IconInfo } from "../components/icons";
 import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
+import { TASK_KIND } from "../components/taskKinds";
 import { dayParts, formatSgtTime, sgtDate } from "../utils/time";
-
-const KIND: Record<TaskKind, { word: string; icon: () => ReactNode }> = {
-  visit: { word: "Home visit", icon: IconHome },
-  meal: { word: "Meal delivery", icon: IconBowl },
-  goods: { word: "Goods delivery", icon: IconBox },
-};
 
 function when(task: VolunteerTaskOut): string {
   if (task.kind === "visit") return task.window_end ? `by ${formatSgtTime(task.window_end)} today` : "today";
@@ -145,7 +140,7 @@ function TaskCard({
   onCancel: () => void;
   onFinished: (result: "saved" | "changed") => void;
 }) {
-  const kind = KIND[task.kind];
+  const kind = TASK_KIND[task.kind];
   const titleId = `task-${task.id}`;
   const bring = task.kind === "meal" ? (task.meal ? [task.meal] : []) : task.items;
 

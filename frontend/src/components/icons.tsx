@@ -116,3 +116,8 @@ export const IconInbox = () => (
     <path d="M3 13h5l1.5 2.5h5L16 13h5" />
   </Svg>
 );
+export const IconClose = () => (
+  <Svg>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+);

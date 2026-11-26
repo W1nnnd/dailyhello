@@ -14,8 +14,10 @@ import VolunteerPage from "./pages/VolunteerPage";
 import ItemsPage from "./pages/senior/ItemsPage";
 import MealPage from "./pages/senior/MealPage";
 import SeniorHome from "./pages/senior/SeniorHome";
+import TasksPage from "./pages/staff/TasksPage";
+import TodayPage from "./pages/staff/TodayPage";
 
-// Pages a later task builds (Task 13: staff) are placeholders for now.
+// Staff pages still to build (Task 13b: seniors, stock, outbox, activity) are placeholders for now.
 function only(roles: Role[], page: ReactNode) {
   return <RequireRole roles={roles}>{page}</RequireRole>;
 }
@@ -37,10 +39,10 @@ export default function App() {
             <Route path="/volunteer" element={only(["volunteer"], <VolunteerPage />)} />
             <Route path="/donor" element={only(["donor"], <DonorPage />)} />
 
-            <Route path="/staff" element={only(["staff"], <PlaceholderPage title="Today" />)} />
+            <Route path="/staff" element={only(["staff"], <TodayPage />)} />
             <Route path="/staff/seniors" element={only(["staff"], <PlaceholderPage title="Seniors" />)} />
             <Route path="/staff/seniors/:id" element={only(["staff"], <PlaceholderPage title="Senior profile" />)} />
-            <Route path="/staff/tasks" element={only(["staff"], <PlaceholderPage title="Tasks" />)} />
+            <Route path="/staff/tasks" element={only(["staff"], <TasksPage />)} />
             <Route path="/staff/stock" element={only(["staff"], <PlaceholderPage title="Stock" />)} />
             <Route path="/staff/outbox" element={only(["staff"], <PlaceholderPage title="Outbox" />)} />
             <Route path="/staff/audit" element={only(["staff"], <PlaceholderPage title="Activity" />)} />

@@ -279,3 +279,140 @@ export interface DonorPledgeOut {
   remaining: number;
   written_off: number;
 }
+
+// --- staff pages -------------------------------------------------------------------------------------------------
+
+export interface TodayMeal {
+  meal: MealKind;
+  dish_name: string;
+  stall_name: string;
+  window_start: string;
+  window_end: string;
+  status: "placed" | "delivered" | "failed";
+}
+
+export interface TodayGoods {
+  category_name: string;
+  qty: number;
+  status: string; // the request: allocated, delivered
+  task_status: string; // the delivery task: open, assigned, done, failed
+}
+
+/** One senior on the staff today board. `escalation_id` is today's case, else the latest earlier one still open. */
+export interface TodayRow {
+  senior_id: number;
+  name: string;
+  state: DayState;
+  checked_in_at: string | null;
+  escalation_id: number | null;
+  escalation_stage: "family" | "centre" | null;
+  unclosed_earlier: number;
+  meals: TodayMeal[];
+  goods: TodayGoods[];
+  overdue_deliveries: number;
+  family_asked_at: string | null; // of the row's case
+  centre_alerted_at: string | null;
+}
+
+/** Already sorted: centre alerted, unclosed earlier cases, family asked, waiting, not yet, closed, checked in, away. */
+export interface TodayOut {
+  rows: TodayRow[];
+}
+
+export type TaskStatus = "open" | "assigned" | "done" | "failed" | "cancelled";
+
+/** A task as staff see it on the tasks page. */
+export interface StaffTaskOut {
+  id: number;
+  kind: TaskKind;
+  senior_id: number | null;
+  senior_name: string;
+  address: string | null;
+  window_start: string | null;
+  window_end: string | null;
+  status: TaskStatus;
+  volunteer_id: number | null;
+  volunteer_name: string | null;
+  what: string; // one line: the meal, the items, or "Home visit"
+  escalation_id: number | null;
+  seen_well: boolean | null;
+  note: string | null; // the volunteer's note, or their reason when the task failed
+  completed_at: string | null;
+  overdue: boolean;
+}
+
+export interface StaffUserOut {
+  id: number;
+  name: string;
+  email: string | null;
+  role: Role;
+}
+
+export interface AssignIn {
+  volunteer_id: number;
+}
+
+export interface EscalationVisitOut {
+  id: number;
+  volunteer_name: string | null;
+  status: TaskStatus;
+  window_end: string | null;
+  completed_at: string | null;
+  seen_well: boolean | null;
+  note: string | null;
+}
+
+export type StaffOutcome =
+  | "ok_forgot"
+  | "volunteer_seen_well"
+  | "unwell_referred"
+  | "away_unannounced"
+  | "unreachable_emergency";
+/** Every way a case ends: the five staff outcomes, the family's answer and a late check-in. */
+export type Outcome = StaffOutcome | "family_confirmed_ok" | "late_checkin";
+
+export interface EscalationDetailOut {
+  id: number;
+  senior_id: number;
+  senior_name: string;
+  day: string;
+  opened_at: string;
+  family_contact_name: string | null; // the first contact, who receives the family notice
+  family_notified_at: string | null;
+  family_reply: FamilyReply | null;
+  family_reply_at: string | null;
+  centre_alerted_at: string | null;
+  closed_at: string | null;
+  outcome: Outcome | null;
+  note: string | null;
+  visits: EscalationVisitOut[];
+}
+
+export interface CloseEscalationIn {
+  outcome: StaffOutcome;
+  note?: string;
+}
+
+export interface ContactOut {
+  family_id: number;
+  family_name: string;
+  priority: number;
+}
+
+/** The staff view of one senior. Reading it is audited. */
+export interface SeniorDetailOut {
+  id: number;
+  name: string;
+  phone: string;
+  address: string;
+  x: number;
+  y: number;
+  checkin_start: string; // "07:00:00"
+  checkin_end: string;
+  diet_flags: string[];
+  weekly_meal_credit_cents: number;
+  consent_at: string;
+  staff_notes: string | null;
+  care_note: string | null;
+  contacts: ContactOut[];
+}
