@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: owner_pw
+      POSTGRES_DB: dailyhello
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d dailyhello"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  core-api:
+    build: ./services/core-api
+    # Local development: reload on code changes (the image's default command has no --reload).
+    command: sh -c "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8100:8000"
+    volumes:
+      - ./services/core-api:/app
+    environment:
+      DATABASE_URL: postgresql+psycopg://dailyhello_app:app_pw@db/dailyhello
+      DATABASE_OWNER_URL: postgresql+psycopg://owner:owner_pw@db/dailyhello
+      TEST_DATABASE_URL: postgresql+psycopg://dailyhello_app:app_pw@db/dailyhello_test
+      TEST_DATABASE_OWNER_URL: postgresql+psycopg://owner:owner_pw@db/dailyhello_test
+      SECRET_KEY: dev-only-secret-key-change-me-in-production
+      HAWKER_DIRECTORY_URL: http://hawker-directory:8000
+      SERVICE_TOKEN: dev-service-token
+      FRONTEND_ORIGIN: http://localhost:5174
+
+  hawker-directory:
+    build: ./services/hawker-directory
+    command: uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8101:8000"
+    volumes:
+      - ./services/hawker-directory:/app
+    environment:
+      SERVICE_TOKEN: dev-service-token
+
+  frontend:
+    image: node:22
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev -- --host"
+    ports:
+      - "5174:5173"
+    volumes:
+      - ./frontend:/app
+      # Keep the container's Linux node_modules separate from the host's.
+      - /app/node_modules
+    environment:
+      VITE_API_BASE_URL: http://localhost:8100

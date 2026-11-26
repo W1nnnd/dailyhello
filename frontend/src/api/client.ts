@@ -1,0 +1,60 @@
+export const TOKEN_KEY = "dh_token";
+export const UNAUTHORIZED_EVENT = "dh:unauthorized";
+
+const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public error: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type ValidationDetail = { loc?: (string | number)[]; msg?: string };
+
+function validationMessage(detail: ValidationDetail[]): string {
+  return detail
+    .map((d) => {
+      const field = (d.loc ?? []).filter((p) => p !== "body").join(".");
+      return field ? `${field}: ${d.msg}` : (d.msg ?? "");
+    })
+    .join("; ");
+}
+
+async function toError(res: Response): Promise<ApiError> {
+  const body = await res.json().catch(() => ({}));
+  if (Array.isArray(body.detail)) {
+    return new ApiError(res.status, "validation_error", validationMessage(body.detail));
+  }
+  return new ApiError(res.status, body.error ?? "http_error", body.message || res.statusText || "Request failed");
+}
+
+export async function apiRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+  if (!res.ok) {
+    const err = await toError(res);
+    // Only an invalid or expired session signs the user out; a wrong password when signing is a 401 too.
+    if (res.status === 401 && token && err.error === "invalid_token") {
+      sessionStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+    throw err;
+  }
+  return res;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await apiRequest(path, init);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export function postJson<T>(path: string, body: unknown, method = "POST"): Promise<T> {
+  return apiFetch<T>(path, { method, body: JSON.stringify(body) });
+}

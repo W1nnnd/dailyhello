@@ -1,1 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+.env
+.DS_Store
+test-results/
+playwright-report/
+.taste-skill/
 .superpowers/
