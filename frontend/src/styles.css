@@ -1,145 +1,188 @@
-/* DailyHello: "kopi cup, morning light".
-   The page is the white porcelain of a kopitiam cup; the jade band is its rim; marigold (kaya, egg yolk,
-   the 7am sun over the HDB blocks) marks "now" and "you are here" and nothing else.
-   One typeface, Atkinson Hyperlegible Next, made for low-vision readers: 1/l/I and 0/O never blur
-   in a phone number, a PIN or a time. Spacing sits on a 4px grid.
-   Three scales: .senior (tablet, 22px body, 64px buttons), .staff (desktop, 15px, dense),
-   .member and .public (phone first, 17px). */
+/* DailyHello. Tokens: the DailyHello design system (.superpowers/sdd/开发计划/design-system.md), Inter.
+   Composition: taste-skill app style "editorial greeting" (seed 433263913) dealt with --keep palette,type:
+   the greeting is the h1 over a centred 1100px column on a 12-column grid,
+   12 x 77 + 11 x 16 = 1100; a 7 + 5 row is 635 + 16 + 449 = 1100, a 6 + 6 row 542 + 16 + 542.
+   Shell: the design system's top bar (64px, 1px hairline) over that column; nav collapses below 1024px.
+   Two densities, one language: .staff/.member/.public use the source scale, .senior scales it up
+   (22px body, 56px targets, at most three primary choices a screen). */
 
 :root {
-  /* Palette */
-  --porcelain: #f3f6f2; /* page ground */
-  --surface: #ffffff;
-  --tile: #e3eae4; /* void-deck tile: quiet fills, hover */
-  --rule: #d5ded7; /* panel borders */
-  --hairline: #e8eee9; /* table rows */
-  --control-line: #7f8c85; /* input borders, 3:1 on white */
-  --kopi: #2b211c; /* ink */
-  --teh: #63564d; /* secondary ink, 7:1 on white */
-  --jade: #1e6b50; /* the cup's rim: actions, the header band */
-  --jade-deep: #154f3b;
-  --jade-wash: #e1f0e8;
-  --sun: #f2b33d; /* now, you are here */
-  --sun-wash: #fdf0d2;
-  --sun-ink: #7a4e00;
-  --chilli: #b42318; /* missed, wrong, overdue */
-  --chilli-wash: #fdecea;
-  --horizon: var(--jade);
+  /* Colour: primary */
+  --color-primary: #5645d4; /* the one main action on a screen */
+  --color-primary-pressed: #4534b3;
+  --color-primary-deep: #3a2a99;
+  --color-on-primary: #ffffff;
+  /* Colour: links */
+  --color-link-blue: #0075de; /* inline links on white only (4.57:1) */
+  --color-link-blue-pressed: #005bab;
+  /* Colour: brand */
+  --color-brand-orange: #dd5b00;
+  --color-brand-orange-deep: #793400;
+  --color-brand-pink: #ff64c8;
+  --color-brand-purple-800: #391c57;
+  --color-brand-teal: #2a9d99;
+  --color-brand-green: #1aae39;
+  --color-brand-yellow: #f5d75e;
+  /* Colour: tints */
+  --color-tint-peach: #ffe8d4;
+  --color-tint-rose: #fde0ec;
+  --color-tint-mint: #d9f3e1;
+  --color-tint-lavender: #e6e0f5;
+  --color-tint-sky: #dcecfa;
+  --color-tint-yellow: #fef7d6;
+  --color-tint-yellow-bold: #f9e79f;
+  --color-tint-cream: #f8f5e8;
+  --color-tint-gray: #f0eeec;
+  /* Colour: surfaces */
+  --color-canvas: #ffffff;
+  --color-surface: #f6f5f4;
+  --color-surface-soft: #fafaf9;
+  --color-hairline: #e5e3df;
+  --color-hairline-soft: #ede9e4;
+  --color-hairline-strong: #c8c4be;
+  /* Colour: text */
+  --color-ink: #1a1a1a;
+  --color-charcoal: #37352f;
+  --color-slate: #5d5b54;
+  --color-steel: #787671;
+  --color-stone: #a4a097;
+  --color-muted: #bbb8b1;
+  /* Colour: semantic */
+  --color-success: #1aae39;
+  --color-warning: #dd5b00;
+  --color-error: #e03131;
+
+  /* Care states: pastel tint with deep text, 4.5:1 or better (design-system.md §5; darkened where the source fell short) */
+  --state-ok-bg: var(--color-tint-mint); /* checked in, done, delivered */
+  --state-ok-ink: #157a2c; /* brand-green darkened: 4.64:1 on mint */
+  --state-waiting-bg: var(--color-tint-sky); /* waiting, to sign, open */
+  --state-waiting-ink: var(--color-link-blue-pressed); /* 5.65:1 */
+  --state-family-bg: var(--color-tint-peach); /* family alerted, near expiry, late */
+  --state-family-ink: var(--color-brand-orange-deep); /* 7.70:1 */
+  --state-centre-bg: var(--color-tint-rose); /* centre alerted, overdue, failed, expired */
+  --state-centre-ink: #b02525; /* error darkened: 5.43:1 on rose */
+  --state-away-bg: var(--color-tint-gray); /* away, cancelled, closed */
+  --state-away-ink: var(--color-slate); /* 5.87:1 */
+  --state-urgent-bg: var(--color-tint-yellow-bold); /* the one most urgent banner on a screen */
+  --state-urgent-ink: var(--color-ink); /* 14.06:1 */
+
+  /* Accessibility overrides */
+  --color-control-line: var(--color-steel); /* input edges need 3:1 on white; hairline-strong is 1.74:1 */
 
   /* Type */
-  --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-sans: "Inter", -apple-system, system-ui, "Segoe UI", Helvetica, sans-serif;
 
-  /* Spacing, 4px grid */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
-  --space-16: 64px;
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px; /* buttons, inputs */
+  --radius-lg: 12px; /* cards */
+  --radius-xl: 16px;
+  --radius-xxl: 20px;
+  --radius-full: 9999px; /* badges and pill tabs only */
 
-  /* Radii by rank: chips are pills, controls are small, panels are softer */
-  --radius-s: 4px;
-  --radius-m: 8px;
-  --radius-l: 12px;
-  --radius-pill: 999px;
+  /* Spacing, 4px base */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 20px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --space-xxxl: 40px;
+  --space-section-sm: 48px;
+  --space-section: 64px;
 
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --gutter: var(--space-6);
+  /* Elevation: flat by default */
+  --shadow-1: rgba(15, 15, 15, 0.04) 0 1px 2px;
+  --shadow-2: rgba(15, 15, 15, 0.08) 0 4px 12px;
+  --shadow-modal: rgba(15, 15, 15, 0.16) 0 16px 48px -8px;
+
+  /* Layout */
+  --column: 1100px;
+  --gutter: var(--space-xxl);
+  --bar-height: 64px;
+  --motion: 160ms ease;
 }
 
-/* Scales. Each sets its own sizes, so a .senior block inside another scale (the senior sign-in) grows on its own. */
+/* Densities. Each class sets its own sizes, so the senior sign-in grows inside the public shell. */
 .public,
-.member {
-  --fs-small: 15px;
-  --lh-small: 20px;
-  --fs-body: 17px;
-  --lh-body: 24px;
-  --fs-h2: 21px;
-  --lh-h2: 28px;
-  --fs-h1: 28px;
-  --lh-h1: 36px;
-  --fs-brand: 20px;
-  --bar-h: 56px;
-  --control-h: 48px;
-  --btn-h: 48px;
-  --btn-pad: var(--space-5);
-  --radius-control: var(--radius-m);
-  --column: 760px;
-}
-.public {
-  --column: 1080px;
-}
+.member,
 .staff {
-  --fs-small: 13px;
-  --lh-small: 16px;
-  --fs-body: 15px;
-  --lh-body: 20px;
-  --fs-h2: 18px;
-  --lh-h2: 24px;
-  --fs-h1: 24px;
-  --lh-h1: 32px;
-  --fs-brand: 18px;
-  --bar-h: 52px;
-  --control-h: 36px;
-  --btn-h: 36px;
-  --btn-pad: var(--space-4);
-  --radius-control: var(--radius-s);
-  --column: 1440px;
+  --text-greeting: 48px; /* heading-1 */
+  --lh-greeting: 1.15;
+  --text-h1: 28px; /* heading-3 */
+  --lh-h1: 1.25;
+  --text-h2: 18px; /* heading-5 */
+  --lh-h2: 1.4;
+  --text-subtitle: 18px;
+  --text-body: 16px; /* body-md */
+  --lh-body: 1.55;
+  --text-small: 14px; /* body-sm */
+  --lh-small: 1.5;
+  --text-button: 14px; /* button-md */
+  --control-height: 44px;
+  --button-height: 44px;
 }
 .senior {
-  --fs-small: 20px;
-  --lh-small: 28px;
-  --fs-body: 22px;
-  --lh-body: 32px;
-  --fs-h2: 28px;
-  --lh-h2: 36px;
-  --fs-h1: 40px;
-  --lh-h1: 48px;
-  --fs-brand: 28px;
-  --bar-h: 88px;
-  --control-h: 64px;
-  --btn-h: 64px;
-  --btn-pad: var(--space-8);
-  --radius-control: var(--radius-l);
-  --column: 960px;
+  --text-greeting: 48px; /* heading-1 */
+  --lh-greeting: 1.15;
+  --text-h1: 36px; /* heading-2 */
+  --lh-h1: 1.2;
+  --text-h2: 28px; /* heading-3 */
+  --lh-h2: 1.25;
+  --text-subtitle: 22px;
+  --text-body: 22px; /* at least 20px */
+  --lh-body: 1.45;
+  --text-small: 20px;
+  --lh-small: 1.4;
+  --text-button: 22px;
+  --control-height: 56px;
+  --button-height: 56px;
 }
 .public,
 .member,
 .staff,
 .senior {
-  font-size: var(--fs-body);
+  font-size: var(--text-body);
   line-height: var(--lh-body);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 body {
   margin: 0;
-  background: var(--porcelain);
-  color: var(--kopi);
-  font-family: var(--font);
-  font-size: 17px;
-  line-height: 24px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
 }
 a {
-  color: var(--jade);
-  font-weight: 500;
+  color: var(--color-link-blue);
   text-underline-offset: 3px;
 }
 a:hover {
-  color: var(--jade-deep);
+  color: var(--color-link-blue-pressed);
 }
 :focus-visible {
-  outline: 3px solid var(--jade);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 time,
@@ -148,292 +191,356 @@ table {
   font-variant-numeric: tabular-nums;
 }
 h1 {
-  margin: 0;
-  font-size: var(--fs-h1);
+  font-size: var(--text-h1);
   line-height: var(--lh-h1);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 h2 {
-  margin: 0;
-  font-size: var(--fs-h2);
+  font-size: var(--text-h2);
   line-height: var(--lh-h2);
-  font-weight: 700;
+  font-weight: 600;
 }
-p {
-  margin: 0;
+.sub {
+  margin-top: var(--space-xs);
+  max-width: 68ch;
+  color: var(--color-slate);
 }
 .muted {
-  color: var(--teh);
+  color: var(--color-slate);
 }
 .loading {
-  padding: var(--space-8) 0;
+  padding: var(--space-xxl) 0;
+  color: var(--color-slate);
 }
 
-/* Shell: the jade rim, then the porcelain page */
-.shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-.topbar {
-  --horizon: #ffffff;
-  background: var(--jade);
-  color: #ffffff;
-}
-.topbar :focus-visible {
-  outline-color: var(--sun);
-}
-.topbar-inner {
-  max-width: var(--column);
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-  min-height: var(--bar-h);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-}
-.staff .topbar-inner {
-  column-gap: var(--space-4);
-}
-.staff .nav a {
-  padding: 0 10px;
-}
+/* ---------- the top bar ---------- */
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-2);
-  color: #ffffff;
-  font-size: var(--fs-brand);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  min-height: 40px;
+  gap: var(--space-xs);
+  color: var(--color-ink);
+  font-size: 16px;
+  font-weight: 600;
   text-decoration: none;
 }
 .brand:hover {
-  color: #ffffff;
+  color: var(--color-ink);
 }
-.senior .brand .brand-mark {
-  width: 40px;
-  height: 40px;
+.brand-mark {
+  flex: none;
+}
+.senior .brand {
+  min-height: 56px;
+  font-size: 22px;
+}
+.senior .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+.topbar {
+  border-bottom: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
+}
+.topbar-inner,
+.column {
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xl);
+  min-height: var(--bar-height);
+}
+.senior .topbar-inner {
+  min-height: 88px;
 }
 .nav {
   display: flex;
-  align-self: stretch;
-  overflow-x: auto;
+  align-self: stretch; /* the active page's 2px mark sits on the bar's hairline */
+  gap: var(--space-xxs);
 }
-.nav a {
-  display: inline-flex;
+.nav-link {
+  display: flex;
   align-items: center;
-  padding: 0 var(--space-3);
-  color: rgba(255, 255, 255, 0.84);
+  padding: 0 var(--space-sm);
+  border-top: 2px solid transparent; /* balances the 2px mark below, so the label stays centred in the bar */
+  border-bottom: 2px solid transparent;
+  color: var(--color-slate);
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
-  box-shadow: inset 0 -3px 0 transparent;
+  transition: background-color var(--motion), color var(--motion);
 }
-.nav a:hover {
-  color: #ffffff;
+.nav-link:hover {
+  color: var(--color-ink);
 }
-.nav a.active {
-  color: #ffffff;
-  box-shadow: inset 0 -3px 0 var(--sun);
+.nav-link[aria-current="page"] {
+  border-bottom-color: var(--color-ink); /* segmented-tab: 2px ink under the active page */
+  color: var(--color-ink);
 }
 .whoami {
-  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-}
-.demo-clock + .whoami {
-  margin-left: 0;
+  gap: var(--space-md);
+  margin-left: auto;
 }
 .whoami-name {
-  color: rgba(255, 255, 255, 0.88);
+  display: grid;
+  color: var(--color-charcoal);
+  font-size: var(--text-small);
+  line-height: 1.3;
+  text-align: right;
 }
-.topbar .btn-link.quiet {
-  color: #ffffff;
+.whoami-scope {
+  color: var(--color-slate);
+  font-size: 13px;
 }
-.topbar .btn-secondary {
-  background: #ffffff;
-  box-shadow: none;
+/* Ghost buttons in the bar have no side padding, so their labels sit on the column's edges. */
+.topbar .btn-ghost {
+  padding: 0;
 }
-.page {
-  flex: 1;
-  width: 100%;
-  max-width: var(--column);
-  margin: 0 auto;
-  padding: var(--space-8) var(--gutter) var(--space-16);
+.topbar .btn-ghost:hover,
+.topbar .btn-ghost[aria-expanded="true"] {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.page-head {
-  margin-bottom: var(--space-6);
-}
-.subtitle {
-  margin-top: var(--space-1);
-  max-width: 68ch;
-  color: var(--teh);
+.topbar .menu-toggle {
+  display: none;
 }
 
-/* Demo clock: the one marigold pill in the staff header */
+/* Demo clock: a band under the bar, for staff of the demo centre only */
+.demo-band {
+  border-top: 1px solid var(--color-hairline-soft);
+  background: var(--color-surface);
+}
 .demo-clock {
-  margin-left: auto;
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  padding-left: var(--space-3);
-  border-radius: 18px;
-  background: var(--sun-wash);
-  color: var(--kopi);
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  min-height: 56px;
+  margin: 0 auto;
+  padding: var(--space-xs) var(--gutter);
 }
 .demo-clock-now {
-  margin-right: var(--space-2);
-  white-space: nowrap;
+  color: var(--color-slate);
+  font-size: 14px;
 }
 .demo-clock-now time {
-  font-weight: 800;
+  margin-left: var(--space-xxs);
+  color: var(--color-ink);
+  font-size: 18px;
+  font-weight: 600;
 }
-.chip {
-  height: 28px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--kopi);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 120ms var(--ease);
-}
-.chip:hover {
-  background: var(--sun);
-}
-.chip:disabled {
-  color: var(--teh);
-  cursor: progress;
-}
-.demo-clock :focus-visible {
-  outline-color: var(--jade);
-}
-.demo-clock-error {
-  flex-basis: 100%;
-  padding: 0 var(--space-2) var(--space-1) 0;
-  color: var(--chilli);
-  font-size: var(--fs-small);
-}
-
-/* Buttons: jade does the thing; white with a jade line is the other choice */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--btn-h);
-  padding: 0 var(--btn-pad);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--jade);
-  color: #ffffff;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 120ms var(--ease), transform 120ms var(--ease);
-}
-.btn:hover {
-  background: var(--jade-deep);
-  color: #ffffff;
-}
-.btn:active {
-  transform: translateY(1px);
-}
-.btn:disabled {
-  background: var(--tile);
-  color: var(--teh);
-  cursor: not-allowed;
-}
-.btn-secondary {
-  background: var(--surface);
-  color: var(--jade);
-  box-shadow: inset 0 0 0 2px var(--jade);
-}
-.btn-secondary:hover {
-  background: var(--jade-wash);
-  color: var(--jade-deep);
-}
-.btn-danger {
-  background: var(--surface);
-  color: var(--chilli);
-  box-shadow: inset 0 0 0 1px var(--control-line);
-}
-.btn-danger:hover {
-  background: var(--chilli-wash);
-  color: var(--chilli);
-}
-.btn-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--jade);
-  font: inherit;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.btn-link.quiet {
-  text-decoration: none;
-}
-.btn-link.quiet:hover {
-  text-decoration: underline;
-}
-.actions {
+.demo-clock-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-xs);
+}
+.demo-clock-error {
+  color: var(--state-centre-ink);
+  font-size: 14px;
 }
 
-/* Forms */
+/* ---------- the column ---------- */
+.column {
+  padding-top: var(--space-xxxl);
+  padding-bottom: var(--space-section);
+}
+.column-brand {
+  margin-bottom: var(--space-section);
+}
+.title-row {
+  margin-bottom: var(--space-xl);
+}
+
+/* ---------- sign in and register: the greeting, then the form card and a tonal panel ---------- */
+.greeting {
+  margin-bottom: var(--space-section-sm);
+}
+.hello {
+  font-size: var(--text-greeting);
+  line-height: var(--lh-greeting);
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.greeting .sub {
+  font-size: var(--text-subtitle);
+  line-height: 1.5;
+}
+/* The two blocks share a bottom edge: the side panel's rows share out the height the form needs. */
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+.auth-panel {
+  grid-column: span 7;
+}
+.side-panel {
+  grid-column: span 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.side-panel .schedule {
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+.side-panel .schedule-row {
+  align-content: center; /* the row sits in the middle of its share of the height */
+  align-items: baseline; /* term and value share a first baseline */
+}
+@media (min-width: 1025px) {
+  .auth.senior .auth-panel,
+  .auth.senior .side-panel {
+    grid-column: span 6; /* the larger type needs the side panel wider, so the two end level */
+  }
+  .auth.senior .pill-tabs {
+    flex-direction: column; /* at senior size the two options do not share a 6-column line */
+  }
+}
+
+/* Cards and panels */
+.card {
+  min-width: 0;
+  padding: var(--space-xl);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+}
+.panel {
+  min-width: 0;
+  padding: var(--space-xl);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.senior .card,
+.senior .panel {
+  padding: var(--space-xxl);
+}
+
+/* Key-value lists: the centre's day, what donors see */
+.schedule {
+  display: grid;
+}
+.schedule-row {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+}
+.schedule-row + .schedule-row {
+  border-top: 1px solid var(--color-hairline);
+}
+.schedule dt {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.senior .schedule-row {
+  grid-template-columns: minmax(0, 1fr); /* at senior size the time sits over what happens */
+  gap: 0;
+  padding: var(--space-xs) 0;
+}
+.side-note {
+  color: var(--color-slate);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+
+/* Pill tabs: the sign-in mode switch */
+.pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.pill-tabs button {
+  min-height: var(--button-height);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-canvas);
+  color: var(--color-steel);
+  font: inherit;
+  font-size: var(--text-button);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color var(--motion), color var(--motion), border-color var(--motion);
+}
+.pill-tabs button:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.pill-tabs button[aria-pressed="true"] {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+}
+.mode-switch {
+  margin-bottom: var(--space-xl);
+}
+
+/* ---------- forms ---------- */
 .form {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-md);
 }
 .field {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-xs);
 }
 .field label {
-  font-weight: 700;
+  font-weight: 500;
 }
 .hint {
-  color: var(--teh);
-  font-size: var(--fs-small);
+  color: var(--color-slate);
+  font-size: var(--text-small);
   line-height: var(--lh-small);
 }
 input,
 select,
 textarea {
   width: 100%;
-  min-height: var(--control-h);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: inherit;
+  min-height: var(--control-height);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-ink);
   font: inherit;
+}
+select {
+  appearance: none; /* the native control adds its own inset; this keeps its text on the inputs' 16px edge */
+  padding-right: var(--space-xxxl);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%235d5b54' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right var(--space-md) center;
+  background-repeat: no-repeat;
+  background-size: 16px;
 }
 textarea {
   min-height: 120px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-sm) var(--space-md);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary); /* with the border: the 2px primary edge of a focused input */
+  outline-offset: 0;
 }
 input:disabled,
 select:disabled {
-  background: var(--porcelain);
-  color: var(--teh);
+  background-color: var(--color-surface);
+  color: var(--color-slate);
 }
 .phone-input {
   display: flex;
@@ -441,247 +548,277 @@ select:disabled {
 .phone-prefix {
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--control-line);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-control-line);
   border-right: 0;
-  border-radius: var(--radius-control) 0 0 var(--radius-control);
-  background: var(--tile);
-  font-weight: 700;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 500;
 }
 .phone-input input {
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 .pin {
   letter-spacing: 0.4em;
-  font-weight: 700;
 }
 .senior input {
-  font-size: var(--fs-h2);
+  font-size: 26px;
+}
+.auth-foot {
+  color: var(--color-slate);
 }
 
-/* Messages: one sentence where it is needed */
-.alert,
-.notice {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-control);
-}
-.alert {
-  background: var(--chilli-wash);
-  color: var(--chilli);
-  font-weight: 500;
-}
-.notice {
-  background: var(--sun-wash);
-  color: var(--sun-ink);
-}
-.empty {
-  padding: var(--space-4);
-  border: 1px dashed var(--control-line);
-  border-radius: var(--radius-m);
-  color: var(--teh);
-}
-
-/* Status pills: pale fill, dark ink of the same hue */
-.pill {
+/* ---------- buttons ---------- */
+.btn {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--tile);
-  color: var(--teh);
-  font-size: var(--fs-small);
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--button-height);
+  padding: 0 var(--space-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-button);
   font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion), border-color var(--motion), transform var(--motion);
 }
-.pill-ok {
-  background: var(--jade-wash);
-  color: var(--jade-deep);
+.btn:active {
+  transform: translateY(1px);
 }
-.pill-wait {
-  background: var(--sun-wash);
-  color: var(--sun-ink);
+.btn-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
-.pill-alert {
-  background: var(--chilli-wash);
-  color: var(--chilli);
+.btn-primary:hover {
+  background: var(--color-primary-pressed);
+}
+.btn-primary:disabled {
+  background: var(--color-hairline);
+  color: var(--color-slate); /* the source's muted text is 1.55:1 here */
+  cursor: not-allowed;
+}
+.btn-secondary {
+  border-color: var(--color-hairline-strong);
+}
+.btn-secondary:hover {
+  border-color: var(--color-ink);
+}
+.btn-secondary:disabled {
+  color: var(--color-slate);
+  cursor: progress;
+}
+.btn-ghost {
+  padding: 0 var(--space-sm);
+}
+.btn-ghost:hover {
+  background: var(--color-surface);
+}
+.btn-small {
+  min-height: 40px; /* the staff tap-target floor */
+  padding: 0 var(--space-sm);
+  font-size: 14px;
+}
+.senior .btn-secondary {
+  border-color: var(--color-ink);
+}
+.auth-panel .form .btn-primary {
+  justify-self: start;
+}
+.senior .auth-panel .form .btn-primary {
+  justify-self: stretch;
 }
 
-/* Panels and tables: white on porcelain, borders not shadows */
-.panel {
-  padding: var(--space-5);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  background: var(--surface);
+/* ---------- care states, badges, messages, tables ---------- */
+.state-ok {
+  background: var(--state-ok-bg);
+  color: var(--state-ok-ink);
+}
+.state-waiting {
+  background: var(--state-waiting-bg);
+  color: var(--state-waiting-ink);
+}
+.state-family {
+  background: var(--state-family-bg);
+  color: var(--state-family-ink);
+}
+.state-centre {
+  background: var(--state-centre-bg);
+  color: var(--state-centre-ink);
+}
+.state-away {
+  background: var(--state-away-bg);
+  color: var(--state-away-ink);
+}
+.state-urgent {
+  background: var(--state-urgent-bg);
+  color: var(--state-urgent-ink);
+}
+/* badge-tag: a tint, deep text, caption-bold; pair it with a word and an icon, never colour alone */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 24px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.badge-count {
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.alert {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-centre-bg);
+  color: var(--state-centre-ink);
+  font-weight: 500;
+}
+.notice {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-waiting-bg);
+  color: var(--state-waiting-ink);
 }
 .table {
   width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
 }
 .table th {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--rule);
-  color: var(--teh);
-  font-size: var(--fs-small);
+  padding: var(--space-sm) var(--space-lg);
+  border-bottom: 1px solid var(--color-hairline);
+  color: var(--color-slate);
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
+  white-space: nowrap;
 }
 .table td {
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-hairline-soft);
 }
 .table tr:last-child td {
   border-bottom: 0;
 }
-
-/* Sign in and register: the morning greeting beside the form */
-.auth {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
-  align-items: center;
-  gap: var(--space-12);
-  min-height: calc(100vh - var(--bar-h) - 2 * var(--space-16));
+.table .n {
+  text-align: right;
 }
-.auth.senior {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
-}
-.auth-sun {
-  display: block;
-  width: 112px;
-  height: 112px;
-  margin: 0 0 var(--space-2) calc(-1 * var(--space-3));
-}
-.auth-sun .brand-sun {
-  animation: sunrise 1400ms var(--ease) 200ms both;
-}
-@keyframes sunrise {
-  from {
-    transform: translateY(12px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-.hello {
-  font-size: 64px;
-  line-height: 68px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-}
-.lede {
-  margin-top: var(--space-4);
-  max-width: 30ch;
-  color: var(--teh);
-  font-size: var(--fs-h2);
-  line-height: var(--lh-h2);
-}
-.auth-panel {
-  padding: var(--space-8);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-}
-.auth-panel .form .btn {
-  width: 100%;
-}
-.auth-foot {
-  color: var(--teh);
-  text-align: center;
-}
-.mode-switch {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-1);
-  margin-bottom: var(--space-6);
-  padding: var(--space-1);
-  border-radius: calc(var(--radius-control) + var(--space-1));
-  background: var(--tile);
-}
-.mode-switch button {
-  min-height: var(--btn-h);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--teh);
-  font: inherit;
-  font-size: var(--fs-small);
-  line-height: var(--lh-small);
-  font-weight: 500;
-  cursor: pointer;
-}
-.mode-switch button:hover {
-  color: var(--kopi);
-}
-.mode-switch button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--jade);
-  font-weight: 700;
-  box-shadow: inset 0 0 0 2px var(--jade);
+.empty {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--color-hairline-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-slate);
 }
 
-/* Tablet and phone */
-@media (max-width: 1199px) {
-  /* The staff header takes two rows: the demo clock moves under the name, clear of the nav. */
-  .staff .topbar-inner {
-    padding-top: var(--space-2);
+/* ---------- below 1024px the nav collapses; phone ---------- */
+@media (max-width: 1024px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    column-gap: var(--space-md);
   }
-  .staff .nav a {
-    min-height: 40px;
+  .topbar .menu-toggle {
+    display: inline-flex;
   }
-  .staff .demo-clock + .whoami {
-    order: 1;
-    margin-left: auto;
+  .nav {
+    display: none;
+    order: 5;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: var(--space-sm);
   }
-  .staff .demo-clock {
-    order: 2;
-    margin: 0 0 var(--space-2) auto;
+  .menu-open .nav {
+    display: flex;
   }
-}
-@media (max-width: 900px) {
-  .auth,
-  .auth.senior {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-8);
-    min-height: 0;
+  .nav-link {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }
-  .auth-sun {
-    width: 72px;
-    height: 72px;
+  .nav-link {
+    padding: 0; /* labels start on the column's left edge */
+    border: 0;
   }
-  .hello {
-    font-size: 44px;
-    line-height: 48px;
+  .nav-link[aria-current="page"] {
+    font-weight: 600;
+    text-decoration: underline 2px;
+    text-underline-offset: 6px;
   }
-  .auth.senior .lede {
-    display: none; /* the phone and PIN come first on a small screen */
+  .auth-panel,
+  .side-panel {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 640px) {
   :root {
-    --gutter: var(--space-4);
+    --gutter: var(--space-md);
   }
-  .page {
-    padding-top: var(--space-6);
-  }
-  .auth-panel {
-    padding: var(--space-5);
-  }
-  .member .whoami-name,
-  .staff .whoami-name {
-    display: none;
+  .public,
+  .member,
+  .staff {
+    --text-greeting: 36px; /* heading-2 */
+    --lh-greeting: 1.2;
   }
   .senior {
-    --bar-h: 72px;
-    --fs-brand: 24px;
+    --text-greeting: 36px;
+    --lh-greeting: 1.2;
+    --text-h1: 28px;
+  }
+  .whoami-name {
+    display: none;
+  }
+  .column {
+    padding-top: var(--space-xl);
+  }
+  .column-brand {
+    margin-bottom: var(--space-xxxl);
+  }
+  .greeting {
+    margin-bottom: var(--space-xxl);
+  }
+  .card,
+  .panel,
+  .senior .card,
+  .senior .panel {
+    padding: var(--space-lg);
+  }
+  .schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .demo-clock .btn-small {
+    min-height: 44px;
+  }
+  /* On a phone the two options stack, full width, instead of one wrapping under the other. */
+  .pill-tabs {
+    flex-direction: column;
+  }
+  /* The non-senior option keeps the staff size, so its long label stays on one line on a phone. */
+  .senior .pill-tabs button[data-mode="email"] {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auth-sun .brand-sun {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
   .btn:active {
     transform: none;

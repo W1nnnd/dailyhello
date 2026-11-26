@@ -67,28 +67,32 @@ export default function DemoClock() {
   }
 
   return (
-    <div className="demo-clock" role="group" aria-label="Demo clock">
-      <span className="demo-clock-now">
-        Demo time <time dateTime={now}>{formatSgtTime(now)}</time>
-      </span>
-      {QUICK_TIMES.map((t) => (
-        <button key={t} type="button" className="chip" disabled={busy} onClick={() => setTo(t)}>
-          {t}
-        </button>
-      ))}
-      <button
-        type="button"
-        className="chip"
-        disabled={busy}
-        onClick={() => change(() => apiFetch<DemoClockOut>("/api/demo-clock", { method: "DELETE" }))}
-      >
-        Real time
-      </button>
-      {error != null && (
-        <span className="demo-clock-error" role="alert">
-          {errorText(error)}
+    <div className="demo-band">
+      <div className="demo-clock" role="group" aria-label="Demo clock">
+        <span className="demo-clock-now">
+          Demo time <time dateTime={now}>{formatSgtTime(now)}</time>
         </span>
-      )}
+        <span className="demo-clock-actions">
+          {QUICK_TIMES.map((t) => (
+            <button key={t} type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => setTo(t)}>
+              {t}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            disabled={busy}
+            onClick={() => change(() => apiFetch<DemoClockOut>("/api/demo-clock", { method: "DELETE" }))}
+          >
+            Real time
+          </button>
+        </span>
+        {error != null && (
+          <span className="demo-clock-error" role="alert">
+            {errorText(error)}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { mockApi, reply, requestsTo } from "../test/mockApi";
 
 const SENIOR = { id: 11, name: "Tan Ah Lian", role: "senior", centre_id: 1 };
 const VOLUNTEER = { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 };
+const AHMAD_EMAIL = "ahmad@example.com"; // the seed's reserved domain (spec §11), taste-skill-ignore
 
 function renderLogin(path = "/login") {
   window.history.pushState({}, "", path);
@@ -88,16 +89,16 @@ test("a short PIN is caught before it is sent", async () => {
 test("email mode signs in and lands on the person's home", async () => {
   const fetchMock = mockApi({ "POST /api/auth/login": { access_token: "tok", token_type: "bearer", user: VOLUNTEER } });
   renderLogin();
-  await signInWithEmail("ahmad@example.com", "demo-pass-2026");
+  await signInWithEmail(AHMAD_EMAIL, "demo-pass-2026");
   expect(await screen.findByRole("heading", { name: "My tasks" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/volunteer");
-  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: "ahmad@example.com", password: "demo-pass-2026" }]);
+  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: AHMAD_EMAIL, password: "demo-pass-2026" }]);
 });
 
 test("a wrong password says the email or password is incorrect", async () => {
   mockApi({ "POST /api/auth/login": reply(401, { error: "invalid_credentials", message: "Email or password is incorrect" }) });
   renderLogin();
-  await signInWithEmail("ahmad@example.com", "wrong-pass");
+  await signInWithEmail(AHMAD_EMAIL, "wrong-pass");
   expect(await screen.findByRole("alert")).toHaveTextContent("Email or password is incorrect");
 });
 
@@ -105,4 +106,12 @@ test("the email mode links donors to registration", async () => {
   mockApi({});
   renderLogin();
   expect(screen.getByRole("link", { name: "Create a donor account" })).toHaveAttribute("href", "/register");
+});
+
+test("the sign-in page shows the centre's day, with the morning check-in first", async () => {
+  mockApi({});
+  renderLogin("/login?mode=senior");
+  const day = await screen.findByRole("region", { name: "Every day at the centre" });
+  const times = Array.from(day.querySelectorAll("dt")).map((dt) => dt.textContent);
+  expect(times).toEqual(["07:00 to 10:00", "10:30", "12:00 to 13:00", "15:30", "18:00 to 19:00"]);
 });

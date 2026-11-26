@@ -1,6 +1,8 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import type { Role } from "../api/types";
+import { apiFetch } from "../api/client";
+import type { CentreOut, Role, UserOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { homeFor, loginPathFor } from "../auth/RequireRole";
 import { BrandMark } from "./Brand";
@@ -15,17 +17,36 @@ const STAFF_NAV: [string, string][] = [
   ["Activity", "/staff/audit"],
 ];
 
-/** The scale for the signed-in role: big for seniors, dense for staff, comfortable on a phone for the rest. */
+/** The scale for the signed-in role: big for seniors, the design system's own scale for everyone else. */
 function scaleFor(role: Role | undefined): string {
   if (role === "senior") return "senior";
   if (role === "staff") return "staff";
   return role ? "member" : "public";
 }
 
+/** The name of the staff member's centre, from the public list of centres. */
+function useCentreName(user: UserOut | null): string | null {
+  const [name, setName] = useState<string | null>(null);
+  const centreId = user?.role === "staff" ? user.centre_id : null;
+  useEffect(() => {
+    if (centreId === null) return;
+    apiFetch<CentreOut[]>("/api/centres")
+      .then((list) => setName(list.find((c) => c.id === centreId)?.name ?? null))
+      .catch(() => setName(null));
+  }, [centreId]);
+  return name;
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const role = user?.role;
+  const isStaff = role === "staff";
+  const centreName = useCentreName(user);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => setMenuOpen(false), [location.pathname]); // a chosen page closes the collapsed menu
 
   function signOut() {
     const to = loginPathFor(role ? [role] : []);
@@ -33,35 +54,54 @@ export default function Layout() {
     navigate(to);
   }
 
+  const wordmark = (
+    <Link to={role ? homeFor(role) : "/"} className="brand">
+      <BrandMark />
+      DailyHello
+    </Link>
+  );
+
   return (
-    <div className={`shell ${scaleFor(role)}`}>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link to={role ? homeFor(role) : "/"} className="brand">
-            <BrandMark />
-            DailyHello
-          </Link>
-          {role === "staff" && (
-            <nav className="nav" aria-label="Staff">
-              {STAFF_NAV.map(([label, to]) => (
-                <NavLink key={to} to={to} end={to === "/staff"}>
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          )}
-          {role === "staff" && <DemoClock />}
-          {user && (
+    <div className={`shell ${scaleFor(role)} ${menuOpen ? "menu-open" : ""}`}>
+      {user && role ? (
+        <header className="topbar">
+          <div className="topbar-inner">
+            {wordmark}
+            {isStaff && (
+              <nav className="nav" id="staff-menu" aria-label="Staff">
+                {STAFF_NAV.map(([label, to]) => (
+                  <NavLink key={to} to={to} end={to === "/staff"} className="nav-link">
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
             <div className="whoami">
-              <span className="whoami-name">{user.name}</span>
-              <button type="button" className={role === "senior" ? "btn btn-secondary" : "btn-link quiet"} onClick={signOut}>
+              <span className="whoami-name">
+                {user.name}
+                {centreName && <span className="whoami-scope">{centreName}</span>}
+              </span>
+              <button type="button" className={role === "senior" ? "btn btn-secondary" : "btn btn-ghost"} onClick={signOut}>
                 Sign out
               </button>
             </div>
-          )}
-        </div>
-      </header>
-      <main className="page">
+            {isStaff && (
+              <button
+                type="button"
+                className="btn btn-ghost menu-toggle"
+                aria-expanded={menuOpen}
+                aria-controls="staff-menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                Menu
+              </button>
+            )}
+          </div>
+          {isStaff && <DemoClock />}
+        </header>
+      ) : null}
+      <main className="column">
+        {!user && <div className="column-brand">{wordmark}</div>}
         <Outlet />
       </main>
     </div>

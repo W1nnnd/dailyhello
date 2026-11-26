@@ -45,61 +45,100 @@ export default function RegisterDonorPage() {
 
   return (
     <div className="auth">
-      <section className="auth-hello">
+      <header className="greeting">
         <h1>Create a donor account</h1>
-        <p className="lede">Pledge goods to a centre, then see how many were received and given out</p>
-      </section>
+        <p className="sub">Pledge goods to a centre, then follow how many were received and given out</p>
+      </header>
 
-      <section className="auth-panel">
-        <form className="form" onSubmit={onSubmit}>
-          <ErrorMessage error={error} />
-          <div className="field">
-            <label htmlFor="name">Your name</label>
-            <input id="name" autoComplete="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              maxLength={128}
-              aria-describedby="password-hint"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <span id="password-hint" className="hint">
-              At least 8 characters
-            </span>
-          </div>
-          <div className="field">
-            <label htmlFor="centre">Centre</label>
-            <select id="centre" required value={centreId} onChange={(e) => setCentreId(e.target.value)} disabled={!centres}>
-              <option value="" disabled>
-                {centres ? "Choose a centre" : "Loading centres…"}
-              </option>
-              {centres?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+      <div className="auth-grid">
+        <section className="card auth-panel" aria-label="Your details">
+          <form className="form" onSubmit={onSubmit}>
+            <ErrorMessage error={error} />
+            <div className="field">
+              <label htmlFor="name">Your name</label>
+              <input id="name" autoComplete="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
+                aria-describedby="password-hint"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <span id="password-hint" className="hint">
+                At least 8 characters
+              </span>
+            </div>
+            <div className="field">
+              <label htmlFor="centre">Centre</label>
+              <select
+                id="centre"
+                required
+                aria-describedby="centre-hint"
+                value={centreId}
+                onChange={(e) => setCentreId(e.target.value)}
+                disabled={!centres}
+              >
+                <option value="" disabled>
+                  {centres ? "Choose a centre" : "Loading centres…"}
                 </option>
-              ))}
-            </select>
-            <span className="hint">Your pledges go to this centre</span>
-          </div>
-          <button className="btn" type="submit" disabled={busy || !centres}>
-            {busy ? "Creating account…" : "Create donor account"}
-          </button>
-          <p className="auth-foot">
-            <Link to="/login">I already have an account</Link>
-          </p>
-        </form>
-      </section>
+                {centres?.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <span id="centre-hint" className="hint">
+                Your pledges go to this centre
+              </span>
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={busy || !centres}>
+              {busy ? "Creating account…" : "Create donor account"}
+            </button>
+            <p className="auth-foot">
+              <Link to="/login">I already have an account</Link>
+            </p>
+          </form>
+        </section>
+
+        <section className="panel side-panel" aria-labelledby="donor-view">
+          <h2 id="donor-view">What you will see</h2>
+          <dl className="schedule">
+            <div className="schedule-row">
+              <dt>Pledged</dt>
+              <dd>What you offer and the day you drop it off</dd>
+            </div>
+            <div className="schedule-row">
+              <dt>Received</dt>
+              <dd>How many the centre took into stock</dd>
+            </div>
+            <div className="schedule-row">
+              <dt>Given out</dt>
+              <dd>How many went to seniors</dd>
+            </div>
+            <div className="schedule-row">
+              <dt>In stock</dt>
+              <dd>How many are still waiting at the centre</dd>
+            </div>
+            <div className="schedule-row">
+              <dt>Written off</dt>
+              <dd>How many expired or could not be used</dd>
+            </div>
+          </dl>
+          <p className="side-note">Who received your goods stays private</p>
+          <p className="side-note">Food needs at least 30 days before it expires, and electrical items must be new</p>
+        </section>
+      </div>
     </div>
   );
 }

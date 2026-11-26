@@ -9,6 +9,7 @@ const CENTRES = [
   { id: 2, name: "Kampung Admiralty AAC" },
 ];
 const DONOR = { id: 21, name: "Grace Ong", role: "donor", centre_id: 2 };
+const GRACE_EMAIL = "grace@example.com"; // the seed's reserved domain (spec §11), taste-skill-ignore
 
 function renderRegister() {
   window.history.pushState({}, "", "/register");
@@ -17,7 +18,7 @@ function renderRegister() {
 
 async function fillAndSubmit() {
   await userEvent.type(screen.getByLabelText("Your name"), "Grace Ong");
-  await userEvent.type(screen.getByLabelText("Email"), "grace@example.com");
+  await userEvent.type(screen.getByLabelText("Email"), GRACE_EMAIL);
   await userEvent.type(screen.getByLabelText("Password"), "give-rice-2026");
   await screen.findByRole("option", { name: "Kampung Admiralty AAC" }); // the centres have loaded
   await userEvent.selectOptions(screen.getByLabelText("Centre"), "Kampung Admiralty AAC");
@@ -41,9 +42,9 @@ test("a new donor registers, is signed in with the same details and lands on /do
   expect(await screen.findByRole("heading", { name: "My donations" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/donor");
   expect(requestsTo(fetchMock, "POST /api/auth/register-donor")).toEqual([
-    { name: "Grace Ong", email: "grace@example.com", password: "give-rice-2026", centre_id: 2 },
+    { name: "Grace Ong", email: GRACE_EMAIL, password: "give-rice-2026", centre_id: 2 },
   ]);
-  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: "grace@example.com", password: "give-rice-2026" }]);
+  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: GRACE_EMAIL, password: "give-rice-2026" }]);
 });
 
 test("an email already in use is reported and the donor stays on the form", async () => {

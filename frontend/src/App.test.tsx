@@ -191,3 +191,22 @@ test("Real time puts the demo centre back on the real clock", async () => {
   expect(requestsTo(fetchMock, "DELETE /api/demo-clock")).toHaveLength(1);
   expect(requestsTo(fetchMock, "GET /api/demo-clock")).toHaveLength(2);
 });
+
+test("the staff header names the centre it works for", async () => {
+  signedInAs("staff", { "GET /api/centres": [{ id: 1, name: "Demo Active Ageing Centre" }, { id: 2, name: "Kampung Admiralty AAC" }] });
+  renderAt("/staff");
+  expect(await screen.findByText("Demo Active Ageing Centre")).toBeInTheDocument();
+  expect(screen.queryByText("Kampung Admiralty AAC")).not.toBeInTheDocument();
+});
+
+test("on a phone the staff menu opens and closes the navigation", async () => {
+  signedInAs("staff");
+  renderAt("/staff");
+  const menu = await screen.findByRole("button", { name: "Menu" });
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(menu);
+  expect(menu).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(within(screen.getByRole("navigation", { name: "Staff" })).getByRole("link", { name: "Stock" }));
+  expect(await screen.findByRole("heading", { name: "Stock" })).toBeInTheDocument();
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+});

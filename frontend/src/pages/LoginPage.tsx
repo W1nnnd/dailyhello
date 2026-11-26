@@ -4,7 +4,7 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { homeFor } from "../auth/RequireRole";
 import { useAuth } from "../auth/AuthContext";
-import { BrandMark } from "../components/Brand";
+import CentreDay from "../components/CentreDay";
 import { errorText } from "../components/ErrorMessage";
 import { sgtHour } from "../utils/time";
 
@@ -90,95 +90,97 @@ export default function LoginPage() {
 
   return (
     <div className={`auth ${mode === "senior" ? "senior" : ""}`}>
-      <section className="auth-hello">
-        <BrandMark className="auth-sun" />
+      <header className="greeting">
         <h1 className="hello">{greeting()}</h1>
-        <p className="lede">Daily check-ins, meals and donated goods for seniors who live alone</p>
-      </section>
+        <p className="sub">Daily check-ins, meals and donated goods for seniors who live alone</p>
+      </header>
 
-      <section className="auth-panel">
-        <div className="mode-switch" role="group" aria-label="Who is signing in">
-          <button type="button" aria-pressed={mode === "email"} onClick={() => choose("email")}>
-            Staff, volunteers, family and donors
-          </button>
-          <button type="button" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
-            Seniors
-          </button>
-        </div>
-
-        {mode === "email" ? (
-          <form key="email" className="form" onSubmit={onEmail}>
-            <h2>Sign in with your email</h2>
-            {alert}
-            <div className="field">
-              <label htmlFor="email">Email</label>
-              <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+      <div className="auth-grid">
+        <section className="card auth-panel" aria-label="Sign in">
+          <div className="pill-tabs mode-switch" role="group" aria-label="Who is signing in">
+            <button type="button" data-mode="email" aria-pressed={mode === "email"} onClick={() => choose("email")}>
+              Staff, volunteers, family and donors
             </button>
-            <p className="auth-foot">
-              Giving rice, oil or other goods? <Link to="/register">Create a donor account</Link>
-            </p>
-          </form>
-        ) : (
-          <form key="senior" className="form" onSubmit={onSenior} noValidate>
-            <h2>Sign in with your phone</h2>
-            {alert}
-            <div className="field">
-              <label htmlFor="phone">Phone number</label>
-              <div className="phone-input">
-                <span className="phone-prefix" aria-hidden="true">
-                  +65
-                </span>
+            <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
+              Seniors
+            </button>
+          </div>
+
+          {mode === "email" ? (
+            <form key="email" className="form" onSubmit={onEmail}>
+              <h2>Sign in with your email</h2>
+              {alert}
+              <div className="field">
+                <label htmlFor="email">Email</label>
+                <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="password">Password</label>
                 <input
-                  id="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  aria-describedby="phone-hint"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-              <span id="phone-hint" className="hint">
-                The 8 digits after +65
-              </span>
-            </div>
-            <div className="field">
-              <label htmlFor="pin">PIN</label>
-              <input
-                id="pin"
-                className="pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                aria-describedby="pin-hint"
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              />
-              <span id="pin-hint" className="hint">
-                The 6 numbers the centre gave you
-              </span>
-            </div>
-            <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
-        )}
-      </section>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+              <p className="auth-foot">
+                Giving rice, oil or other goods? <Link to="/register">Create a donor account</Link>
+              </p>
+            </form>
+          ) : (
+            <form key="senior" className="form" onSubmit={onSenior} noValidate>
+              <h2>Sign in with your phone</h2>
+              {alert}
+              <div className="field">
+                <label htmlFor="phone">Phone number</label>
+                <div className="phone-input">
+                  <span className="phone-prefix" aria-hidden="true">
+                    +65
+                  </span>
+                  <input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel-national"
+                    aria-describedby="phone-hint"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </div>
+                <span id="phone-hint" className="hint">
+                  The 8 digits after +65
+                </span>
+              </div>
+              <div className="field">
+                <label htmlFor="pin">PIN</label>
+                <input
+                  id="pin"
+                  className="pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  aria-describedby="pin-hint"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                />
+                <span id="pin-hint" className="hint">
+                  The 6 numbers the centre gave you
+                </span>
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+            </form>
+          )}
+        </section>
+        <CentreDay />
+      </div>
     </div>
   );
 }
