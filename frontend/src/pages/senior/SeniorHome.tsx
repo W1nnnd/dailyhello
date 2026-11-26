@@ -1,0 +1,279 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+
+import { ApiError, apiFetch, postJson } from "../../api/client";
+import type { CheckinOut, MealKind, MealOptionsOut, Mood, SeniorMealOut, SeniorTodayOut } from "../../api/types";
+import { useAuth } from "../../auth/AuthContext";
+import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
+import {
+  CentreClock,
+  greetingFor,
+  IconBowl,
+  IconBox,
+  IconCheck,
+  IconClock,
+  IconPerson,
+  MEAL_WORD,
+  SeniorPage,
+  useCentreClock,
+} from "./shared";
+
+const MEALS: MealKind[] = ["lunch", "dinner"];
+const FIXED_CUTOFF: Record<MealKind, string> = { lunch: "10:30", dinner: "15:30" };
+
+type Cutoffs = Record<MealKind, number>;
+
+/** When each meal's orders close today. The server says; if it cannot be asked, the fixed times on its date. */
+async function loadCutoffs(clock: CentreClock | null): Promise<Cutoffs> {
+  const today = sgtDate(new Date(clock ? clock.now() : Date.now()).toISOString());
+  const entries = await Promise.all(
+    MEALS.map((meal) =>
+      apiFetch<MealOptionsOut>(`/api/me/meal-options?meal=${meal}`)
+        .then((o) => Date.parse(o.order_closes_at))
+        .catch(() => Date.parse(sgtLocalToIso(`${today}T${FIXED_CUTOFF[meal]}`))),
+    ),
+  );
+  return { lunch: entries[0], dinner: entries[1] };
+}
+
+function between(start: string | null, end: string | null): string {
+  return start && end ? `between ${formatSgtTime(start)} and ${formatSgtTime(end)}` : "today";
+}
+
+const MEAL_STATE: Record<string, [string, string]> = {
+  placed: ["Ordered", "state-waiting"],
+  delivered: ["Delivered", "state-ok"],
+  failed: ["Not delivered", "state-centre"],
+};
+
+export default function SeniorHome() {
+  const { user } = useAuth();
+  const clock = useCentreClock();
+  const [day, setDay] = useState<SeniorTodayOut | null>(null);
+  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [mood, setMood] = useState<Mood | null>(null); // only known when the senior checked in on this screen
+  const [sending, setSending] = useState<Mood | null>(null);
+  const [checkinFailed, setCheckinFailed] = useState(false);
+  const [cancelling, setCancelling] = useState<number | null>(null);
+  const [cancelError, setCancelError] = useState<{ id: number; text: string } | null>(null);
+
+  const loadDay = useCallback(async () => {
+    setDay(await apiFetch<SeniorTodayOut>("/api/me/today"));
+  }, []);
+
+  const loadAll = useCallback(() => {
+    if (clock === undefined) return;
+    setLoadFailed(false);
+    Promise.all([loadDay(), loadCutoffs(clock).then(setCutoffs)]).catch(() => setLoadFailed(true));
+  }, [clock, loadDay]);
+
+  useEffect(loadAll, [loadAll]);
+
+  async function checkIn(chosen: Mood) {
+    setSending(chosen);
+    setCheckinFailed(false);
+    try {
+      const out = await postJson<CheckinOut>("/api/me/checkin", { mood: chosen });
+      setMood(out.mood);
+      await loadDay();
+    } catch {
+      setCheckinFailed(true);
+    } finally {
+      setSending(null);
+    }
+  }
+
+  async function cancel(order: SeniorMealOut) {
+    setCancelling(order.id);
+    setCancelError(null);
+    try {
+      await postJson(`/api/meals/${order.id}/cancel`, {});
+      await loadDay();
+    } catch (err) {
+      const text =
+        err instanceof ApiError && err.error === "order_closed"
+          ? "It is too late to cancel this order"
+          : "We could not cancel this order. Please try again";
+      setCancelError({ id: order.id, text });
+    } finally {
+      setCancelling(null);
+    }
+  }
+
+  const ready = clock !== undefined && day !== null && cutoffs !== null;
+  const name = user?.name ?? "";
+
+  if (loadFailed) {
+    return (
+      <SeniorPage>
+        <header className="senior-head">
+          <h1 className="hello">Hello, {name}</h1>
+        </header>
+        <div className="senior-stack">
+          <p className="alert" role="alert">
+            We cannot load your day right now. Please try again in a minute
+          </p>
+          <button type="button" className="btn btn-secondary btn-block" onClick={loadAll}>
+            Try again
+          </button>
+        </div>
+      </SeniorPage>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <SeniorPage>
+        <p className="loading" role="status">
+          Loading your day…
+        </p>
+      </SeniorPage>
+    );
+  }
+
+  const greeting = `${greetingFor(clock)}, ${name}`;
+
+  if (!day.checked_in_at) {
+    return (
+      <SeniorPage>
+        <header className="senior-head">
+          <h1 className="hello">{greeting}</h1>
+          <p className="sub">How are you today?</p>
+        </header>
+        <div className="senior-stack">
+          {checkinFailed && (
+            <p className="alert" role="alert">
+              We could not check you in. Please try again
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-block btn-hero"
+            disabled={sending !== null}
+            onClick={() => checkIn("good")}
+          >
+            {sending === "good" ? "Checking you in…" : "I'm OK"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            disabled={sending !== null}
+            onClick={() => checkIn("not_good")}
+          >
+            {sending === "not_good" ? "Checking you in…" : "I don't feel well"}
+          </button>
+        </div>
+      </SeniorPage>
+    );
+  }
+
+  const now = clock ? clock.now() : Date.now();
+  const isOpen = (meal: MealKind) => now < cutoffs[meal];
+  const ordered = (meal: MealKind) => day.meals.some((m) => m.meal === meal);
+  const nextMeal = MEALS.find((meal) => isOpen(meal) && !ordered(meal));
+  const anyOpen = MEALS.some(isOpen);
+  const nothingPlanned = day.meals.length === 0 && day.visits.length === 0 && day.goods.length === 0;
+
+  return (
+    <SeniorPage>
+      <header className="senior-head">
+        <h1 className="hello">{greeting}</h1>
+      </header>
+
+      <div className="checked-in state-ok" role="status">
+        <span className="checked-in-icon">
+          <IconCheck />
+        </span>
+        <div className="checked-in-text">
+          <p className="checked-in-title">You checked in at {formatSgtTime(day.checked_in_at)}</p>
+          {mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
+        </div>
+      </div>
+
+      <div className="senior-stack">
+        {nextMeal ? (
+          <Link to={`/senior/meal?meal=${nextMeal}`} className="btn btn-primary btn-block">
+            Order {MEAL_WORD[nextMeal].lower}
+          </Link>
+        ) : (
+          <p className="senior-note">
+            <IconClock />
+            {anyOpen ? "Your meals for today are ordered" : "Meal orders are closed for today"}
+          </p>
+        )}
+        <Link to="/senior/items" className="btn btn-secondary btn-block">
+          Ask for items
+        </Link>
+      </div>
+
+      <section className="today" aria-labelledby="today-title">
+        <h2 id="today-title">Today</h2>
+        {nothingPlanned ? (
+          <p className="empty">Nothing is planned for today</p>
+        ) : (
+          <ul className="today-list">
+            {day.meals.map((m) => {
+              const [label, tint] = MEAL_STATE[m.status] ?? [m.status, "state-away"];
+              const canCancel = m.status === "placed" && isOpen(m.meal);
+              return (
+                <li key={`meal-${m.id}`} className="today-row">
+                  <span className="today-icon">
+                    <IconBowl />
+                  </span>
+                  <div className="today-body">
+                    <p>
+                      {MEAL_WORD[m.meal].title}: {m.dish_name}, {between(m.window_start, m.window_end)}
+                    </p>
+                    <span className={`badge ${tint}`}>{label}</span>
+                    {cancelError?.id === m.id && (
+                      <p className="alert" role="alert">
+                        {cancelError.text}
+                      </p>
+                    )}
+                  </div>
+                  {canCancel && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary today-action"
+                      disabled={cancelling === m.id}
+                      onClick={() => cancel(m)}
+                    >
+                      {cancelling === m.id ? "Cancelling…" : "Cancel order"}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+            {day.visits.map((v, i) => (
+              <li key={`visit-${i}`} className="today-row">
+                <span className="today-icon">
+                  <IconPerson />
+                </span>
+                <div className="today-body">
+                  <p>
+                    {v.volunteer_first_name} will visit {between(v.window_start, v.window_end)}
+                  </p>
+                </div>
+              </li>
+            ))}
+            {day.goods.map((g, i) => (
+              <li key={`goods-${i}`} className="today-row">
+                <span className="today-icon">
+                  <IconBox />
+                </span>
+                <div className="today-body">
+                  <p>
+                    {g.qty === 1
+                      ? `${g.category_name} is ready for you`
+                      : `${g.category_name}: ${g.qty} are ready for you`}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </SeniorPage>
+  );
+}

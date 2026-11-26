@@ -1,0 +1,194 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import type { StallOut } from "../../api/types";
+import { reply, requestsTo } from "../../test/mockApi";
+import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const STALLS: StallOut[] = [
+  {
+    id: "redhill-85-s1",
+    name: "Redhill Fishball Noodles",
+    dishes: [
+      { id: "redhill-85-s1-d1", name: "Fishball noodle soup", price_cents: 400, tags: ["less_oil_salt", "soft"] },
+      { id: "redhill-85-s1-d2", name: "Beef ball kway teow soup", price_cents: 500, tags: ["beef", "soft"] },
+      { id: "redhill-85-s1-d3", name: "Minced pork mee pok", price_cents: 420, tags: ["pork"] },
+    ],
+  },
+  { id: "redhill-85-s2", name: "Auntie Mei Kueh", dishes: [] },
+];
+
+const ORDER = {
+  id: 7,
+  day: "2026-12-01",
+  meal: "lunch",
+  centre_id: "redhill-85",
+  centre_name: "Redhill Food Centre",
+  stall_name: "Redhill Fishball Noodles",
+  dish_id: "redhill-85-s1-d1",
+  dish_name: "Fishball noodle soup",
+  price_cents: 400,
+  tags: ["less_oil_salt", "soft"],
+  status: "placed",
+  window_start: sgt("12:00"),
+  window_end: sgt("13:00"),
+};
+
+function mealRoutes(extra: Record<string, unknown> = {}) {
+  return {
+    "GET /api/me/meal-options/redhill-85/stalls": STALLS,
+    "GET /api/me/meal-options/redhill-79/stalls": [],
+    "GET /api/me/today": { ...EMPTY_DAY, checked_in_at: sgt("08:31") },
+    ...extra,
+  };
+}
+
+function main() {
+  return within(screen.getByRole("main"));
+}
+
+async function pick(name: string | RegExp) {
+  await userEvent.click(await main().findByRole("button", { name }));
+}
+
+/** Centre → stall → dish, landing on the confirm step. */
+async function chooseFishballSoup() {
+  await pick(/Redhill Food Centre/);
+  await pick(/Redhill Fishball Noodles/);
+  await pick(/Fishball noodle soup/);
+}
+
+test("step 1 lists the three nearest centres with distance in metres, and the credit left", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+
+  expect(await screen.findByRole("heading", { name: "Order lunch" })).toBeInTheDocument();
+  expect(await main().findByText("You have $21.50 left this week")).toBeInTheDocument();
+  const rows = within(main().getByRole("list", { name: "Food centres" })).getAllByRole("button");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent("Redhill Food Centre");
+  expect(rows[0]).toHaveTextContent("80 m away");
+  expect(rows[1]).toHaveTextContent("150 m away");
+  expect(main().getByRole("button", { name: "Back" })).toBeInTheDocument();
+});
+
+test("step 2 lists the stalls and step 3 the dishes with price and tags in words", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await pick(/Redhill Food Centre/);
+
+  const stalls = within(await main().findByRole("list", { name: "Stalls" })).getAllByRole("button");
+  expect(stalls).toHaveLength(2);
+  expect(stalls[0]).toHaveTextContent("Redhill Fishball Noodles");
+  expect(stalls[1]).toHaveTextContent("Auntie Mei Kueh");
+  expect(main().getByText("You have $21.50 left this week")).toBeInTheDocument();
+
+  await pick(/Redhill Fishball Noodles/);
+  const dishes = within(await main().findByRole("list", { name: "Dishes" })).getAllByRole("button");
+  expect(dishes).toHaveLength(3);
+  expect(dishes[0]).toHaveTextContent("Fishball noodle soup");
+  expect(dishes[0]).toHaveTextContent("$4.00");
+  expect(dishes[0]).toHaveTextContent("Less oil and salt");
+  expect(dishes[0]).toHaveTextContent("Soft");
+  expect(dishes[1]).toHaveTextContent("Has beef");
+  expect(dishes[2]).toHaveTextContent("Has pork");
+  expect(main().getByText("You have $21.50 left this week")).toBeInTheDocument();
+});
+
+test("the confirm step shows dish, stall, price and arrival, and ordering returns home", async () => {
+  const fetchMock = signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": reply(201, ORDER) }));
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+
+  const confirm = within(await main().findByRole("region", { name: "Check your order" }));
+  expect(confirm.getByText("Fishball noodle soup")).toBeInTheDocument();
+  expect(confirm.getByText("From Redhill Fishball Noodles, Redhill Food Centre")).toBeInTheDocument();
+  expect(confirm.getByText("$4.00")).toBeInTheDocument();
+  expect(confirm.getByText("Arrives between 12:00 and 13:00")).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "Choose something else" })).not.toHaveClass("btn-primary");
+
+  await userEvent.click(main().getByRole("button", { name: "Order this lunch" }));
+  expect(requestsTo(fetchMock, "POST /api/me/meals")).toEqual([{ dish_id: "redhill-85-s1-d1", meal: "lunch" }]);
+  expect(await screen.findByRole("heading", { name: /Tan Ah Mei/ })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/senior");
+});
+
+test("dinner says dinner on the title, the button and the arrival time", async () => {
+  signedInAsSenior("12:40", mealRoutes());
+  renderAt("/senior/meal?meal=dinner");
+  expect(await screen.findByRole("heading", { name: "Order dinner" })).toBeInTheDocument();
+  await chooseFishballSoup();
+  expect(await main().findByText("Arrives between 18:00 and 19:00")).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "Order this dinner" })).toBeInTheDocument();
+});
+
+test("Back goes one step back on every step, and home from the first", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+  await main().findByRole("region", { name: "Check your order" });
+
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  expect(await main().findByRole("list", { name: "Dishes" })).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  expect(await main().findByRole("list", { name: "Stalls" })).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  expect(await main().findByRole("list", { name: "Food centres" })).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: /Tan Ah Mei/ })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/senior");
+});
+
+test("'Choose something else' starts again from the centres", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+  await userEvent.click(await main().findByRole("button", { name: "Choose something else" }));
+  expect(await main().findByRole("list", { name: "Food centres" })).toBeInTheDocument();
+});
+
+test("a centre with no stalls says so and keeps the way back", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await pick(/Redhill Market/);
+  expect(await main().findByText("No stalls listed here yet")).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  expect(await main().findByRole("list", { name: "Food centres" })).toBeInTheDocument();
+});
+
+test.each([
+  ["lunch", reply(422, { error: "order_closed", message: "x" }), "Lunch orders close at 10:30"],
+  ["dinner", reply(422, { error: "order_closed", message: "x" }), "Dinner orders close at 15:30"],
+  ["lunch", reply(422, { error: "credit_exceeded", message: "x" }), "This costs more than you have left this week"],
+  ["lunch", reply(409, { error: "already_ordered", message: "x" }), "You have already ordered lunch today"],
+  ["dinner", reply(409, { error: "already_ordered", message: "x" }), "You have already ordered dinner today"],
+  [
+    "lunch",
+    reply(502, { error: "hawker_directory_unavailable", message: "x" }),
+    "We cannot reach the food stalls right now. Please try again in a few minutes",
+  ],
+])("ordering %s refused with %o says it plainly", async (meal, refusal, message) => {
+  signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": refusal }));
+  renderAt(`/senior/meal?meal=${meal}`);
+  await chooseFishballSoup();
+  await userEvent.click(await main().findByRole("button", { name: `Order this ${meal}` }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(window.location.pathname).toBe("/senior/meal");
+});
+
+test("the food stalls cannot be reached when the page opens", async () => {
+  signedInAsSenior("08:40", {
+    ...mealRoutes(),
+    "GET /api/me/meal-options?meal=lunch": reply(502, { error: "hawker_directory_unavailable", message: "x" }),
+  });
+  renderAt("/senior/meal?meal=lunch");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "We cannot reach the food stalls right now. Please try again in a few minutes",
+  );
+  expect(main().getByRole("button", { name: "Back" })).toBeInTheDocument();
+});

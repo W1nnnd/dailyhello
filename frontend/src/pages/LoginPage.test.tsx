@@ -37,7 +37,7 @@ test("senior mode signs in with phone and PIN and lands on /senior", async () =>
   renderLogin();
   await signInAsSenior("8000 0001", "246810");
 
-  expect(await screen.findByRole("heading", { name: "My day" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /Tan Ah Lian/ })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/senior");
   expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "246810" }]);
   expect(sessionStorage.getItem(TOKEN_KEY)).toBe("tok");
@@ -57,7 +57,7 @@ test("a full +65 number typed by the senior is sent once, without spaces", async
   const fetchMock = mockApi({ "POST /api/auth/senior-login": { access_token: "tok", token_type: "bearer", user: SENIOR } });
   renderLogin();
   await signInAsSenior("+65 8000 0001", "246810");
-  await screen.findByRole("heading", { name: "My day" });
+  await screen.findByRole("heading", { name: /Tan Ah Lian/ });
   expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "246810" }]);
 });
 

@@ -14,8 +14,8 @@ const USERS: Record<Role, UserOut> = {
   staff: { id: 15, name: "Priya Nair", role: "staff", centre_id: 1 },
 };
 
-const HOMES: Record<Role, { path: string; title: string }> = {
-  senior: { path: "/senior", title: "My day" },
+const HOMES: Record<Role, { path: string; title: string | RegExp }> = {
+  senior: { path: "/senior", title: /Tan Ah Lian/ }, // the greeting: "Good morning, Tan Ah Lian"
   family: { path: "/family", title: "Family updates" },
   volunteer: { path: "/volunteer", title: "My tasks" },
   donor: { path: "/donor", title: "My donations" },
@@ -115,8 +115,8 @@ test("other roles get no navigation beyond their home", async () => {
 
 test("a senior page uses the senior layout and Sign out returns to the senior sign-in", async () => {
   signedInAs("senior");
-  const { container } = renderAt("/senior/meal");
-  expect(await screen.findByRole("heading", { name: "Order a meal" })).toBeInTheDocument();
+  const { container } = renderAt("/senior/meal?meal=lunch");
+  expect(await screen.findByRole("heading", { name: "Order lunch" })).toBeInTheDocument();
   expect(container.querySelector(".senior")).not.toBeNull();
   expect(container.querySelector(".staff")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
@@ -146,13 +146,14 @@ test("the demo clock shows only for staff of the demo centre", async () => {
   view.unmount();
   vi.unstubAllGlobals();
 
-  // Every other role, even in the demo centre: no clock, and it is never asked for.
+  // Every other role, even in the demo centre: no clock. The shell never asks for it; only the senior home reads
+  // the centre's time, for the greeting and for which meal is still open.
   for (const role of ["senior", "family", "volunteer", "donor"] as Role[]) {
     const roleFetch = signedInAs(role, { "GET /api/demo-clock": DEMO_0830 });
     view = renderAt("/");
     await screen.findByRole("heading", { name: HOMES[role].title });
     expect(screen.queryByRole("group", { name: "Demo clock" })).not.toBeInTheDocument();
-    expect(requestsTo(roleFetch, "GET /api/demo-clock")).toHaveLength(0);
+    expect(requestsTo(roleFetch, "GET /api/demo-clock")).toHaveLength(role === "senior" ? 1 : 0);
     view.unmount();
     vi.unstubAllGlobals();
   }

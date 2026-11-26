@@ -1,0 +1,142 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import type { ItemOut } from "../../api/types";
+import { reply, requestsTo } from "../../test/mockApi";
+import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+// In the server's order (by code): out-of-stock and used-up ones mixed in.
+const ITEMS: ItemOut[] = [
+  { category: "canned", name: "Canned food (can)", in_stock: false, allowance_left: 6 },
+  { category: "diapers", name: "Adult diapers (pack)", in_stock: true, allowance_left: 2 },
+  { category: "kettle", name: "Electric kettle", in_stock: true, allowance_left: 0 },
+  { category: "oil", name: "Cooking oil (2 L)", in_stock: true, allowance_left: 1 },
+];
+
+function request(category: string, qty: number, delivery: string, status: string) {
+  const name = ITEMS.find((i) => i.category === category)!.name;
+  return reply(201, { id: 3, category, name, qty, delivery, status, created_at: sgt("08:45") });
+}
+
+function itemRoutes(extra: Record<string, unknown> = {}) {
+  return { "GET /api/me/items": ITEMS, "GET /api/me/today": { ...EMPTY_DAY, checked_in_at: sgt("08:31") }, ...extra };
+}
+
+function main() {
+  return within(screen.getByRole("main"));
+}
+
+async function rows() {
+  return within(await main().findByRole("list", { name: "Items" })).getAllByRole("button");
+}
+
+test("one row per item, in-stock first and used-up shares after the askable ones, each saying what is left", async () => {
+  signedInAsSenior("08:40", itemRoutes());
+  renderAt("/senior/items");
+
+  expect(await screen.findByRole("heading", { name: "Ask for items" })).toBeInTheDocument();
+  const list = await rows();
+  expect(list.map((r) => r.querySelector(".pick-title")?.textContent)).toEqual([
+    "Adult diapers (pack)",
+    "Cooking oil (2 L)",
+    "Electric kettle",
+    "Canned food (can)",
+  ]);
+  expect(list[0]).toHaveTextContent("You can ask for 2 more this month");
+  expect(list[1]).toHaveTextContent("You can ask for 1 more this month");
+  expect(list[2]).toHaveTextContent("You have had this month's share");
+  expect(list[3]).toHaveTextContent("None in stock now. You can join the queue");
+});
+
+test("an item whose share is used up cannot be asked for", async () => {
+  const fetchMock = signedInAsSenior("08:40", itemRoutes());
+  renderAt("/senior/items");
+  const kettle = (await rows())[2];
+  expect(kettle).toBeDisabled();
+  await userEvent.click(kettle);
+  expect(main().queryByRole("button", { name: "Ask for this" })).not.toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/me/item-requests")).toEqual([]);
+});
+
+test("the confirm step has a quantity stepper only when more than one is allowed", async () => {
+  signedInAsSenior("08:40", itemRoutes());
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[1]); // cooking oil, 1 left
+  expect(await main().findByRole("button", { name: "Ask for this" })).toBeInTheDocument();
+  expect(main().queryByRole("button", { name: "One more" })).not.toBeInTheDocument();
+
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  await userEvent.click((await rows())[0]); // diapers, 2 left
+  const more = await main().findByRole("button", { name: "One more" });
+  expect(main().getByRole("button", { name: "One less" })).toBeDisabled();
+  await userEvent.click(more);
+  expect(main().getByText("2", { selector: "output" })).toBeInTheDocument();
+  expect(more).toBeDisabled();
+});
+
+test("asking sends the item, quantity and delivery choice", async () => {
+  const fetchMock = signedInAsSenior(
+    "08:40",
+    itemRoutes({ "POST /api/me/item-requests": request("diapers", 2, "collect", "allocated") }),
+  );
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[0]);
+  await userEvent.click(await main().findByRole("button", { name: "One more" }));
+  await userEvent.click(main().getByRole("radio", { name: "I will collect it" }));
+  await userEvent.click(main().getByRole("button", { name: "Ask for this" }));
+
+  expect(await main().findByText("It is ready to collect at the centre")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/me/item-requests")).toEqual([
+    { category: "diapers", qty: 2, delivery: "collect" },
+  ]);
+  expect(main().getByRole("link", { name: "Back to my day" })).toHaveAttribute("href", "/senior");
+});
+
+test("delivery is the default, and an allocated delivery says a volunteer will bring it", async () => {
+  const fetchMock = signedInAsSenior(
+    "08:40",
+    itemRoutes({ "POST /api/me/item-requests": request("oil", 1, "deliver", "allocated") }),
+  );
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[1]);
+  expect(await main().findByRole("radio", { name: "Bring it to me" })).toBeChecked();
+  await userEvent.click(main().getByRole("button", { name: "Ask for this" }));
+
+  expect(await main().findByText("A volunteer will bring it")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/me/item-requests")).toEqual([
+    { category: "oil", qty: 1, delivery: "deliver" },
+  ]);
+});
+
+test("an item out of stock can still be asked for, and the senior is told they are in the queue", async () => {
+  signedInAsSenior("08:40", itemRoutes({ "POST /api/me/item-requests": request("canned", 1, "deliver", "queued") }));
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[3]);
+  await userEvent.click(await main().findByRole("button", { name: "Ask for this" }));
+
+  expect(await main().findByText("We have none right now. You are in the queue")).toBeInTheDocument();
+  expect(main().queryByText("A volunteer will bring it")).not.toBeInTheDocument();
+});
+
+test("a request over the monthly share says so plainly", async () => {
+  signedInAsSenior(
+    "08:40",
+    itemRoutes({ "POST /api/me/item-requests": reply(422, { error: "over_monthly_limit", message: "x" }) }),
+  );
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[1]);
+  await userEvent.click(await main().findByRole("button", { name: "Ask for this" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("You have had this month's share of this");
+});
+
+test("items that cannot be loaded show a message and the way back", async () => {
+  signedInAsSenior("08:40", { "GET /api/me/items": reply(500, { error: "server_error", message: "boom" }) });
+  renderAt("/senior/items");
+  expect(await screen.findByRole("alert")).toHaveTextContent("We cannot load the items right now");
+  expect(main().getByRole("button", { name: "Back" })).toBeInTheDocument();
+});

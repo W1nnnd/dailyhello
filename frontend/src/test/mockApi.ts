@@ -17,15 +17,17 @@ function respond(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-function keyOf(input: RequestInfo | URL, init: RequestInit = {}): string {
+function keyOf(input: RequestInfo | URL, init: RequestInit = {}, withQuery = false): string {
   const url = new URL(String(input), "http://localhost");
-  return `${(init.method ?? "GET").toUpperCase()} ${url.pathname}`;
+  return `${(init.method ?? "GET").toUpperCase()} ${url.pathname}${withQuery ? url.search : ""}`;
 }
 
-/** Each route answers with a body (200), a `reply(...)`, or a function of the parsed request body returning either. */
+/** Each route answers with a body (200), a `reply(...)`, or a function of the parsed request body returning either.
+ *  A key with a query ("GET /api/me/meal-options?meal=lunch") wins over the same path without one. */
 export function mockApi(routes: Record<string, unknown>) {
   const fn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const key = keyOf(input, init);
+    const exact = keyOf(input, init, true);
+    const key = exact in routes ? exact : keyOf(input, init);
     if (!(key in routes)) return respond(404, { error: "not_found", message: `No mock for ${key}` });
     let handler = routes[key];
     if (typeof handler === "function") handler = handler(init.body ? JSON.parse(String(init.body)) : undefined);
