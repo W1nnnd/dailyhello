@@ -1,0 +1,88 @@
+"""Pure check-in and escalation rules. No database access.
+
+States are derived from time and the snapshot, so the board is right even
+before the 10-minute tick has sent anything.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Literal
+
+FAMILY_GRACE = timedelta(minutes=60)
+
+Outcome = Literal[
+    "ok_forgot",
+    "volunteer_seen_well",
+    "unwell_referred",
+    "away_unannounced",
+    "unreachable_emergency",
+    "family_confirmed_ok",
+    "late_checkin",
+]
+
+
+class DayState(StrEnum):
+    NOT_YET = "NOT_YET"
+    WAITING = "WAITING"
+    CHECKED_IN = "CHECKED_IN"
+    AWAY = "AWAY"
+    FAMILY_ALERTED = "FAMILY_ALERTED"
+    CENTRE_ALERTED = "CENTRE_ALERTED"
+    CLOSED = "CLOSED"
+
+
+class TickAction(StrEnum):
+    OPEN_NOTIFY_FAMILY = "OPEN_NOTIFY_FAMILY"
+    OPEN_ALERT_CENTRE = "OPEN_ALERT_CENTRE"
+    ALERT_CENTRE = "ALERT_CENTRE"
+
+
+@dataclass(frozen=True)
+class DaySnapshot:
+    window_start: datetime
+    window_end: datetime
+    checked_in_at: datetime | None
+    away: bool
+    has_family: bool
+    family_notified_at: datetime | None
+    family_reply: Literal["reached_ok", "not_reached"] | None
+    family_reply_at: datetime | None
+    closed_at: datetime | None
+    centre_alerted_at: datetime | None
+
+
+def _centre_condition(s: DaySnapshot, now: datetime) -> bool:
+    if not s.has_family or s.family_reply == "not_reached":
+        return True
+    return now >= (s.family_notified_at or s.window_end) + FAMILY_GRACE
+
+
+def day_state(s: DaySnapshot, now: datetime) -> DayState:
+    if s.checked_in_at is not None:
+        return DayState.CHECKED_IN
+    if s.away:
+        return DayState.AWAY
+    if now < s.window_start:
+        return DayState.NOT_YET
+    if now < s.window_end:
+        return DayState.WAITING
+    if s.closed_at is not None or s.family_reply == "reached_ok":
+        return DayState.CLOSED
+    if _centre_condition(s, now):
+        return DayState.CENTRE_ALERTED
+    return DayState.FAMILY_ALERTED
+
+
+def tick_actions(s: DaySnapshot, now: datetime) -> list[TickAction]:
+    if day_state(s, now) not in (DayState.FAMILY_ALERTED, DayState.CENTRE_ALERTED):
+        return []
+    if s.has_family and s.family_notified_at is None:
+        return [TickAction.OPEN_NOTIFY_FAMILY]
+    if not s.has_family:
+        return [TickAction.OPEN_ALERT_CENTRE] if s.centre_alerted_at is None else []
+    if s.centre_alerted_at is None and (
+        s.family_reply == "not_reached" or now >= s.family_notified_at + FAMILY_GRACE
+    ):
+        return [TickAction.ALERT_CENTRE]
+    return []
