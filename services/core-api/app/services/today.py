@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 from app.domain.checkins import DayState, day_state
 from app.domain.meals import delivery_window
 from app.models import Absence, Checkin, Escalation, MealOrder, Senior, SeniorContact, Task, User
-from app.schemas import SeniorMealOut, SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
+from app.schemas import SeniorGoodsOut, SeniorMealOut, SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
 from app.services.checkins import make_snapshot
+from app.services.donations import senior_goods, todays_goods
 from app.sgt import sgt_day
 
 # After the centre-alerted rows and the rows with unclosed earlier days.
@@ -51,6 +52,7 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
     for m in session.scalars(select(MealOrder).where(MealOrder.senior_id.in_(ids), MealOrder.day == today,
                                                      MealOrder.status != "cancelled").order_by(MealOrder.id)):
         meals_today.setdefault(m.senior_id, []).append(m)
+    goods_today = todays_goods(session, ids, today)
     overdue: dict[int, int] = {}
     for t in session.scalars(select(Task).where(Task.senior_id.in_(ids), Task.kind == "meal",
                                                 Task.status.notin_(("done", "cancelled")),
@@ -70,7 +72,7 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
         rows.append(TodayRow(senior_id=senior.user_id, name=senior.user.name, state=state,
                              checked_in_at=snapshot.checked_in_at, escalation_id=case.id if case else None,
                              escalation_stage=stage, unclosed_earlier=len(open_earlier), meals=[_meal_row(m) for m in meals_today.get(senior.user_id, [])],
-                             goods=[], overdue_deliveries=overdue.get(senior.user_id, 0)))
+                             goods=goods_today.get(senior.user_id, []), overdue_deliveries=overdue.get(senior.user_id, 0)))
     return TodayOut(rows=sorted(rows, key=_rank))
 
 
@@ -89,4 +91,5 @@ def senior_today(session: Session, user: User, now: datetime) -> SeniorTodayOut:
     orders = session.scalars(select(MealOrder).where(MealOrder.senior_id == user.id, MealOrder.day == today,
                                                      MealOrder.status != "cancelled").order_by(MealOrder.id))
     meals = [SeniorMealOut(id=o.id, **_meal_row(o)) for o in orders]
-    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, visits=visits, meals=meals)
+    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, visits=visits, meals=meals,
+                          goods=[SeniorGoodsOut(**g) for g in senior_goods(session, user.id)])

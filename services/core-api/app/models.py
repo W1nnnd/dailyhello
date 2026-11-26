@@ -175,7 +175,7 @@ class Task(Base):
     senior_id: Mapped[int | None] = mapped_column(ForeignKey("seniors.user_id"))
     escalation_id: Mapped[int | None] = mapped_column(ForeignKey("escalations.id"))
     meal_order_id: Mapped[int | None] = mapped_column(ForeignKey("meal_orders.id"))
-    item_request_id: Mapped[int | None]  # foreign key added with item requests
+    item_request_id: Mapped[int | None] = mapped_column(ForeignKey("item_requests.id"))
     window_start: Mapped[datetime | None]
     window_end: Mapped[datetime | None]
     volunteer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -211,3 +211,88 @@ class MealOrder(Base):
     status: Mapped[str] = mapped_column(String(16), server_default=text("'placed'"))
     created_at: Mapped[datetime]
     cancelled_at: Mapped[datetime | None]
+
+
+class ItemCategory(Base):
+    """A kind of donated goods. Global: the same list for every centre."""
+
+    __tablename__ = "item_categories"
+
+    code: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    monthly_limit: Mapped[int]
+    is_food: Mapped[bool] = mapped_column(server_default=text("false"))
+    is_appliance: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class Pledge(Base):
+    __tablename__ = "pledges"
+    __table_args__ = (
+        CheckConstraint("condition IN ('new', 'used')", name="ck_pledges_condition"),
+        CheckConstraint("status IN ('pledged', 'received', 'void')", name="ck_pledges_status"),
+        CheckConstraint("qty >= 1", name="ck_pledges_qty"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"), index=True)
+    donor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    category: Mapped[str] = mapped_column(ForeignKey("item_categories.code"))
+    qty: Mapped[int]
+    expiry_date: Mapped[date | None] = mapped_column(Date)
+    condition: Mapped[str] = mapped_column(String(8))
+    drop_off_date: Mapped[date] = mapped_column(Date)  # Singapore calendar date
+    status: Mapped[str] = mapped_column(String(16), server_default=text("'pledged'"))
+    received_qty: Mapped[int | None]
+    created_at: Mapped[datetime]
+    received_at: Mapped[datetime | None]
+
+
+class StockLot(Base):
+    """One counted-in batch of a pledge. Stock is taken from lots, earliest expiry first."""
+
+    __tablename__ = "stock_lots"
+    __table_args__ = (
+        CheckConstraint("qty_remaining >= 0", name="ck_stock_lots_remaining"),
+        CheckConstraint("written_off_qty >= 0", name="ck_stock_lots_written_off"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"), index=True)
+    category: Mapped[str] = mapped_column(ForeignKey("item_categories.code"))
+    pledge_id: Mapped[int] = mapped_column(ForeignKey("pledges.id"), index=True)
+    qty_received: Mapped[int]
+    qty_remaining: Mapped[int]
+    expiry_date: Mapped[date | None] = mapped_column(Date)
+    received_at: Mapped[datetime]
+    written_off_qty: Mapped[int] = mapped_column(server_default=text("0"))
+    write_off_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ItemRequest(Base):
+    __tablename__ = "item_requests"
+    __table_args__ = (
+        CheckConstraint("delivery IN ('deliver', 'collect')", name="ck_item_requests_delivery"),
+        CheckConstraint("status IN ('queued', 'allocated', 'delivered', 'collected', 'cancelled')",
+                        name="ck_item_requests_status"),
+        CheckConstraint("qty >= 1", name="ck_item_requests_qty"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"), index=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"), index=True)
+    category: Mapped[str] = mapped_column(ForeignKey("item_categories.code"))
+    qty: Mapped[int]
+    delivery: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime]
+    allocated_at: Mapped[datetime | None]
+
+
+class Allocation(Base):
+    __tablename__ = "allocations"
+    __table_args__ = (CheckConstraint("qty >= 1", name="ck_allocations_qty"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("item_requests.id"), index=True)
+    lot_id: Mapped[int] = mapped_column(ForeignKey("stock_lots.id"), index=True)
+    qty: Mapped[int]

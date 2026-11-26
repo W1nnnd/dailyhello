@@ -77,7 +77,7 @@ def test_seniors_own_today_lists_visitors_by_first_name_only(client, db, clock):
     body = r.json()
     assert body["checked_in_at"] is None
     assert [(v["kind"], v["volunteer_first_name"]) for v in body["visits"]] == [("visit", "Vera")]
-    assert keys(body) == {"checked_in_at", "visits", "meals", "kind", "window_start", "window_end",
+    assert keys(body) == {"checked_in_at", "visits", "meals", "goods", "kind", "window_start", "window_end",
                          "volunteer_first_name"}
     for secret in ("private", "Ring twice", "Lim", "Volunteer", senior.address):
         assert secret not in r.text

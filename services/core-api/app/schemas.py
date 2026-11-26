@@ -410,12 +410,19 @@ class SeniorMealOut(BaseModel):
     status: str
 
 
+class SeniorGoodsOut(BaseModel):
+    category_name: str
+    qty: int
+    status: str
+
+
 class SeniorTodayOut(BaseModel):
     """The senior's own home screen data: no address, notes or anyone's details beyond a visitor's first name."""
 
     checked_in_at: datetime | None
     visits: list[SeniorVisitOut]
     meals: list[SeniorMealOut]
+    goods: list[SeniorGoodsOut]
 
 
 class DemoClockIn(BaseModel):
@@ -426,3 +433,101 @@ class DemoClockOut(BaseModel):
     now: datetime
     offset_minutes: int
     is_demo: bool
+
+
+PledgeCondition = Literal["new", "used"]
+Delivery = Literal["deliver", "collect"]
+
+
+class PledgeIn(BaseModel):
+    category: str = Field(min_length=1, max_length=32)
+    qty: int = Field(ge=1, le=10000)
+    expiry_date: date | None = None
+    condition: PledgeCondition
+    drop_off_date: date
+
+
+class PledgeOut(BaseModel):
+    id: int
+    category: str
+    qty: int
+    status: str
+    expiry_date: date | None
+    condition: str
+    drop_off_date: date
+
+
+class DonorPledgeOut(BaseModel):
+    """What a donor sees of their own pledge: counts only, never who received anything."""
+
+    id: int
+    category: str
+    qty: int
+    status: str
+    received: int
+    distributed: int
+    remaining: int
+    written_off: int
+
+
+class ReceiveIn(BaseModel):
+    qty: int  # checked in the service: `bad_quantity`
+
+
+class WriteOffIn(BaseModel):
+    qty: int
+    reason: str | None = Field(default=None, max_length=500)  # checked in the service: `reason_required`
+
+
+class StockLotOut(BaseModel):
+    id: int
+    category: str
+    name: str
+    qty_remaining: int
+    expiry_date: date | None
+    near_expiry: bool
+    expired: bool
+    received_at: datetime
+    pledge_id: int
+
+
+class StockTotalOut(BaseModel):
+    category: str
+    name: str
+    qty_remaining: int
+    qty_available: int  # not counting expired lots
+
+
+class StockOut(BaseModel):
+    lots: list[StockLotOut]
+    totals: list[StockTotalOut]
+
+
+class ItemOut(BaseModel):
+    category: str
+    name: str
+    in_stock: bool
+    allowance_left: int
+
+
+class ItemRequestIn(BaseModel):
+    category: str = Field(min_length=1, max_length=32)
+    qty: int = Field(ge=1, le=100)
+    delivery: Delivery
+
+
+class ItemRequestOut(BaseModel):
+    id: int
+    category: str
+    name: str
+    qty: int
+    delivery: str
+    status: str
+    created_at: datetime
+
+
+class StaffItemRequestOut(ItemRequestOut):
+    senior_id: int
+    senior_name: str
+    task_id: int | None
+    task_status: str | None

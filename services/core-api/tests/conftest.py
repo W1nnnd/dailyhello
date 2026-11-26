@@ -47,7 +47,8 @@ def clean_db(owner_engine):
     # Until the first model exists there is nothing to truncate.
     if not Base.metadata.sorted_tables:
         return
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    # item_categories is reference data seeded by migration 0005; the tests rely on it staying.
+    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables if t.name != "item_categories")
     with owner_engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 

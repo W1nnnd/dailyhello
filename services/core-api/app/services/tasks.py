@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.models import Escalation, MealOrder, Senior, Task, User
+from app.models import Escalation, ItemRequest, MealOrder, Senior, Task, User
 from app.schemas import VolunteerTaskOut
 from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, record_checkin
+from app.services.donations import goods_items
 from app.services.meals import meal_label
 from app.services.notify import send_message
 from app.sgt import SGT
@@ -25,7 +26,8 @@ def task_out(session: Session, task: Task) -> VolunteerTaskOut:
     return VolunteerTaskOut(
         id=task.id, kind=task.kind, senior_name=senior.user.name if senior else "",
         address=senior.address if show else None, window_start=task.window_start, window_end=task.window_end,
-        items=[], meal=meal_label(order) if order else None, care_note=senior.care_note if show else None, status=task.status)
+        items=goods_items(session, task) if task.kind == "goods" else [], meal=meal_label(order) if order else None,
+        care_note=senior.care_note if show else None, status=task.status)
 
 
 def my_tasks(session: Session, volunteer: User) -> list[VolunteerTaskOut]:
@@ -113,6 +115,14 @@ def _meal_order_of(session: Session, task: Task) -> MealOrder | None:
     return order
 
 
+def _item_request_of(session: Session, task: Task) -> ItemRequest | None:
+    if task.kind != "goods" or task.item_request_id is None:
+        return None
+    request = session.get(ItemRequest, task.item_request_id)
+    session.refresh(request, with_for_update=True)
+    return request
+
+
 def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bool, note: str | None,
                   now: datetime) -> Task:
     """One transaction: the task, its meal order, the check-in and the closed case are saved together or not at all."""
@@ -124,6 +134,9 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
     order = _meal_order_of(session, task)
     if order is not None:
         order.status = "delivered"
+    request = _item_request_of(session, task)
+    if request is not None and request.status == "allocated":
+        request.status = "delivered"
     record_audit(session, actor_id=volunteer.id, centre_id=task.centre_id, action="task.done", entity_type="task",
                  entity_id=task.id, at=now, detail={"seen_well": seen_well})
     # A senior seen well counts as checked in, which also closes today's open case. The task is already marked done
