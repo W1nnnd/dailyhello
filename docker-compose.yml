@@ -16,7 +16,7 @@ services:
   core-api:
     build: ./services/core-api
     # Local development: reload on code changes (the image's default command has no --reload).
-    command: sh -c "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && python -m app.seed.reset_demo --if-missing && uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
         condition: service_healthy
@@ -24,6 +24,8 @@ services:
       - "8100:8000"
     volumes:
       - ./services/core-api:/app
+      # Public hawker data, read only: the seed tests check that demo seniors live near centres that have stalls.
+      - ./services/hawker-directory/data:/hawker-data:ro
     environment:
       DATABASE_URL: postgresql+psycopg://dailyhello_app:app_pw@db/dailyhello
       DATABASE_OWNER_URL: postgresql+psycopg://owner:owner_pw@db/dailyhello

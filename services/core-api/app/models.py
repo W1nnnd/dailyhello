@@ -201,10 +201,10 @@ class MealOrder(Base):
     senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"), index=True)
     day: Mapped[date] = mapped_column(Date)  # Singapore calendar date
     meal: Mapped[str] = mapped_column(String(8))
-    centre_id: Mapped[str] = mapped_column(String(64))  # the directory's id, not a centres row
+    centre_id: Mapped[str] = mapped_column(String(128))  # the directory's id, not a centres row
     centre_name: Mapped[str] = mapped_column(String(160))
     stall_name: Mapped[str] = mapped_column(String(160))
-    dish_id: Mapped[str] = mapped_column(String(64))
+    dish_id: Mapped[str] = mapped_column(String(128))
     dish_name: Mapped[str] = mapped_column(String(160))
     price_cents: Mapped[int]
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))

@@ -323,7 +323,7 @@ MealKind = Literal["lunch", "dinner"]
 
 
 class MealIn(BaseModel):
-    dish_id: str = Field(min_length=1, max_length=64)
+    dish_id: str = Field(min_length=1, max_length=128)
     meal: MealKind
 
 
