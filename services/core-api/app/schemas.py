@@ -445,6 +445,8 @@ class TodayRow(BaseModel):
     meals: list[dict]
     goods: list[dict]
     overdue_deliveries: int
+    family_asked_at: datetime | None  # of the row's case
+    centre_alerted_at: datetime | None
 
 
 class TodayOut(BaseModel):

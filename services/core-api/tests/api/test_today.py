@@ -5,7 +5,7 @@ from tests.factories import (keys, link, make_centre, make_family, make_senior, 
 from datetime import time
 
 ROW_KEYS = {"senior_id", "name", "state", "checked_in_at", "escalation_id", "escalation_stage", "unclosed_earlier",
-            "meals", "goods", "overdue_deliveries"}
+            "meals", "goods", "overdue_deliveries", "family_asked_at", "centre_alerted_at"}
 
 
 def test_today_board_puts_centre_alerts_first_and_carries_unclosed_days(client, db, clock):
@@ -52,6 +52,26 @@ def test_today_board_puts_centre_alerts_first_and_carries_unclosed_days(client, 
     assert client.get("/api/today", headers=make_volunteer(db, centre)[1]).status_code == 403
     assert client.get("/api/today").status_code == 401
     assert client.get("/api/today", headers=make_staff(db, make_centre(db), "Far")[1]).json() == {"rows": []}
+
+
+def test_today_rows_carry_when_the_family_was_asked_and_the_centre_alerted(client, db, clock):
+    centre = make_centre(db)
+    _, staff_h = make_staff(db, centre)
+    now = clock.now()  # 10:00 SGT
+    bob, _ = make_senior(db, centre, name="Bob Family")
+    link(db, bob, make_family(db, centre, "Bob's Daughter")[0], 1)
+    dan, _ = make_senior(db, centre, name="Dan Waiting", checkin_end=time(11, 0))
+    db.add(Escalation(senior_id=bob.user_id, day=date(2026, 12, 1), opened_at=now, family_notified_at=now))
+    db.commit()
+    by_name = {x["name"]: x for x in client.get("/api/today", headers=staff_h).json()["rows"]}
+    assert by_name["Bob Family"]["family_asked_at"] == "2026-12-01T02:00:00Z"
+    assert by_name["Bob Family"]["centre_alerted_at"] is None
+    assert by_name["Dan Waiting"]["family_asked_at"] is None and by_name["Dan Waiting"]["centre_alerted_at"] is None
+
+    clock.advance(hours=1, minutes=1)  # 11:01: no reply, the centre is alerted
+    client.post("/api/internal/tick", headers={"X-Service-Token": "test-token"})
+    row = next(x for x in client.get("/api/today", headers=staff_h).json()["rows"] if x["name"] == "Bob Family")
+    assert row["state"] == "CENTRE_ALERTED" and row["centre_alerted_at"] == "2026-12-01T03:01:00Z"
 
 
 def test_seniors_own_today_lists_visitors_by_first_name_only(client, db, clock):

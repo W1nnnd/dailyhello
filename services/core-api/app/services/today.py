@@ -72,7 +72,9 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
         rows.append(TodayRow(senior_id=senior.user_id, name=senior.user.name, state=state,
                              checked_in_at=snapshot.checked_in_at, escalation_id=case.id if case else None,
                              escalation_stage=stage, unclosed_earlier=len(open_earlier), meals=[_meal_row(m) for m in meals_today.get(senior.user_id, [])],
-                             goods=goods_today.get(senior.user_id, []), overdue_deliveries=overdue.get(senior.user_id, 0)))
+                             goods=goods_today.get(senior.user_id, []), overdue_deliveries=overdue.get(senior.user_id, 0),
+                             family_asked_at=case.family_notified_at if case else None,
+                             centre_alerted_at=case.centre_alerted_at if case else None))
     return TodayOut(rows=sorted(rows, key=_rank))
 
 
