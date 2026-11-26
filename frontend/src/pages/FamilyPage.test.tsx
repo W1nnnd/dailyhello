@@ -26,8 +26,19 @@ function days(today: DayState, checkedInToday: string | null = null) {
   });
 }
 
-function senior(today: DayState, open: number | null = null, checkedInToday: string | null = null): FamilySeniorOut {
-  return { senior_id: 211, name: "Lim Boon Huat", days: days(today, checkedInToday), open_escalation_id: open };
+function senior(
+  today: DayState,
+  open: number | null = null,
+  checkedInToday: string | null = null,
+  reply: FamilySeniorOut["family_reply"] = null,
+): FamilySeniorOut {
+  return {
+    senior_id: 211,
+    name: "Lim Boon Huat",
+    days: days(today, checkedInToday),
+    open_escalation_id: open,
+    family_reply: reply,
+  };
 }
 
 const ALL_WELL = senior("CHECKED_IN", null, "2026-11-30T23:42:00Z");
@@ -85,11 +96,60 @@ test("the alert banner shows only while the family is being asked, with exactly 
   expect(buttons[1]).toHaveClass("btn-secondary");
 });
 
-test("no banner once the centre has the case, even while it is open", async () => {
+test("the question still shows after the hour passes and the centre has the case, if the family has not answered", async () => {
   signedInAs(FAMILY, { "GET /api/family/seniors": [senior("CENTRE_ALERTED", 77)], "GET /api/me/messages": [] });
   renderAt("/family");
-  await main().findByText("The centre is following up");
+  const banner = within(await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" }));
+  expect(banner.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "I reached them, they're OK",
+    "I can't reach them",
+  ]);
+  expect(main().getByText("The centre is following up")).toBeInTheDocument();
+});
+
+test("the banner is decided by today, not by an alert earlier in the fortnight", async () => {
+  // An older case still open (not yet closed by staff) while today is fine: no question about today.
+  const earlier = senior("CHECKED_IN", 70, "2026-11-30T23:42:00Z");
+  earlier.days[10] = { ...earlier.days[10], state: "FAMILY_ALERTED" };
+  signedInAs(FAMILY, { "GET /api/family/seniors": [earlier], "GET /api/me/messages": [] });
+  renderAt("/family");
+  await main().findByText("Checked in at 07:42");
   expect(main().queryByRole("button", { name: "I can't reach them" })).not.toBeInTheDocument();
+});
+
+test("after “I can't reach them” the banner says so and offers one way to say they are OK after all", async () => {
+  let now = senior("CENTRE_ALERTED", 77, null, "not_reached");
+  const fetchMock = signedInAs(FAMILY, {
+    "GET /api/family/seniors": () => [now],
+    "POST /api/escalations/77/family-reply": () => {
+      now = senior("CLOSED");
+      return { id: 77, senior_id: 211, day: "2026-12-01", family_reply: "reached_ok", closed_at: "2026-12-01T03:05:00Z" };
+    },
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  const banner = within(await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" }));
+  expect(banner.getByText("You told us you could not reach them. The centre is following up")).toBeInTheDocument();
+  const buttons = banner.getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual(["I have reached them now, they're OK"]);
+  expect(buttons[0]).toHaveClass("btn-primary");
+
+  await userEvent.click(buttons[0]);
+  expect(await main().findByText("Thank you. We have told the centre")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/escalations/77/family-reply")).toEqual([{ reply: "reached_ok" }]);
+  expect(await main().findByText("Settled today")).toBeInTheDocument();
+  expect(main().queryByRole("region", { name: "Lim Boon Huat has not checked in today" })).not.toBeInTheDocument();
+});
+
+test("a senior with no days yet shows that, with no strip", async () => {
+  signedInAs(FAMILY, {
+    "GET /api/family/seniors": [{ senior_id: 211, name: "Lim Boon Huat", days: [], open_escalation_id: null, family_reply: null }],
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
+  expect(card.getByText("No check-ins yet")).toBeInTheDocument();
+  expect(card.queryByRole("list", { name: "Last 14 days" })).not.toBeInTheDocument();
 });
 
 test("“I reached them” posts reached_ok and thanks the family", async () => {
@@ -116,7 +176,7 @@ test("“I can't reach them” posts not_reached and says the centre will follow
   const fetchMock = signedInAs(FAMILY, {
     "GET /api/family/seniors": () => [now],
     "POST /api/escalations/77/family-reply": () => {
-      now = senior("CENTRE_ALERTED", 77);
+      now = senior("CENTRE_ALERTED", 77, null, "not_reached");
       return { id: 77, senior_id: 211, day: "2026-12-01", family_reply: "not_reached", closed_at: null };
     },
     "GET /api/me/messages": [],
@@ -124,7 +184,7 @@ test("“I can't reach them” posts not_reached and says the centre will follow
   renderAt("/family");
   await userEvent.click(await main().findByRole("button", { name: "I can't reach them" }));
 
-  expect(await main().findByText("The centre has been told and will follow up")).toBeInTheDocument();
+  expect(await main().findByText("You told us you could not reach them. The centre is following up")).toBeInTheDocument();
   expect(requestsTo(fetchMock, "POST /api/escalations/77/family-reply")).toEqual([{ reply: "not_reached" }]);
   expect(main().queryByRole("button", { name: "I can't reach them" })).not.toBeInTheDocument();
 });

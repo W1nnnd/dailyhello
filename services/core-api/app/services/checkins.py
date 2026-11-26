@@ -277,8 +277,9 @@ def family_view(session: Session, family: User, now: datetime) -> list[FamilySen
                                      has_family=has_family, escalation=escalations.get(day))
             rows.append(FamilyDayOut(day=day, state=day_state(snapshot, now).value,
                                      checked_in_at=snapshot.checked_in_at))
-        open_escalation = session.scalars(select(Escalation.id).where(
+        open_escalation = session.scalars(select(Escalation).where(
             Escalation.senior_id == senior_id, Escalation.closed_at.is_(None)).order_by(Escalation.day.desc())).first()
         out.append(FamilySeniorOut(senior_id=senior_id, name=senior.user.name, days=rows,
-                                   open_escalation_id=open_escalation))
+                                   open_escalation_id=open_escalation.id if open_escalation else None,
+                                   family_reply=open_escalation.family_reply if open_escalation else None))
     return out

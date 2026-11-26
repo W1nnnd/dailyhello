@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Allocation, AuditEntry, ItemRequest, Pledge, StockLot, Task, User
-from tests.factories import keys, make_centre, make_donor, make_senior, make_staff, make_volunteer
+from tests.factories import keys, make_centre, messages, make_donor, make_senior, make_staff, make_volunteer
 
 TODAY = date(2026, 12, 1)  # the `clock` fixture reads 10:00 SGT on this day
 FAR = "2027-06-01"
@@ -346,6 +346,9 @@ def test_deliver_request_creates_an_open_goods_task_and_done_marks_delivered(w, 
     assert w.client.post(f"/api/tasks/{task.id}/assign", json={"volunteer_id": w.vol.id}, headers=w.staff_h).status_code == 200
     mine = w.client.get("/api/me/tasks", headers=w.vol_h).json()
     assert mine[0]["kind"] == "goods" and mine[0]["items"] == ["Rice (5 kg bag) × 1"]
+    # The window ends two Singapore days later, so the notice names that day rather than saying "today".
+    notice = [m.body for m in messages(w.db, w.vol, "in_app")][-1]
+    assert notice == f"New goods: Mdm Tan, {w.senior.address}, by 18:00 on Thu 3 Dec"
     r = w.client.post(f"/api/tasks/{task.id}/done", json={"seen_well": True}, headers=w.vol_h)
     assert r.status_code == 200
     w.db.expire_all()

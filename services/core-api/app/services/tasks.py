@@ -13,7 +13,7 @@ from app.services.checkins import close_escalation_seen_well, get_escalation_for
 from app.services.donations import goods_items
 from app.services.meals import meal_label
 from app.services.notify import send_message
-from app.sgt import SGT
+from app.sgt import SGT, sgt_day
 
 VISIT_WINDOW = timedelta(hours=2)
 
@@ -47,7 +47,10 @@ def _tell_volunteer(session: Session, task: Task, volunteer: User, now: datetime
     senior = session.get(Senior, task.senior_id)
     body = f"New {task.kind}: {senior.user.name}, {senior.address}"
     if task.window_end is not None:
-        body += f", by {task.window_end.astimezone(SGT):%H:%M} today"
+        end = task.window_end.astimezone(SGT)
+        # A goods task can run over days: name its last day unless that is today in Singapore.
+        on = "today" if sgt_day(task.window_end) == sgt_day(now) else f"on {end:%a} {end.day} {end:%b}"
+        body += f", by {end:%H:%M} {on}"
     send_message(session, volunteer.id, "in_app", body, now)
 
 

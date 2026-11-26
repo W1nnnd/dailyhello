@@ -167,6 +167,7 @@ function PledgeForm({
   const [sending, setSending] = useState(false);
   const today = sgtDate(new Date().toISOString());
   const chosen = categories?.find((c) => c.code === draft.category);
+  const extra = Boolean(chosen?.is_food || chosen?.is_appliance); // a fifth control in the row
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -220,86 +221,94 @@ function PledgeForm({
       {failed && categories === null ? (
         <LoadFailed text="We cannot load the list of items right now" onRetry={onRetry} />
       ) : (
-        <form className="form" aria-labelledby="give-title" onSubmit={submit} noValidate>
-          <div className="field">
-            <label htmlFor="pledge-item">Item</label>
-            <select
-              id="pledge-item"
-              value={draft.category}
-              disabled={categories === null}
-              onChange={(e) => set("category", e.target.value)}
-            >
-              <option value="">{categories === null ? "Loading items…" : "Choose an item"}</option>
-              {categories?.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="pledge-qty">Quantity</label>
-            <input
-              id="pledge-qty"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={10000}
-              value={draft.qty}
-              onChange={(e) => set("qty", e.target.value)}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="pledge-drop">Drop-off date</label>
-            <input
-              id="pledge-drop"
-              type="date"
-              min={today}
-              value={draft.dropOff}
-              onChange={(e) => set("dropOff", e.target.value)}
-            />
-          </div>
-          {chosen?.is_food ? (
+        <form className="pledge-form" aria-labelledby="give-title" onSubmit={submit} noValidate>
+          <div className={extra ? "pledge-row has-extra" : "pledge-row"}>
             <div className="field">
-              <label htmlFor="pledge-expiry">Expiry date</label>
-              <input
-                id="pledge-expiry"
-                type="date"
-                required
-                aria-describedby="food-rule"
-                min={draft.dropOff || today}
-                value={draft.expiry}
-                onChange={(e) => set("expiry", e.target.value)}
-              />
-              <p id="food-rule" className="hint">
-                {FOOD_RULE}
-              </p>
-            </div>
-          ) : (
-            <p className="rule-note">{FOOD_RULE}</p>
-          )}
-          {chosen?.is_appliance && (
-            <fieldset className="field condition-field" aria-describedby="appliance-rule">
-              <legend>Condition</legend>
-              <div className="segmented">
-                {(["new", "used"] as PledgeCondition[]).map((c) => (
-                  <label key={c} className="segment">
-                    <input
-                      type="radio"
-                      name="pledge-condition"
-                      value={c}
-                      checked={draft.condition === c}
-                      onChange={() => set("condition", c)}
-                    />
-                    {c === "new" ? "New" : "Used"}
-                  </label>
+              <label htmlFor="pledge-item">Item</label>
+              <select
+                id="pledge-item"
+                value={draft.category}
+                disabled={categories === null}
+                onChange={(e) => set("category", e.target.value)}
+              >
+                <option value="">{categories === null ? "Loading items…" : "Choose an item"}</option>
+                {categories?.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
                 ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="pledge-qty">Quantity</label>
+              <input
+                id="pledge-qty"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={10000}
+                value={draft.qty}
+                onChange={(e) => set("qty", e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pledge-drop">Drop-off date</label>
+              <input
+                id="pledge-drop"
+                type="date"
+                min={today}
+                value={draft.dropOff}
+                onChange={(e) => set("dropOff", e.target.value)}
+              />
+            </div>
+            {chosen?.is_food && (
+              <div className="field">
+                <label htmlFor="pledge-expiry">Expiry date</label>
+                <input
+                  id="pledge-expiry"
+                  type="date"
+                  required
+                  aria-describedby="food-rule"
+                  min={draft.dropOff || today}
+                  value={draft.expiry}
+                  onChange={(e) => set("expiry", e.target.value)}
+                />
               </div>
+            )}
+            {chosen?.is_appliance && (
+              <fieldset className="field condition-field" aria-describedby="appliance-rule">
+                <legend>Condition</legend>
+                <div className="segmented">
+                  {(["new", "used"] as PledgeCondition[]).map((c) => (
+                    <label key={c} className="segment">
+                      <input
+                        type="radio"
+                        name="pledge-condition"
+                        value={c}
+                        checked={draft.condition === c}
+                        onChange={() => set("condition", c)}
+                      />
+                      {c === "new" ? "New" : "Used"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={sending || categories === null}>
+              {sending ? "Saving…" : "Pledge these items"}
+            </button>
+          </div>
+          {/* The rules sit under the row, so every control in it keeps one bottom edge */}
+          <div className="pledge-notes">
+            <p id="food-rule" className="hint">
+              {FOOD_RULE}
+            </p>
+            {chosen?.is_appliance && (
               <p id="appliance-rule" className="hint">
                 {APPLIANCE_RULE}
               </p>
-            </fieldset>
-          )}
+            )}
+          </div>
           {error && (
             <p className="alert" role="alert">
               {error}
@@ -311,9 +320,6 @@ function PledgeForm({
               {thanks}
             </p>
           )}
-          <button type="submit" className="btn btn-primary donor-submit" disabled={sending || categories === null}>
-            {sending ? "Saving…" : "Pledge these items"}
-          </button>
         </form>
       )}
     </section>

@@ -96,7 +96,7 @@ export default function VolunteerPage() {
             <TaskCard
               task={t}
               mode={answering?.id === t.id ? answering.mode : null}
-              quiet={answering !== null && answering.id !== t.id}
+              locked={answering !== null && answering.id !== t.id}
               onOpen={(mode) => open(t.id, mode)}
               onCancel={() => setAnswering(null)}
               onFinished={(result) => finished(t.id, result)}
@@ -133,14 +133,14 @@ export default function VolunteerPage() {
 function TaskCard({
   task,
   mode,
-  quiet,
+  locked,
   onOpen,
   onCancel,
   onFinished,
 }: {
   task: VolunteerTaskOut;
   mode: Mode | null;
-  quiet: boolean; // another card is answering: this one steps back, so the screen has one primary action
+  locked: boolean; // another card is answering: this one waits, so a half-typed answer is never thrown away
   onOpen: (mode: Mode) => void;
   onCancel: () => void;
   onFinished: (result: "saved" | "changed") => void;
@@ -192,10 +192,10 @@ function TaskCard({
 
       {mode === null ? (
         <div className="task-actions">
-          <button type="button" className={quiet ? "btn btn-secondary" : "btn btn-primary"} onClick={() => onOpen("done")}>
+          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onOpen("done")}>
             Done
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => onOpen("failed")}>
+          <button type="button" className="btn btn-secondary" disabled={locked} onClick={() => onOpen("failed")}>
             Couldn't finish
           </button>
         </div>

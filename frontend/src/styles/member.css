@@ -345,6 +345,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
 }
+/* Another card's actions while one card answers: plainly unavailable, not busy */
+.task-actions .btn-secondary:disabled {
+  border-color: var(--color-hairline);
+  color: var(--color-steel);
+  cursor: not-allowed;
+}
 .task-step {
   display: grid;
   gap: var(--space-md);
@@ -434,16 +440,11 @@
 }
 
 /* ---------- donor ---------- */
+/* The pledge form is a band above the list: its controls share one row and one bottom edge at desktop, two
+   full rows at tablet width, one column on a phone. The list card below spans the same two edges. */
 .donor-grid {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-md);
-}
-.donor-form {
-  grid-column: span 4;
-}
-.donor-list {
-  grid-column: span 8;
 }
 .donor-form,
 .donor-list {
@@ -451,17 +452,29 @@
   align-content: start;
   gap: var(--space-lg);
 }
+.pledge-form {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pledge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: end; /* labels above, controls and the button on one bottom edge */
+  gap: var(--space-md);
+}
+.pledge-row.has-extra {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) auto;
+}
+.pledge-notes {
+  display: grid;
+  gap: var(--space-xxs);
+}
 .card-head {
   display: grid;
   gap: var(--space-xxs);
 }
-.rule-note {
-  color: var(--color-slate);
-  font-size: var(--text-small);
-  line-height: var(--lh-small);
-}
-.donor-submit {
-  width: 100%;
+.condition-field .segment {
+  padding: 0 var(--space-sm);
 }
 .pledge-table th,
 .pledge-table td {
@@ -488,9 +501,15 @@
 }
 
 @media (max-width: 1024px) {
-  .donor-form,
-  .donor-list {
-    grid-column: 1 / -1;
+  /* Two full rows: item and quantity, then the date and the button; with a fifth control, three and two */
+  .pledge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra > :nth-child(4) {
+    grid-column: span 2;
   }
 }
 
@@ -504,6 +523,19 @@
   .ask-actions,
   .task-actions {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* One column, with the rules and any message above the button rather than under it */
+  .pledge-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+  .pledge-row,
+  .pledge-row.has-extra {
+    display: contents;
+  }
+  .pledge-row > .btn {
+    order: 1;
   }
   .notice-row {
     padding: var(--space-md);

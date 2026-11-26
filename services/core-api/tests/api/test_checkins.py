@@ -24,7 +24,8 @@ def test_family_sees_only_linked_seniors_and_no_private_fields(client, db, clock
     assert r.status_code == 200
     body = r.json()
     assert [s["senior_id"] for s in body] == [senior.user_id]
-    assert keys(body) == {"senior_id", "name", "days", "open_escalation_id", "day", "state", "checked_in_at"}
+    assert keys(body) == {"senior_id", "name", "days", "open_escalation_id", "family_reply", "day", "state",
+                          "checked_in_at"}
     days = body[0]["days"]
     assert len(days) == 14 and days[-1]["day"] == "2026-12-02" and days[-2]["state"] == "CHECKED_IN"
     assert days[-1]["state"] == "FAMILY_ALERTED" and body[0]["open_escalation_id"] == escalation.id
@@ -216,3 +217,45 @@ def test_family_ok_cancels_the_visits(client, db, clock):
     assert sorted(t.status for t in db.scalars(select(Task))) == ["cancelled", "done"]
     assert [m.body for m in messages(db, volunteer)] == [
         "Visit to Mdm Tan is cancelled: the family has confirmed they are safe."]
+
+
+def _family_row(client, headers):
+    return client.get("/api/family/seniors", headers=headers).json()[0]
+
+
+def test_family_view_carries_the_reply_and_ok_still_closes_after_not_reached(client, db, clock):
+    centre, _, _, senior, _, _, first_h, _ = scene(db)
+    escalation = open_escalation(db, centre, clock)
+    url = f"/api/escalations/{escalation.id}/family-reply"
+    row = _family_row(client, first_h)
+    assert (row["open_escalation_id"], row["family_reply"]) == (escalation.id, None)
+
+    assert client.post(url, json={"reply": "not_reached"}, headers=first_h).status_code == 200
+    row = _family_row(client, first_h)
+    assert (row["open_escalation_id"], row["family_reply"]) == (escalation.id, "not_reached")
+    assert row["days"][-1]["state"] == "CENTRE_ALERTED"
+
+    clock.advance(minutes=30)
+    r = client.post(url, json={"reply": "reached_ok"}, headers=first_h)
+    assert r.status_code == 200 and r.json()["closed_at"] is not None
+    db.expire_all()
+    assert db.get(Escalation, escalation.id).outcome == "family_confirmed_ok"
+    row = _family_row(client, first_h)
+    assert (row["open_escalation_id"], row["family_reply"]) == (None, None)
+
+
+def test_family_can_still_say_ok_after_the_hour_passes_and_the_centre_is_alerted(client, db, clock):
+    centre, _, _, senior, _, _, first_h, _ = scene(db)
+    escalation = open_escalation(db, centre, clock)
+    clock.advance(minutes=61)
+    run_tick(db, centre, clock.now())
+    db.expire_all()
+    assert db.get(Escalation, escalation.id).centre_alerted_at is not None
+    row = _family_row(client, first_h)
+    assert row["days"][-1]["state"] == "CENTRE_ALERTED" and row["family_reply"] is None
+
+    r = client.post(f"/api/escalations/{escalation.id}/family-reply", json={"reply": "reached_ok"}, headers=first_h)
+    assert r.status_code == 200
+    db.expire_all()
+    closed = db.get(Escalation, escalation.id)
+    assert closed.closed_at is not None and closed.outcome == "family_confirmed_ok"

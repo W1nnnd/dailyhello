@@ -15,6 +15,8 @@ interface StateLook {
   icon: () => ReactNode;
 }
 
+const NO_DAYS: StateLook = { word: "No check-ins yet", tint: "state-away", icon: IconClock };
+
 const LOOK: Record<DayState, StateLook> = {
   CHECKED_IN: { word: "Checked in", tint: "state-ok", icon: IconCheck },
   NOT_YET: { word: "Not yet", tint: "state-waiting", icon: IconClock },
@@ -44,10 +46,8 @@ function todayWords(day: FamilyDayOut): string {
   }
 }
 
-const THANKS: Record<FamilyReply, string> = {
-  reached_ok: "Thank you. We have told the centre",
-  not_reached: "The centre has been told and will follow up",
-};
+/** Today's states in which the family is still asked: the hour may have passed, but they can still answer. */
+const ASKING: DayState[] = ["FAMILY_ALERTED", "CENTRE_ALERTED"];
 
 type Outcome = { kind: "thanks"; reply: FamilyReply } | { kind: "settled" } | { kind: "failed" };
 
@@ -135,37 +135,49 @@ function SeniorCard({
   sending: FamilyReply | null;
   onAnswer: (escalationId: number, reply: FamilyReply) => void;
 }) {
-  const today = senior.days[senior.days.length - 1];
-  const asking = senior.open_escalation_id !== null && senior.days.some((d) => d.state === "FAMILY_ALERTED");
+  const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
+  const openId = senior.open_escalation_id;
+  const asking = openId !== null && today !== undefined && ASKING.includes(today.state);
+  const toldCentre = senior.family_reply === "not_reached";
   const titleId = `senior-${senior.senior_id}`;
-  const look = LOOK[today.state];
+  const look = today ? LOOK[today.state] : NO_DAYS;
   const shown = [...new Map(senior.days.map((d) => [LOOK[d.state].word, LOOK[d.state]])).values()];
 
   return (
     <div className="member-stack">
-      {asking && senior.open_escalation_id !== null && (
+      {asking && openId !== null && (
         <section className="ask-banner state-urgent" aria-label={`${senior.name} has not checked in today`}>
           <h2 className="ask-title">
             <IconPhone />
-            <span>{senior.name} has not checked in today. Can you reach them?</span>
+            <span>
+              {toldCentre
+                ? "You told us you could not reach them. The centre is following up"
+                : `${senior.name} has not checked in today. Can you reach them?`}
+            </span>
           </h2>
           <div className="ask-actions">
             <button
               type="button"
               className="btn btn-primary"
               disabled={sending !== null}
-              onClick={() => onAnswer(senior.open_escalation_id!, "reached_ok")}
+              onClick={() => onAnswer(openId, "reached_ok")}
             >
-              {sending === "reached_ok" ? "Sending…" : "I reached them, they're OK"}
+              {sending === "reached_ok"
+                ? "Sending…"
+                : toldCentre
+                  ? "I have reached them now, they're OK"
+                  : "I reached them, they're OK"}
             </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={sending !== null}
-              onClick={() => onAnswer(senior.open_escalation_id!, "not_reached")}
-            >
-              {sending === "not_reached" ? "Sending…" : "I can't reach them"}
-            </button>
+            {!toldCentre && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={sending !== null}
+                onClick={() => onAnswer(openId, "not_reached")}
+              >
+                {sending === "not_reached" ? "Sending…" : "I can't reach them"}
+              </button>
+            )}
           </div>
           {outcome?.kind === "failed" && (
             <p className="alert" role="alert">
@@ -175,10 +187,10 @@ function SeniorCard({
         </section>
       )}
 
-      {outcome?.kind === "thanks" && (
+      {outcome?.kind === "thanks" && outcome.reply === "reached_ok" && (
         <p className="member-done state-ok" role="status">
           <IconCheck />
-          {THANKS[outcome.reply]}
+          Thank you. We have told the centre
         </p>
       )}
       {outcome?.kind === "settled" && (
@@ -193,41 +205,43 @@ function SeniorCard({
         </h2>
         <p className={`today-state ${look.tint}`}>
           <look.icon />
-          <span>{todayWords(today)}</span>
+          <span>{today ? todayWords(today) : "No check-ins yet"}</span>
         </p>
 
-        <div className="days">
-          <h3 id={`${titleId}-days`} className="days-title">
-            Last 14 days
-          </h3>
-          <ol className="day-strip" aria-labelledby={`${titleId}-days`}>
-            {senior.days.map((d) => {
-              const parts = dayParts(d.day);
-              const cell = LOOK[d.state];
-              return (
-                <li key={d.day} className={`day-cell ${cell.tint}`} title={`${parts.full}: ${cell.word}`}>
-                  <span className="day-weekday">{parts.weekday}</span>
-                  <span className="day-date">{parts.date}</span>
-                  <cell.icon />
-                  <span className="visually-hidden">
-                    {" "}
-                    {parts.full}: {cell.word}
+        {senior.days.length > 0 && (
+          <div className="days">
+            <h3 id={`${titleId}-days`} className="days-title">
+              Last 14 days
+            </h3>
+            <ol className="day-strip" aria-labelledby={`${titleId}-days`}>
+              {senior.days.map((d) => {
+                const parts = dayParts(d.day);
+                const cell = LOOK[d.state];
+                return (
+                  <li key={d.day} className={`day-cell ${cell.tint}`} title={`${parts.full}: ${cell.word}`}>
+                    <span className="day-weekday">{parts.weekday}</span>
+                    <span className="day-date">{parts.date}</span>
+                    <cell.icon />
+                    <span className="visually-hidden">
+                      {" "}
+                      {parts.full}: {cell.word}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <ul className="legend" aria-label="What the days mean">
+              {shown.map((l) => (
+                <li key={l.word} className="legend-item">
+                  <span className={`legend-swatch ${l.tint}`}>
+                    <l.icon />
                   </span>
+                  {l.word}
                 </li>
-              );
-            })}
-          </ol>
-          <ul className="legend" aria-label="What the days mean">
-            {shown.map((l) => (
-              <li key={l.word} className="legend-item">
-                <span className={`legend-swatch ${l.tint}`}>
-                  <l.icon />
-                </span>
-                {l.word}
-              </li>
-            ))}
-          </ul>
-        </div>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
     </div>
   );

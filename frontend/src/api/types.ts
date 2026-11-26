@@ -190,6 +190,7 @@ export interface FamilySeniorOut {
   name: string;
   days: FamilyDayOut[];
   open_escalation_id: number | null;
+  family_reply: FamilyReply | null; // the family's answer on the open case, if any
 }
 
 export type FamilyReply = "reached_ok" | "not_reached";

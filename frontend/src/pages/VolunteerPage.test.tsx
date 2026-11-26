@@ -175,21 +175,23 @@ test("Couldn't finish needs a reason before anything is posted", async () => {
   expect(requestsTo(fetchMock, "POST /api/tasks/32/failed")).toEqual([{ reason: "No one answered the door" }]);
 });
 
-test("only one card answers at a time, and Cancel goes back to the two actions", async () => {
+test("while one card answers, the other cards' actions wait, and Cancel frees them", async () => {
   withTasks(() => [VISIT, MEAL]);
   renderAt("/volunteer");
   const [visit, meal] = await cards();
   await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
-  expect(within(visit).getByRole("group", { name: "Did you see them, and were they well?" })).toBeInTheDocument();
+  await userEvent.type(within(visit).getByLabelText("Note (optional)"), "Half a note");
+  expect(within(meal).getByRole("button", { name: "Done" })).toBeDisabled();
+  expect(within(meal).getByRole("button", { name: "Couldn't finish" })).toBeDisabled();
+  await userEvent.click(within(meal).getByRole("button", { name: "Couldn't finish" }));
+  expect(within(visit).getByLabelText("Note (optional)")).toHaveValue("Half a note");
+  expect(within(meal).queryByLabelText("What happened?")).not.toBeInTheDocument();
 
+  await userEvent.click(within(visit).getByRole("button", { name: "Cancel" }));
+  expect(within(visit).queryByRole("group")).not.toBeInTheDocument();
+  expect(within(meal).getByRole("button", { name: "Done" })).toBeEnabled();
   await userEvent.click(within(meal).getByRole("button", { name: "Couldn't finish" }));
   expect(within(meal).getByLabelText("What happened?")).toBeInTheDocument();
-  expect(within(visit).queryByRole("group")).not.toBeInTheDocument();
-  expect(within(visit).getByRole("button", { name: "Done" })).toBeInTheDocument();
-
-  await userEvent.click(within(meal).getByRole("button", { name: "Cancel" }));
-  expect(within(meal).queryByLabelText("What happened?")).not.toBeInTheDocument();
-  expect(within(meal).getByRole("button", { name: "Couldn't finish" })).toBeInTheDocument();
 });
 
 test.each([404, 409])("a task that is no longer theirs (%s) says so and reloads the list", async (status) => {
