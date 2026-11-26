@@ -4,22 +4,8 @@ from sqlalchemy import select
 
 from app.models import Checkin, Escalation, Message, Senior, Task
 from app.services.checkins import check_in, run_tick
-from tests.api.test_tick import link, messages, scene
-from tests.factories import make_centre, make_family, make_senior, make_staff, make_volunteer
-
-
-def keys(obj):
-    """Every dict key at any depth."""
-    if isinstance(obj, dict):
-        return set(obj) | {k for v in obj.values() for k in keys(v)}
-    if isinstance(obj, list):
-        return {k for v in obj for k in keys(v)}
-    return set()
-
-
-def open_escalation(db, centre, clock):
-    run_tick(db, centre, clock.now())
-    return db.scalars(select(Escalation)).one()
+from tests.factories import (keys, link, make_centre, make_family, make_senior, make_staff, make_volunteer,
+                             messages, open_escalation, scene)
 
 
 def test_family_sees_only_linked_seniors_and_no_private_fields(client, db, clock):

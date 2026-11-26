@@ -66,6 +66,7 @@ class Senior(Base):
     consent_at: Mapped[datetime]
     consent_recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     staff_notes: Mapped[str | None] = mapped_column(Text)
+    care_note: Mapped[str | None] = mapped_column(Text)  # the door or visit note a volunteer sees
 
     user: Mapped[User] = relationship(foreign_keys=[user_id])
 

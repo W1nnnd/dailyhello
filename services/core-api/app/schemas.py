@@ -7,6 +7,8 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from pydantic.functional_validators import AfterValidator, BeforeValidator
 
+from app.domain.checkins import DayState
+
 Role = Literal["staff", "volunteer", "senior", "family", "donor"]
 DietFlag = Literal["soft", "less_oil_salt", "no_beef", "no_pork"]
 
@@ -120,7 +122,7 @@ class CreateSeniorIn(_SeniorFields):
 
 
 class UpdateSeniorIn(BaseModel):
-    """Only the fields sent are changed; `staff_notes` may be sent as null to clear it."""
+    """Only the fields sent are changed; `staff_notes` and `care_note` may be sent as null to clear them."""
 
     checkin_start: time | None = None
     checkin_end: time | None = None
@@ -129,10 +131,11 @@ class UpdateSeniorIn(BaseModel):
     x: float | None = Field(default=None, ge=2000, le=50000)
     y: float | None = Field(default=None, ge=21000, le=51000)
     staff_notes: str | None = None
+    care_note: str | None = None
 
     @model_validator(mode="after")
     def _no_nulls(self) -> Self:
-        for field in self.model_fields_set - {"staff_notes"}:
+        for field in self.model_fields_set - {"staff_notes", "care_note"}:
             if getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self
@@ -173,6 +176,7 @@ class SeniorOut(BaseModel):
     weekly_meal_credit_cents: int
     consent_at: datetime
     staff_notes: str | None
+    care_note: str | None
 
 
 class SeniorDetailOut(SeniorOut):
@@ -283,3 +287,64 @@ class FamilySeniorOut(BaseModel):
     name: str
     days: list[FamilyDayOut]
     open_escalation_id: int | None
+
+
+# --- volunteer tasks and the today board ---------------------------------------------------------------------------
+
+class AssignIn(BaseModel):
+    volunteer_id: int
+
+
+class TaskDoneIn(BaseModel):
+    seen_well: bool
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class TaskFailedIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)  # checked in the service: `reason_required`
+
+
+class VolunteerTaskOut(BaseModel):
+    """What a volunteer sees of a task they hold: no mood, staff notes, phone, contacts or anyone else's data."""
+
+    id: int
+    kind: Literal["visit", "meal", "goods"]
+    senior_name: str
+    address: str | None
+    window_start: datetime | None
+    window_end: datetime | None
+    items: list[str]
+    meal: str | None
+    care_note: str | None
+    status: str
+
+
+class TodayRow(BaseModel):
+    senior_id: int
+    name: str
+    state: DayState
+    checked_in_at: datetime | None
+    escalation_id: int | None
+    escalation_stage: Literal["family", "centre"] | None
+    unclosed_earlier: int
+    meals: list[dict]
+    goods: list[dict]
+    overdue_deliveries: int
+
+
+class TodayOut(BaseModel):
+    rows: list[TodayRow]
+
+
+class SeniorVisitOut(BaseModel):
+    kind: str
+    window_start: datetime | None
+    window_end: datetime | None
+    volunteer_first_name: str
+
+
+class SeniorTodayOut(BaseModel):
+    """The senior's own home screen data: no address, notes or anyone's details beyond a visitor's first name."""
+
+    checked_in_at: datetime | None
+    visits: list[SeniorVisitOut]

@@ -18,7 +18,8 @@ def senior_out(senior: Senior) -> SeniorOut:
     return SeniorOut(id=senior.user_id, name=senior.user.name, phone=senior.user.phone, address=senior.address,
                      x=senior.x, y=senior.y, checkin_start=senior.checkin_start, checkin_end=senior.checkin_end,
                      diet_flags=senior.diet_flags, weekly_meal_credit_cents=senior.weekly_meal_credit_cents,
-                     consent_at=senior.consent_at, staff_notes=senior.staff_notes)
+                     consent_at=senior.consent_at, staff_notes=senior.staff_notes,
+                     care_note=senior.care_note)
 
 
 def _contacts(session: Session, senior_id: int) -> list[ContactOut]:

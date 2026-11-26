@@ -127,12 +127,15 @@ def test_staff_can_change_the_checkin_window_and_reset_a_pin(client, db, clock):
     senior, _ = make_senior(db, centre, phone="+6591234567")
     r = client.patch(f"/api/seniors/{senior.user_id}", json={
         "checkin_start": "08:00", "checkin_end": "11:00", "diet_flags": ["soft"], "address": "New address",
-        "x": 31000, "y": 32000, "staff_notes": "Prefers calls"}, headers=h)
+        "x": 31000, "y": 32000, "staff_notes": "Prefers calls", "care_note": "Ring twice and wait"}, headers=h)
     assert r.status_code == 200
     assert (r.json()["checkin_start"], r.json()["checkin_end"]) == ("08:00:00", "11:00:00")
     db.refresh(senior)
     assert senior.checkin_start == time(8, 0) and senior.diet_flags == ["soft"] and senior.x == 31000
-    assert senior.staff_notes == "Prefers calls"
+    assert senior.staff_notes == "Prefers calls" and senior.care_note == "Ring twice and wait"
+    assert r.json()["care_note"] == "Ring twice and wait"
+    cleared = client.patch(f"/api/seniors/{senior.user_id}", json={"care_note": None}, headers=h)
+    assert cleared.status_code == 200 and cleared.json()["care_note"] is None
     # A window that ends before it starts is refused, also against the stored other end.
     assert client.patch(f"/api/seniors/{senior.user_id}", json={"checkin_end": "07:30"}, headers=h).status_code == 422
     assert client.patch(f"/api/seniors/{senior.user_id}", json={"diet_flags": ["vegan"]}, headers=h).status_code == 422

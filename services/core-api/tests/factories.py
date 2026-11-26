@@ -4,9 +4,11 @@ from datetime import UTC, datetime
 from itertools import count
 from types import SimpleNamespace
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Centre, Senior, User
+from app.models import Centre, Escalation, Message, Senior, SeniorContact, User
+from app.services.checkins import run_tick
 from app.security.passwords import hash_password
 from app.security.tokens import create_access_token
 
@@ -80,3 +82,42 @@ def make_senior(db: Session, centre: Centre, **overrides) -> tuple[Senior, dict]
     db.commit()
     senior.user = user
     return senior, auth_headers(user)
+
+
+def link(db, senior, family, priority):
+    db.add(SeniorContact(senior_id=senior.user_id, family_id=family.id, priority=priority))
+    db.commit()
+
+
+def scene(db, family=True):
+    """A centre with a staff user, a senior (window 07:00-10:00 SGT) and two family contacts."""
+    centre = make_centre(db)
+    staff, staff_h = make_staff(db, centre)
+    senior, senior_h = make_senior(db, centre, name="Mdm Tan")
+    first, first_h = make_family(db, centre, "First Contact")
+    second, _ = make_family(db, centre, "Second Contact")
+    if family:
+        link(db, senior, second, 2)
+        link(db, senior, first, 1)
+    return centre, staff, staff_h, senior, senior_h, first, first_h, second
+
+
+def messages(db, user, channel=None):
+    q = select(Message).where(Message.user_id == user.id).order_by(Message.id)
+    if channel:
+        q = q.where(Message.channel == channel)
+    return list(db.scalars(q))
+
+
+def keys(obj):
+    """Every dict key at any depth."""
+    if isinstance(obj, dict):
+        return set(obj) | {k for v in obj.values() for k in keys(v)}
+    if isinstance(obj, list):
+        return {k for v in obj for k in keys(v)}
+    return set()
+
+
+def open_escalation(db, centre, clock):
+    run_tick(db, centre, clock.now())
+    return db.scalars(select(Escalation)).one()

@@ -1,0 +1,135 @@
+"""Volunteer tasks: creating and assigning, completing and failing them. Every state change is audited."""
+
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.audit import record_audit
+from app.errors import Conflict, Invalid, NotFound
+from app.models import Escalation, Senior, Task, User
+from app.schemas import VolunteerTaskOut
+from app.services.checkins import check_in, get_escalation_for_staff
+from app.services.notify import send_message
+from app.sgt import SGT
+
+VISIT_WINDOW = timedelta(hours=2)
+
+
+def task_out(session: Session, task: Task) -> VolunteerTaskOut:
+    senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
+    # The address is only for the volunteer who holds the task, and only while there is something to do.
+    show = senior is not None and task.status == "assigned"
+    return VolunteerTaskOut(
+        id=task.id, kind=task.kind, senior_name=senior.user.name if senior else "",
+        address=senior.address if show else None, window_start=task.window_start, window_end=task.window_end,
+        items=[], meal=None, care_note=senior.care_note if show else None, status=task.status)
+
+
+def my_tasks(session: Session, volunteer: User) -> list[VolunteerTaskOut]:
+    tasks = session.scalars(select(Task).where(Task.volunteer_id == volunteer.id, Task.status == "assigned")
+                            .order_by(Task.window_end, Task.id))
+    return [task_out(session, t) for t in tasks]
+
+
+def _volunteer_of_centre(session: Session, volunteer_id: int, centre_id: int) -> User:
+    volunteer = session.get(User, volunteer_id)
+    if volunteer is None or volunteer.role != "volunteer" or volunteer.centre_id != centre_id:
+        raise Invalid("invalid_volunteer", "Choose a volunteer of this centre")
+    return volunteer
+
+
+def _tell_volunteer(session: Session, task: Task, volunteer: User, now: datetime) -> None:
+    senior = session.get(Senior, task.senior_id)
+    body = f"New {task.kind}: {senior.user.name}, {senior.address}"
+    if task.window_end is not None:
+        body += f", by {task.window_end.astimezone(SGT):%H:%M} today"
+    send_message(session, volunteer.id, "in_app", body, now)
+
+
+def create_visit(session: Session, staff: User, escalation_id: int, volunteer_id: int, now: datetime) -> Task:
+    escalation = get_escalation_for_staff(session, escalation_id, staff)
+    volunteer = _volunteer_of_centre(session, volunteer_id, staff.centre_id)
+    session.refresh(escalation, with_for_update=True)
+    if escalation.closed_at is not None:
+        raise Conflict("escalation_closed", "This case is already closed")
+    task = Task(centre_id=staff.centre_id, kind="visit", senior_id=escalation.senior_id, escalation_id=escalation.id,
+                window_start=now, window_end=now + VISIT_WINDOW, volunteer_id=volunteer.id, status="assigned")
+    session.add(task)
+    session.flush()
+    _tell_volunteer(session, task, volunteer, now)
+    record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="task.created", entity_type="task",
+                 entity_id=task.id, at=now, detail={"kind": "visit", "volunteer_id": volunteer.id,
+                                                    "escalation_id": escalation.id})
+    session.commit()
+    return task
+
+
+def assign_task(session: Session, staff: User, task_id: int, volunteer_id: int, now: datetime) -> Task:
+    task = session.get(Task, task_id)
+    if task is None or task.centre_id != staff.centre_id:
+        raise NotFound("not_found", "Not found")
+    volunteer = _volunteer_of_centre(session, volunteer_id, staff.centre_id)
+    session.refresh(task, with_for_update=True)
+    if task.status not in ("open", "assigned"):
+        raise Conflict("task_not_assignable", "This task is already finished")
+    task.volunteer_id = volunteer.id
+    task.status = "assigned"
+    if task.senior_id is not None:
+        _tell_volunteer(session, task, volunteer, now)
+    record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="task.assigned", entity_type="task",
+                 entity_id=task.id, at=now, detail={"volunteer_id": volunteer.id})
+    session.commit()
+    return task
+
+
+def _own_assigned_task(session: Session, volunteer: User, task_id: int) -> Task:
+    """Someone else's task, or one reassigned away, does not exist for this volunteer."""
+    task = session.get(Task, task_id)
+    if task is None or task.volunteer_id != volunteer.id:
+        raise NotFound("not_found", "Not found")
+    session.refresh(task, with_for_update=True)
+    if task.volunteer_id != volunteer.id:
+        session.rollback()
+        raise NotFound("not_found", "Not found")
+    if task.status != "assigned":
+        session.rollback()
+        raise Conflict("task_not_open", "This task is no longer waiting for you")
+    return task
+
+
+def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bool, note: str | None,
+                  now: datetime) -> Task:
+    task = _own_assigned_task(session, volunteer, task_id)
+    task.status = "done"
+    task.seen_well = seen_well
+    task.note = note
+    task.completed_at = now
+    record_audit(session, actor_id=volunteer.id, centre_id=task.centre_id, action="task.done", entity_type="task",
+                 entity_id=task.id, at=now, detail={"seen_well": seen_well})
+    session.commit()
+    # After the task is saved as done, so the check-in's visit cancelling leaves it alone. A senior seen well counts
+    # as checked in, which also closes the open case.
+    if seen_well and task.senior_id is not None:
+        check_in(session, session.get(Senior, task.senior_id), source="volunteer", mood=None, actor=volunteer,
+                 now=now)
+    return task
+
+
+def fail_task(session: Session, volunteer: User, task_id: int, reason: str | None, now: datetime) -> Task:
+    reason = (reason or "").strip()
+    if not reason:
+        raise Invalid("reason_required", "Say why the task could not be completed")
+    task = _own_assigned_task(session, volunteer, task_id)
+    task.status = "failed"
+    task.note = reason
+    task.completed_at = now
+    senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
+    who = senior.user.name if senior else "unknown"
+    for staff_id in session.scalars(select(User.id).where(User.centre_id == task.centre_id, User.role == "staff")
+                                   .order_by(User.id)):
+        send_message(session, staff_id, "in_app", f"Task not completed: {task.kind} for {who}: {reason}", now)
+    record_audit(session, actor_id=volunteer.id, centre_id=task.centre_id, action="task.failed", entity_type="task",
+                 entity_id=task.id, at=now, detail={"reason": reason})
+    session.commit()
+    return task

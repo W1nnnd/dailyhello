@@ -7,36 +7,11 @@ from sqlalchemy.orm import Session
 from app.models import Absence, Centre, AuditEntry, Escalation, Message, SeniorContact
 from app.services.checkins import run_tick
 from app.sgt import sgt_day
-from tests.factories import make_centre, make_family, make_senior, make_staff
+from tests.factories import link, make_centre, make_family, make_senior, make_staff, messages, scene
 
 NOTICE = "DailyHello: {} has not checked in today. Please reply in the app once you have reached them."
 WITH_FAMILY = "{} has not checked in today and their family has not confirmed they are safe. Please follow up."
 NO_FAMILY = "{} has not checked in today and has no family contact. Please follow up."
-
-
-def link(db, senior, family, priority):
-    db.add(SeniorContact(senior_id=senior.user_id, family_id=family.id, priority=priority))
-    db.commit()
-
-
-def scene(db, family=True):
-    """A centre with a staff user, a senior (window 07:00-10:00 SGT) and two family contacts."""
-    centre = make_centre(db)
-    staff, staff_h = make_staff(db, centre)
-    senior, senior_h = make_senior(db, centre, name="Mdm Tan")
-    first, first_h = make_family(db, centre, "First Contact")
-    second, _ = make_family(db, centre, "Second Contact")
-    if family:
-        link(db, senior, second, 2)
-        link(db, senior, first, 1)
-    return centre, staff, staff_h, senior, senior_h, first, first_h, second
-
-
-def messages(db, user, channel=None):
-    q = select(Message).where(Message.user_id == user.id).order_by(Message.id)
-    if channel:
-        q = q.where(Message.channel == channel)
-    return list(db.scalars(q))
 
 
 def test_tick_notifies_first_family_contact_by_sms_once(db, clock):
