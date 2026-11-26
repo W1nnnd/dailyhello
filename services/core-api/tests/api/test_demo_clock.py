@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
 from app.models import AuditEntry, Centre, Checkin, Escalation, Message, User
+from app.sgt import SGT
 from app.security.tokens import create_access_token
 from tests.factories import (TEST_PASSWORD, link, make_centre, make_family, make_senior, make_staff, messages,
                              scene)
@@ -70,6 +71,30 @@ def test_moving_the_demo_clock_runs_the_tick_for_that_centre(client, db, clock):
     # Nothing is left for the scheduled tick, and it never sends a second notice.
     assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0}
     assert len(messages(db, family, "sms")) == 1
+
+
+def test_quick_times_work_whatever_the_seconds_of_the_real_clock(client, db, clock):
+    """The offset is whole minutes. Staff press 10:00 at hh:mm:40 and 11:00 at hh:mm:05: the family is still asked
+    at 10:00 and the centre still alerted at 11:00, and the board agrees at once."""
+    centre, staff, staff_h, senior, _, family, _ = demo_scene(db)
+    clock.advance(hours=-2, seconds=40)  # real time 08:00:40 SGT
+    day = clock.now().date()
+
+    def sgt(hour):
+        return datetime(day.year, day.month, day.day, hour, 0, tzinfo=SGT)
+
+    r = set_clock(client, staff_h, sgt(10))
+    assert r.json()["offset_minutes"] == 120  # rounded up: the centre is never behind the time staff chose
+    db.expire_all()
+    escalation = db.scalars(select(Escalation)).one()
+    assert escalation.family_notified_at == sgt(10)
+
+    clock.advance(seconds=25)  # real time 08:01:05
+    set_clock(client, staff_h, sgt(11))
+    db.expire_all()
+    assert db.scalars(select(Escalation)).one().centre_alerted_at == sgt(11)
+    [row] = client.get("/api/today", headers=staff_h).json()["rows"]
+    assert row["state"] == "CENTRE_ALERTED"
 
 
 def test_resetting_the_demo_clock_also_runs_the_tick(client, db, clock):
