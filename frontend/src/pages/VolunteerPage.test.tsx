@@ -1,0 +1,248 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import type { UserOut, VolunteerTaskOut } from "../api/types";
+import { renderAt, signedInAs } from "../test/app";
+import { reply, requestsTo } from "../test/mockApi";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const AHMAD: UserOut = { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 };
+
+/** "12:10" → the UTC instant of that Singapore time on 1 Dec 2026. */
+function sgt(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  return new Date(Date.UTC(2026, 11, 1, h - 8, m)).toISOString();
+}
+
+const MEAL: VolunteerTaskOut = {
+  id: 31,
+  kind: "meal",
+  senior_name: "Tan Ah Mei",
+  address: "Blk 85 Redhill Lane #05-12",
+  window_start: sgt("12:00"),
+  window_end: sgt("13:00"),
+  items: [],
+  meal: "Fishball noodles from Ah Seng, Redhill Food Centre",
+  care_note: null,
+  status: "assigned",
+};
+const VISIT: VolunteerTaskOut = {
+  id: 32,
+  kind: "visit",
+  senior_name: "Lim Boon Huat",
+  address: "Blk 79 Redhill Lane #08-03",
+  window_start: sgt("10:10"),
+  window_end: sgt("12:10"),
+  items: [],
+  meal: null,
+  care_note: "Ring the bell and wait a while; he walks slowly",
+  status: "assigned",
+};
+const GOODS: VolunteerTaskOut = {
+  id: 33,
+  kind: "goods",
+  senior_name: "Wong Siew Lan",
+  address: "Blk 115 Bukit Merah View #03-40",
+  window_start: sgt("14:00"),
+  window_end: sgt("17:00"),
+  items: ["Rice (5 kg bag) × 1", "Cooking oil (2 L) × 1"],
+  meal: null,
+  care_note: null,
+  status: "assigned",
+};
+
+function main() {
+  return within(screen.getByRole("main"));
+}
+
+async function cards() {
+  return within(await main().findByRole("list", { name: "My tasks" })).getAllByRole("article");
+}
+
+function withTasks(tasks: () => VolunteerTaskOut[], routes: Record<string, unknown> = {}) {
+  return signedInAs(AHMAD, { "GET /api/me/tasks": tasks, "GET /api/me/messages": [], ...routes });
+}
+
+test("one card per task, earliest first, with the kind, who, where, when, what to bring and the care note", async () => {
+  withTasks(() => [MEAL, GOODS, VISIT]); // not in time order: the page sorts
+  renderAt("/volunteer");
+  expect(await main().findByRole("heading", { name: "My tasks", level: 1 })).toBeInTheDocument();
+  const [visit, meal, goods] = await cards();
+
+  expect(visit).toHaveTextContent("Home visit");
+  expect(within(visit).getByRole("heading", { name: "Lim Boon Huat" })).toBeInTheDocument();
+  expect(visit).toHaveTextContent("Blk 79 Redhill Lane #08-03");
+  expect(visit).toHaveTextContent("by 12:10 today");
+  const note = within(visit).getByRole("note");
+  expect(note).toHaveTextContent("Before you knock");
+  expect(note).toHaveTextContent("Ring the bell and wait a while; he walks slowly");
+
+  expect(meal).toHaveTextContent("Meal delivery");
+  expect(meal).toHaveTextContent("between 12:00 and 13:00");
+  expect(meal).toHaveTextContent("Fishball noodles from Ah Seng, Redhill Food Centre");
+  expect(within(meal).queryByRole("note")).not.toBeInTheDocument();
+
+  expect(goods).toHaveTextContent("Goods delivery");
+  expect(goods).toHaveTextContent("between 14:00 and 17:00");
+  expect(within(goods).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "Rice (5 kg bag) × 1",
+    "Cooking oil (2 L) × 1",
+  ]);
+  for (const card of [visit, meal, goods]) {
+    expect(within(card).getByRole("button", { name: "Done" })).toHaveClass("btn-primary");
+    expect(within(card).getByRole("button", { name: "Couldn't finish" })).toHaveClass("btn-secondary");
+  }
+});
+
+test("a delivery window that runs over several days gives its last day", async () => {
+  // Goods allocated on 30 Nov may be delivered up to 18:00 on 2 Dec.
+  const later = { ...GOODS, window_start: sgt("10:15").replace("12-01", "11-30"), window_end: sgt("18:00").replace("12-01", "12-02") };
+  withTasks(() => [later]);
+  renderAt("/volunteer");
+  const [goods] = await cards();
+  expect(goods).toHaveTextContent("by 18:00 on 2 Dec");
+  expect(goods).not.toHaveTextContent("between");
+});
+
+test.each([
+  ["Yes, I saw them and they were well", true],
+  ["No, I did not see them", false],
+])("Done, then “%s”, posts seen_well %s with the note, and the card leaves the list", async (answer, seenWell) => {
+  let tasks = [VISIT, MEAL];
+  const fetchMock = withTasks(() => tasks, {
+    "POST /api/tasks/32/done": () => {
+      tasks = [MEAL];
+      return { ...VISIT, status: "done", address: null, care_note: null };
+    },
+  });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+
+  const question = within(visit).getByRole("group", { name: "Did you see them, and were they well?" });
+  await userEvent.click(within(question).getByRole("radio", { name: answer }));
+  await userEvent.type(within(visit).getByLabelText("Note (optional)"), "Phone was flat");
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+
+  expect(await main().findByText("Saved. Thank you")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([{ seen_well: seenWell, note: "Phone was flat" }]);
+  const left = await cards();
+  expect(left).toHaveLength(1);
+  expect(left[0]).toHaveTextContent("Tan Ah Mei");
+});
+
+test("Done without an answer asks for one and posts nothing; a blank note is not sent", async () => {
+  const fetchMock = withTasks(() => [VISIT], { "POST /api/tasks/32/done": { ...VISIT, status: "done" } });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  expect(within(visit).getByRole("alert")).toHaveTextContent("Please choose one");
+  expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([]);
+
+  await userEvent.click(within(visit).getByRole("radio", { name: "Yes, I saw them and they were well" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([{ seen_well: true }]));
+});
+
+test("Couldn't finish needs a reason before anything is posted", async () => {
+  let tasks = [VISIT];
+  const fetchMock = withTasks(() => tasks, {
+    "POST /api/tasks/32/failed": () => {
+      tasks = [];
+      return { ...VISIT, status: "failed" };
+    },
+  });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Couldn't finish" }));
+  const reason = within(visit).getByLabelText("What happened?");
+  expect(reason).toBeRequired();
+
+  await userEvent.type(reason, "   ");
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  expect(within(visit).getByRole("alert")).toHaveTextContent("Please say what happened");
+  expect(requestsTo(fetchMock, "POST /api/tasks/32/failed")).toEqual([]);
+
+  await userEvent.clear(reason);
+  await userEvent.type(reason, "No one answered the door");
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  expect(await main().findByText("Saved. Thank you")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/tasks/32/failed")).toEqual([{ reason: "No one answered the door" }]);
+});
+
+test("only one card answers at a time, and Cancel goes back to the two actions", async () => {
+  withTasks(() => [VISIT, MEAL]);
+  renderAt("/volunteer");
+  const [visit, meal] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  expect(within(visit).getByRole("group", { name: "Did you see them, and were they well?" })).toBeInTheDocument();
+
+  await userEvent.click(within(meal).getByRole("button", { name: "Couldn't finish" }));
+  expect(within(meal).getByLabelText("What happened?")).toBeInTheDocument();
+  expect(within(visit).queryByRole("group")).not.toBeInTheDocument();
+  expect(within(visit).getByRole("button", { name: "Done" })).toBeInTheDocument();
+
+  await userEvent.click(within(meal).getByRole("button", { name: "Cancel" }));
+  expect(within(meal).queryByLabelText("What happened?")).not.toBeInTheDocument();
+  expect(within(meal).getByRole("button", { name: "Couldn't finish" })).toBeInTheDocument();
+});
+
+test.each([404, 409])("a task that is no longer theirs (%s) says so and reloads the list", async (status) => {
+  let tasks = [VISIT, MEAL];
+  const fetchMock = withTasks(() => tasks, {
+    "POST /api/tasks/32/done": () => {
+      tasks = [MEAL];
+      return reply(status, { error: status === 404 ? "not_found" : "task_not_open", message: "Gone" });
+    },
+  });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  await userEvent.click(within(visit).getByRole("radio", { name: "No, I did not see them" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+
+  expect(await main().findByText("This task has changed")).toBeInTheDocument();
+  await waitFor(async () => expect(await cards()).toHaveLength(1));
+  expect(requestsTo(fetchMock, "GET /api/me/tasks")).toHaveLength(2);
+});
+
+test("no tasks: a designed empty state", async () => {
+  withTasks(() => []);
+  renderAt("/volunteer");
+  expect(await main().findByText("No tasks right now")).toBeInTheDocument();
+  expect(main().getByText("The centre will send you one when needed")).toBeInTheDocument();
+  expect(main().queryByRole("list", { name: "My tasks" })).not.toBeInTheDocument();
+});
+
+test("notices show below the tasks, a cancelled visit among them", async () => {
+  withTasks(() => [], {
+    "GET /api/me/messages": [
+      {
+        id: 4,
+        channel: "in_app",
+        body: "Visit to Lim Boon Huat is cancelled: the family has confirmed they are safe.",
+        created_at: sgt("10:20"),
+        read_at: null,
+      },
+    ],
+  });
+  renderAt("/volunteer");
+  const notices = within(await main().findByRole("list", { name: "Notices" }));
+  expect(notices.getByText(/Visit to Lim Boon Huat is cancelled/)).toBeInTheDocument();
+  expect(notices.getByText("1 Dec 2026, 10:20")).toBeInTheDocument();
+});
+
+test("a failed load says so and can be tried again", async () => {
+  let fail = true;
+  withTasks(() => (fail ? (reply(500, { error: "boom", message: "boom" }) as never) : [VISIT]));
+  renderAt("/volunteer");
+  expect(await main().findByRole("alert")).toHaveTextContent("We cannot load your tasks right now");
+  fail = false;
+  await userEvent.click(main().getByRole("button", { name: "Try again" }));
+  expect(await cards()).toHaveLength(1);
+});

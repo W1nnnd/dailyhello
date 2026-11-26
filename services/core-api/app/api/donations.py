@@ -3,20 +3,27 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
-from app.models import User
-from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestIn, ItemRequestOut, PledgeIn, PledgeOut, ReceiveIn,
+from app.models import ItemCategory, User
+from app.schemas import (DonorPledgeOut, ItemCategoryOut, ItemOut, ItemRequestIn, ItemRequestOut, PledgeIn, PledgeOut, ReceiveIn,
                          StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, WriteOffIn)
-from app.security.deps import require_role, require_staff
+from app.security.deps import get_current_user, require_role, require_staff
 from app.services import donations as service
 from app.sgt import sgt_day
 
 router = APIRouter(prefix="/api", tags=["donations"])
 require_donor = require_role("donor")
 require_senior = require_role("senior")
+
+
+@router.get("/item-categories", response_model=list[ItemCategoryOut])
+def item_categories(user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    """The kinds of goods the centre takes, for any signed-in user (the donor's pledge form reads it)."""
+    return session.scalars(select(ItemCategory).order_by(ItemCategory.name)).all()
 
 
 @router.post("/pledges", status_code=201, response_model=PledgeOut)

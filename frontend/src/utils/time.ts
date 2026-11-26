@@ -55,3 +55,24 @@ export function sgtDate(iso: string): string {
 export function sgtHour(iso: string): number {
   return sgtWall(iso).getUTCHours();
 }
+
+const dateOnly = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const weekdayOnly = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short" });
+const dateNoYear = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
+
+function calendarDay(day: string): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+/** "2026-12-01" (a calendar date, no time) → "1 Dec 2026". */
+export function formatDay(day: string): string {
+  return dateOnly.format(calendarDay(day));
+}
+
+/** "2026-12-01" → { weekday: "Tue", date: "1", short: "1 Dec", full: "Tue 1 Dec" }. */
+export function dayParts(day: string): { weekday: string; date: string; short: string; full: string } {
+  const d = calendarDay(day);
+  const weekday = weekdayOnly.format(d);
+  const short = dateNoYear.format(d);
+  return { weekday, date: String(d.getUTCDate()), short, full: `${weekday} ${short}` };
+}

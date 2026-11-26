@@ -5,14 +5,17 @@ import type { Role } from "./api/types";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireRole, RoleHome } from "./auth/RequireRole";
 import Layout from "./components/Layout";
+import DonorPage from "./pages/DonorPage";
+import FamilyPage from "./pages/FamilyPage";
 import LoginPage from "./pages/LoginPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import RegisterDonorPage from "./pages/RegisterDonorPage";
+import VolunteerPage from "./pages/VolunteerPage";
 import ItemsPage from "./pages/senior/ItemsPage";
 import MealPage from "./pages/senior/MealPage";
 import SeniorHome from "./pages/senior/SeniorHome";
 
-// Pages the later tasks build (Task 12: family, volunteer, donor; Task 13: staff) are placeholders for now.
+// Pages a later task builds (Task 13: staff) are placeholders for now.
 function only(roles: Role[], page: ReactNode) {
   return <RequireRole roles={roles}>{page}</RequireRole>;
 }
@@ -30,9 +33,9 @@ export default function App() {
             <Route path="/senior" element={only(["senior"], <SeniorHome />)} />
             <Route path="/senior/meal" element={only(["senior"], <MealPage />)} />
             <Route path="/senior/items" element={only(["senior"], <ItemsPage />)} />
-            <Route path="/family" element={only(["family"], <PlaceholderPage title="Family updates" />)} />
-            <Route path="/volunteer" element={only(["volunteer"], <PlaceholderPage title="My tasks" />)} />
-            <Route path="/donor" element={only(["donor"], <PlaceholderPage title="My donations" />)} />
+            <Route path="/family" element={only(["family"], <FamilyPage />)} />
+            <Route path="/volunteer" element={only(["volunteer"], <VolunteerPage />)} />
+            <Route path="/donor" element={only(["donor"], <DonorPage />)} />
 
             <Route path="/staff" element={only(["staff"], <PlaceholderPage title="Today" />)} />
             <Route path="/staff/seniors" element={only(["staff"], <PlaceholderPage title="Seniors" />)} />

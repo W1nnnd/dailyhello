@@ -1,0 +1,564 @@
+/* Family, volunteer and donor pages, on the staff type scale (16px body, 44px controls, 8px control corners,
+   12px cards). Family and volunteers read a phone-first single column of 640px that the top bar shares, so the
+   wordmark, title and cards start and end on the same two edges; the donor page uses the full 1100px grid. */
+
+.shell.member:has(.member-narrow) {
+  --column: 640px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- the page frame ---------- */
+.member-page {
+  display: grid;
+  gap: var(--space-xxl);
+}
+.member-head {
+  display: grid;
+  gap: var(--space-xs);
+}
+.member-head .sub {
+  margin-top: 0;
+  text-wrap: pretty; /* no word alone on the last line */
+}
+/* A status badge's icon is the badge's size, and the badge sits on its row's text baseline */
+.member-page .badge {
+  align-items: baseline;
+  line-height: 24px; /* the badge's full height: the label is centred in it and still gives the row its baseline */
+}
+.member-page .badge .icon {
+  align-self: center;
+  width: 14px;
+  height: 14px;
+}
+.member-stack,
+.member-section {
+  display: grid;
+  gap: var(--space-md);
+}
+.member-retry {
+  justify-self: start;
+}
+.member-page .loading {
+  padding: var(--space-md) 0;
+}
+.member-page .icon {
+  flex: none;
+}
+.member-page h3 {
+  margin: 0;
+}
+.member-page ul,
+.member-page ol {
+  margin: 0;
+}
+
+/* A done state in words: "Saved. Thank you", "Thank you. We have told the centre" */
+.member-done {
+  display: flex;
+  align-items: flex-start; /* a wrapped message keeps its icon on the first line */
+  line-height: var(--space-xl);
+  gap: var(--space-xs);
+  min-height: var(--button-height);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  font-weight: 500;
+}
+.member-done:focus {
+  outline: none;
+}
+.member-done:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+.member-done .icon {
+  width: 20px;
+  height: var(--space-xl); /* the 24px line box: the 20px glyph sits centred on the first line */
+}
+
+/* A designed empty panel: icon, line, what happens next, centred in the panel */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxl) var(--space-xl);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: center;
+}
+.card .empty-state {
+  border-radius: var(--radius-md); /* inside a 12px card: never rounder than its outer corner */
+}
+.empty-state-icon {
+  display: flex;
+  margin-bottom: var(--space-xxs);
+  color: var(--color-slate);
+}
+.empty-state-icon .icon {
+  width: 32px;
+  height: 32px;
+}
+.empty-state-title {
+  font-weight: 600;
+}
+.empty-state-text {
+  max-width: 40ch;
+  text-wrap: balance;
+  color: var(--color-slate);
+}
+
+/* ---------- notices ---------- */
+.notice-list {
+  padding: 0;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  list-style: none;
+}
+.notice-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+}
+.notice-row + .notice-row {
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.notice-icon {
+  display: flex;
+  align-items: center;
+  height: calc(var(--text-body) * var(--lh-body)); /* the first line's box: the icon sits on its centre line */
+  color: var(--color-slate);
+}
+.notice-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+.notice-text {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.notice-time {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+
+/* ---------- family ---------- */
+/* The one question, on the most urgent surface of the screen */
+.ask-banner {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  border-radius: var(--radius-lg);
+}
+.ask-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  font-size: var(--font-size-heading-5);
+  line-height: var(--space-xl); /* 24px: one line box the height of the icon, so the two share a centre line */
+}
+.ask-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.ask-banner .btn-secondary {
+  border-color: var(--state-urgent-ink);
+  background: var(--color-canvas);
+}
+
+.family-card {
+  display: grid;
+  gap: var(--space-lg);
+}
+.family-name {
+  font-size: var(--font-size-heading-5);
+}
+.today-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 56px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-heading-5);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.days {
+  display: grid;
+  gap: var(--space-sm);
+}
+.days-title {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+/* Two weeks, one row each: a tinted tile per day with its weekday, date and state icon */
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-xs);
+  padding: 0;
+  list-style: none;
+}
+.day-cell {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xs) 0;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.day-weekday {
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.day-date {
+  color: var(--color-ink);
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.day-cell .icon {
+  width: 16px;
+  height: 16px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding: 0;
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+  list-style: none;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.legend-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-xs);
+}
+.legend-swatch .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------- volunteer ---------- */
+.task-list {
+  display: grid;
+  gap: var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+.task-card {
+  display: grid;
+  gap: var(--space-md);
+}
+.task-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+}
+.task-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-charcoal);
+  font-weight: 600;
+}
+.task-kind .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--color-slate);
+}
+.task-when {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.task-who {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.task-name {
+  font-size: var(--font-size-heading-5);
+}
+.task-address {
+  color: var(--color-charcoal);
+}
+.task-bring {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.task-label {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 20px; /* the 20px icon's height, so a label beside an icon shares its centre line */
+}
+.task-items {
+  padding-left: var(--space-lg);
+  list-style: disc;
+}
+/* Read before knocking: set apart on a soft yellow, with an icon on the label's line */
+.care-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-tint-yellow);
+  color: var(--color-ink);
+}
+.care-note .icon {
+  width: 20px;
+  height: 20px;
+}
+.care-note .task-label {
+  color: var(--color-charcoal);
+}
+.task-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.task-step {
+  display: grid;
+  gap: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-hairline);
+}
+.task-question {
+  font-weight: 600;
+}
+.task-step textarea {
+  min-height: 96px;
+}
+
+/* Radio answers: the whole row is the target, 44px or taller */
+.answer-group,
+.condition-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.answer-group legend,
+.condition-field legend {
+  margin-bottom: var(--space-xs); /* a legend is not a grid item: the label-to-control gap, set here */
+  padding: 0;
+}
+.condition-field legend {
+  font-weight: 500;
+}
+.condition-field .hint {
+  margin-top: var(--space-xs);
+}
+.answers {
+  display: grid;
+  gap: var(--space-xs);
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.answer,
+.segment {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background-color var(--motion);
+}
+.answer:hover,
+.segment:hover {
+  border-color: var(--color-ink);
+}
+.answer:has(input:checked),
+.segment:has(input:checked) {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary); /* with the border: a 2px edge, without the row changing size */
+  outline-offset: -1px;
+  background: var(--color-tint-lavender);
+}
+.answer:has(input:focus-visible),
+.segment:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.answer input,
+.segment input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-primary);
+}
+.answer input:focus,
+.segment input:focus {
+  outline: none; /* the ring is drawn round the whole row */
+}
+
+/* ---------- donor ---------- */
+.donor-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+.donor-form {
+  grid-column: span 4;
+}
+.donor-list {
+  grid-column: span 8;
+}
+.donor-form,
+.donor-list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-lg);
+}
+.card-head {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.rule-note {
+  color: var(--color-slate);
+  font-size: var(--text-small);
+  line-height: var(--lh-small);
+}
+.donor-submit {
+  width: 100%;
+}
+.pledge-table th,
+.pledge-table td {
+  padding: var(--space-sm) var(--space-xs);
+  vertical-align: baseline; /* a status badge, a name and the numbers share one baseline */
+}
+.pledge-table th:first-child,
+.pledge-table td:first-child {
+  padding-left: var(--space-md);
+}
+.pledge-table th:last-child,
+.pledge-table td:last-child {
+  padding-right: var(--space-md);
+}
+.pledge-table .n {
+  text-align: right;
+  white-space: nowrap;
+}
+.pledge-item {
+  font-weight: 500;
+}
+.cell-label {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .donor-form,
+  .donor-list {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .member-page {
+    gap: var(--space-xl);
+  }
+  .ask-banner {
+    padding: var(--space-lg);
+  }
+  .ask-actions,
+  .task-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notice-row {
+    padding: var(--space-md);
+  }
+  .empty-state {
+    padding: var(--space-xl) var(--space-lg);
+  }
+
+  /* My donations as stacked rows: name and status, then each count with its label */
+  .pledge-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pledge-table tbody,
+  .pledge-table tr {
+    display: block;
+  }
+  .pledge-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs) var(--space-lg);
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .pledge-table tr:last-child {
+    border-bottom: 0;
+  }
+  .pledge-table td,
+  .pledge-table td:first-child,
+  .pledge-table td:last-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding: 0;
+    border: 0;
+  }
+  .pledge-table .pledge-item {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .pledge-table .pledge-status {
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .pledge-table td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .cell-label {
+    display: inline;
+    color: var(--color-slate);
+  }
+}

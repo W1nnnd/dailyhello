@@ -458,6 +458,18 @@ class PledgeOut(BaseModel):
     drop_off_date: date
 
 
+class ItemCategoryOut(BaseModel):
+    """A kind of goods the centre takes: reference data, the same for everyone."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    monthly_limit: int
+    is_food: bool
+    is_appliance: bool
+
+
 class DonorPledgeOut(BaseModel):
     """What a donor sees of their own pledge: counts only, never who received anything."""
 

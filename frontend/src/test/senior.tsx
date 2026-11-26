@@ -1,10 +1,7 @@
 // Test helpers for the senior pages: a signed-in senior, the centre's clock at a Singapore time, and the day's
 // meal cut-offs. The day is 1 Dec 2026; Singapore is UTC+8, so 08:30 SGT is 00:30 UTC.
-import { render } from "@testing-library/react";
-
 import { TOKEN_KEY } from "../api/client";
 import type { DemoClockOut, MealOptionsOut, SeniorTodayOut, UserOut } from "../api/types";
-import App from "../App";
 import { mockApi } from "./mockApi";
 
 export const SENIOR: UserOut = { id: 114, name: "Tan Ah Mei", role: "senior", centre_id: 6 };
@@ -47,7 +44,4 @@ export function signedInAsSenior(time: string, routes: Record<string, unknown> =
   });
 }
 
-export function renderAt(path: string) {
-  window.history.pushState({}, "", path);
-  return render(<App />);
-}
+export { renderAt } from "./app";

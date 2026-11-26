@@ -172,3 +172,109 @@ export interface ItemRequestOut {
   status: string; // allocated or queued
   created_at: string;
 }
+
+// --- family, volunteer and donor pages -------------------------------------------------------------------------
+
+/** A day's care state, as the server names it (app/domain/checkins.py `DayState`). */
+export type DayState = "NOT_YET" | "WAITING" | "CHECKED_IN" | "AWAY" | "FAMILY_ALERTED" | "CENTRE_ALERTED" | "CLOSED";
+
+export interface FamilyDayOut {
+  day: string;
+  state: DayState;
+  checked_in_at: string | null;
+}
+
+/** One linked senior: up to 14 days, oldest first (days before enrolment are left out). */
+export interface FamilySeniorOut {
+  senior_id: number;
+  name: string;
+  days: FamilyDayOut[];
+  open_escalation_id: number | null;
+}
+
+export type FamilyReply = "reached_ok" | "not_reached";
+
+export interface FamilyReplyIn {
+  reply: FamilyReply;
+}
+
+export interface FamilyEscalationOut {
+  id: number;
+  senior_id: number;
+  day: string;
+  family_reply: FamilyReply | null;
+  closed_at: string | null;
+}
+
+export interface MessageOut {
+  id: number;
+  channel: "sms" | "in_app";
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export type TaskKind = "visit" | "meal" | "goods";
+
+/** A task as its volunteer sees it: no mood, health notes or family details. */
+export interface VolunteerTaskOut {
+  id: number;
+  kind: TaskKind;
+  senior_name: string;
+  address: string | null;
+  window_start: string | null;
+  window_end: string | null;
+  items: string[];
+  meal: string | null;
+  care_note: string | null;
+  status: string;
+}
+
+export interface TaskDoneIn {
+  seen_well: boolean;
+  note?: string;
+}
+
+export interface TaskFailedIn {
+  reason: string;
+}
+
+export interface ItemCategoryOut {
+  code: string;
+  name: string;
+  monthly_limit: number;
+  is_food: boolean;
+  is_appliance: boolean;
+}
+
+export type PledgeCondition = "new" | "used";
+
+export interface PledgeIn {
+  category: string;
+  qty: number;
+  expiry_date?: string | null;
+  condition: PledgeCondition;
+  drop_off_date: string;
+}
+
+export interface PledgeOut {
+  id: number;
+  category: string;
+  qty: number;
+  status: string;
+  expiry_date: string | null;
+  condition: string;
+  drop_off_date: string;
+}
+
+/** What a donor sees of their own pledge: counts only, never who received anything. */
+export interface DonorPledgeOut {
+  id: number;
+  category: string;
+  qty: number;
+  status: "pledged" | "received" | "void";
+  received: number;
+  distributed: number;
+  remaining: number;
+  written_off: number;
+}

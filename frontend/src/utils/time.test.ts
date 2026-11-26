@@ -1,4 +1,4 @@
-import { formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
+import { dayParts, formatDay, formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
 
 test("formatSgt shows Singapore time", () => {
   expect(formatSgt("2026-12-01T11:00:00Z")).toBe("1 Dec 2026, 19:00");
@@ -34,4 +34,9 @@ test("sgtDate is the Singapore calendar date, even when UTC is still on the day 
 
 test("sgtHour is the hour of the day in Singapore", () => {
   expect(sgtHour("2026-11-30T23:30:00Z")).toBe(7);
+});
+
+test("formatDay and dayParts read a calendar date as it is, in any time zone", () => {
+  expect(formatDay("2026-12-01")).toBe("1 Dec 2026");
+  expect(dayParts("2026-12-01")).toEqual({ weekday: "Tue", date: "1", short: "1 Dec", full: "Tue 1 Dec" });
 });

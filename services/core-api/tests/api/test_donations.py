@@ -464,3 +464,26 @@ def test_staff_lists_own_centre_pledges_filtered_by_status(w):
 @pytest.mark.parametrize("who", ["donor_h", "senior_h", "vol_h"])
 def test_non_staff_cannot_list_pledges(w, who):
     assert w.client.get("/api/pledges", headers=getattr(w, who)).status_code == 403
+
+
+# ---- the list of item categories (the donor form's select) ----
+
+CATEGORY_KEYS = {"code", "name", "monthly_limit", "is_food", "is_appliance"}
+
+
+@pytest.mark.parametrize("who", ["staff_h", "donor_h", "vol_h", "senior_h"])
+def test_any_signed_in_user_lists_the_item_categories_by_name(w, who):
+    r = w.client.get("/api/item-categories", headers=getattr(w, who))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert all(set(c) == CATEGORY_KEYS for c in body)
+    names = [c["name"] for c in body]
+    assert names == sorted(names) and len(body) == 8
+    by_code = {c["code"]: c for c in body}
+    assert by_code["rice"] == {"code": "rice", "name": "Rice (5 kg bag)", "monthly_limit": 1, "is_food": True,
+                               "is_appliance": False}
+    assert by_code["fan"]["is_appliance"] is True and by_code["fan"]["is_food"] is False
+
+
+def test_item_categories_need_a_sign_in(client):
+    assert client.get("/api/item-categories").status_code == 401

@@ -1,0 +1,203 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import type { DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
+import { renderAt, signedInAs } from "../test/app";
+import { reply, requestsTo } from "../test/mockApi";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const FAMILY: UserOut = { id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 };
+
+/** 14 days, 18 Nov to 1 Dec 2026, checked in at 07:42 SGT (23:42 UTC the day before); `today` sets 1 Dec. */
+function days(today: DayState, checkedInToday: string | null = null) {
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 10, 18 + i));
+    const day = d.toISOString().slice(0, 10);
+    const last = i === 13;
+    const atIso = new Date(d.getTime() - 8 * 3600_000 + (7 * 60 + 42) * 60_000).toISOString();
+    if (last) return { day, state: today, checked_in_at: checkedInToday };
+    if (i === 3) return { day, state: "CLOSED" as DayState, checked_in_at: null };
+    if (i === 5) return { day, state: "AWAY" as DayState, checked_in_at: null };
+    return { day, state: "CHECKED_IN" as DayState, checked_in_at: atIso };
+  });
+}
+
+function senior(today: DayState, open: number | null = null, checkedInToday: string | null = null): FamilySeniorOut {
+  return { senior_id: 211, name: "Lim Boon Huat", days: days(today, checkedInToday), open_escalation_id: open };
+}
+
+const ALL_WELL = senior("CHECKED_IN", null, "2026-11-30T23:42:00Z");
+const ALERTED = senior("FAMILY_ALERTED", 77);
+
+function main() {
+  return within(screen.getByRole("main"));
+}
+
+test("the card says in words that they checked in today, then the last 14 days oldest first, with a legend", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  renderAt("/family");
+
+  expect(await main().findByRole("heading", { name: "Family updates" })).toBeInTheDocument();
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
+  expect(card.getByText("Checked in at 07:42")).toBeInTheDocument();
+
+  const cells = within(card.getByRole("list", { name: "Last 14 days" })).getAllByRole("listitem");
+  expect(cells).toHaveLength(14);
+  expect(cells[0]).toHaveTextContent("Wed 18");
+  expect(cells[0]).toHaveTextContent("Checked in");
+  expect(cells[3]).toHaveTextContent("Settled");
+  expect(cells[5]).toHaveTextContent("Away");
+  expect(cells[13]).toHaveTextContent("Tue 1");
+  // Each state is a word and an icon as well as a tint, never colour alone.
+  for (const cell of cells) expect(cell.querySelector("svg")).not.toBeNull();
+
+  const legend = card.getByRole("list", { name: "What the days mean" });
+  for (const word of ["Checked in", "Settled", "Away"]) expect(legend).toHaveTextContent(word);
+  expect(main().queryByRole("button", { name: "I reached them, they're OK" })).not.toBeInTheDocument();
+});
+
+test.each([
+  ["WAITING", "Not checked in yet"],
+  ["NOT_YET", "Not checked in yet"],
+  ["AWAY", "Away today"],
+  ["CENTRE_ALERTED", "The centre is following up"],
+  ["CLOSED", "Settled today"],
+] as [DayState, string][])("today's %s reads %s", async (state, words) => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [senior(state)], "GET /api/me/messages": [] });
+  renderAt("/family");
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
+  expect(card.getByText(words)).toBeInTheDocument();
+});
+
+test("the alert banner shows only while the family is being asked, with exactly two answers", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [ALERTED], "GET /api/me/messages": [] });
+  renderAt("/family");
+
+  const banner = within(await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" }));
+  expect(banner.getByText("Lim Boon Huat has not checked in today. Can you reach them?")).toBeInTheDocument();
+  const buttons = banner.getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual(["I reached them, they're OK", "I can't reach them"]);
+  expect(buttons[0]).toHaveClass("btn-primary");
+  expect(buttons[1]).toHaveClass("btn-secondary");
+});
+
+test("no banner once the centre has the case, even while it is open", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [senior("CENTRE_ALERTED", 77)], "GET /api/me/messages": [] });
+  renderAt("/family");
+  await main().findByText("The centre is following up");
+  expect(main().queryByRole("button", { name: "I can't reach them" })).not.toBeInTheDocument();
+});
+
+test("“I reached them” posts reached_ok and thanks the family", async () => {
+  let now = ALERTED;
+  const fetchMock = signedInAs(FAMILY, {
+    "GET /api/family/seniors": () => [now],
+    "POST /api/escalations/77/family-reply": () => {
+      now = senior("CLOSED");
+      return { id: 77, senior_id: 211, day: "2026-12-01", family_reply: "reached_ok", closed_at: "2026-12-01T02:05:00Z" };
+    },
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  await userEvent.click(await main().findByRole("button", { name: "I reached them, they're OK" }));
+
+  expect(await main().findByText("Thank you. We have told the centre")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/escalations/77/family-reply")).toEqual([{ reply: "reached_ok" }]);
+  expect(main().queryByRole("button", { name: "I reached them, they're OK" })).not.toBeInTheDocument();
+  expect(await main().findByText("Settled today")).toBeInTheDocument();
+});
+
+test("“I can't reach them” posts not_reached and says the centre will follow up", async () => {
+  let now = ALERTED;
+  const fetchMock = signedInAs(FAMILY, {
+    "GET /api/family/seniors": () => [now],
+    "POST /api/escalations/77/family-reply": () => {
+      now = senior("CENTRE_ALERTED", 77);
+      return { id: 77, senior_id: 211, day: "2026-12-01", family_reply: "not_reached", closed_at: null };
+    },
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  await userEvent.click(await main().findByRole("button", { name: "I can't reach them" }));
+
+  expect(await main().findByText("The centre has been told and will follow up")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/escalations/77/family-reply")).toEqual([{ reply: "not_reached" }]);
+  expect(main().queryByRole("button", { name: "I can't reach them" })).not.toBeInTheDocument();
+});
+
+test("a case already closed says so and reloads the card", async () => {
+  let now = ALERTED;
+  const fetchMock = signedInAs(FAMILY, {
+    "GET /api/family/seniors": () => [now],
+    "POST /api/escalations/77/family-reply": () => {
+      now = senior("CHECKED_IN", null, "2026-12-01T02:03:00Z");
+      return reply(409, { error: "escalation_closed", message: "This case is already closed" });
+    },
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  await userEvent.click(await main().findByRole("button", { name: "I reached them, they're OK" }));
+
+  expect(await main().findByRole("alert")).toHaveTextContent("This has already been settled");
+  expect(await main().findByText("Checked in at 10:03")).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "GET /api/family/seniors")).toHaveLength(2);
+  expect(main().queryByRole("button", { name: "I reached them, they're OK" })).not.toBeInTheDocument();
+});
+
+const NOTICES: MessageOut[] = [
+  { id: 9, channel: "in_app", body: "Seventh", created_at: "2026-12-01T02:00:00Z", read_at: null },
+  { id: 8, channel: "sms", body: "Seventh", created_at: "2026-12-01T02:00:00Z", read_at: null },
+  ...[6, 5, 4, 3, 2, 1].map((n) => ({
+    id: n,
+    channel: "in_app" as const,
+    body: `Notice ${n}`,
+    created_at: new Date(Date.UTC(2026, 10, 20 + n, 1, 0)).toISOString(),
+    read_at: null,
+  })),
+];
+
+test("notices: newest first, at most five, each with its Singapore time, a text sent twice shown once", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": NOTICES });
+  renderAt("/family");
+  const list = within(await main().findByRole("list", { name: "Notices" }));
+  const rows = list.getAllByRole("listitem");
+  expect(rows).toHaveLength(5);
+  expect(rows.map((r) => r.querySelector(".notice-body")?.textContent)).toEqual([
+    "Seventh",
+    "Notice 6",
+    "Notice 5",
+    "Notice 4",
+    "Notice 3",
+  ]);
+  expect(rows[0]).toHaveTextContent("1 Dec 2026, 10:00");
+});
+
+test("no notices yet", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  renderAt("/family");
+  expect(await main().findByText("No notices yet")).toBeInTheDocument();
+});
+
+test("no one linked yet", async () => {
+  signedInAs(FAMILY, { "GET /api/family/seniors": [], "GET /api/me/messages": [] });
+  renderAt("/family");
+  expect(await main().findByText("No one is linked to your account yet")).toBeInTheDocument();
+  expect(main().getByText("The centre will add your relative once they agree")).toBeInTheDocument();
+});
+
+test("a failed load says so and can be tried again", async () => {
+  let fail = true;
+  signedInAs(FAMILY, {
+    "GET /api/family/seniors": () => (fail ? reply(500, { error: "boom", message: "boom" }) : [ALL_WELL]),
+    "GET /api/me/messages": [],
+  });
+  renderAt("/family");
+  expect(await main().findByRole("alert")).toHaveTextContent("We cannot load today's news right now");
+  fail = false;
+  await userEvent.click(main().getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(main().getByText("Checked in at 07:42")).toBeInTheDocument());
+});

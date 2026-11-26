@@ -1,0 +1,73 @@
+// "Notices": the signed-in user's own messages, newest first. A text message also arrives in the app, so the
+// same words at the same moment show once.
+import { useCallback, useEffect, useState } from "react";
+
+import { apiFetch } from "../api/client";
+import type { MessageOut } from "../api/types";
+import { formatSgt } from "../utils/time";
+import { IconBell } from "./icons";
+
+const SHOWN = 5;
+
+function once(messages: MessageOut[]): MessageOut[] {
+  const seen = new Set<string>();
+  return messages.filter((m) => {
+    const key = `${m.created_at}|${m.body}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** `reloadKey` changes when the page knows a new notice may have arrived. */
+export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
+  const [messages, setMessages] = useState<MessageOut[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    apiFetch<MessageOut[]>("/api/me/messages")
+      .then((list) => setMessages(once(list).slice(0, SHOWN)))
+      .catch(() => setFailed(true));
+  }, []);
+
+  useEffect(load, [load, reloadKey]);
+
+  return (
+    <section className="member-section" aria-labelledby="notices-title">
+      <h2 id="notices-title">Notices</h2>
+      {failed ? (
+        <div className="member-stack">
+          <p className="alert" role="alert">
+            We cannot load your notices right now
+          </p>
+          <button type="button" className="btn btn-secondary member-retry" onClick={load}>
+            Try again
+          </button>
+        </div>
+      ) : messages === null ? (
+        <p className="loading" role="status">
+          Loading notices…
+        </p>
+      ) : messages.length === 0 ? (
+        <p className="empty">No notices yet</p>
+      ) : (
+        <ul className="notice-list" aria-labelledby="notices-title">
+          {messages.map((m) => (
+            <li key={m.id} className="notice-row">
+              <span className="notice-icon">
+                <IconBell />
+              </span>
+              <div className="notice-text">
+                <p className="notice-body">{m.body}</p>
+                <time className="notice-time" dateTime={m.created_at}>
+                  {formatSgt(m.created_at)}
+                </time>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
