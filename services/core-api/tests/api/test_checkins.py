@@ -26,6 +26,9 @@ def test_family_sees_only_linked_seniors_and_no_private_fields(client, db, clock
     centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
     other, _ = make_senior(db, centre, name="Mr Other", staff_notes="private note")
     link(db, other, make_family(db, centre, "Someone Else")[0], 1)
+    for s in (senior, other):  # enrolled long ago, so the full 14 days show
+        s.user.created_at -= timedelta(days=30)
+    db.commit()
     client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
     clock.advance(days=1, hours=1)  # tomorrow 11:00: yesterday was checked in, today was missed
     run_tick(db, centre, clock.now())
@@ -179,3 +182,32 @@ def test_messages_and_outbox(client, db, clock):
         ("First Contact", "DailyHello: Mdm Tan has not checked in today. Please reply in the app once you have reached them.")]
     assert keys(box.json()) == {"id", "recipient_name", "body", "created_at"}
     assert client.get("/api/outbox", headers=first_h).status_code == 403
+
+
+def test_family_view_starts_at_enrolment_day(client, db, clock):
+    centre, _, _, senior, _, first, first_h, _ = scene(db)  # enrolled 1 Dec SGT
+    clock.advance(days=1)
+    days = client.get("/api/family/seniors", headers=first_h).json()[0]["days"]
+    assert [d["day"] for d in days] == ["2026-12-01", "2026-12-02"]
+    clock.advance(days=20)
+    days = client.get("/api/family/seniors", headers=first_h).json()[0]["days"]
+    assert len(days) == 14 and days[0]["day"] == "2026-12-09" and days[-1]["day"] == "2026-12-22"
+
+
+def test_closing_a_case_cancels_its_visits(client, db, clock):
+    centre, staff, staff_h, senior, _, first, _, _ = scene(db)
+    volunteer, _ = make_volunteer(db, centre)
+    escalation = open_escalation(db, centre, clock)
+    db.add_all([
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, escalation_id=escalation.id,
+             volunteer_id=volunteer.id, status="assigned"),
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, escalation_id=escalation.id, status="open"),
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, escalation_id=escalation.id,
+             volunteer_id=volunteer.id, status="done"),
+    ])
+    db.commit()
+    r = client.post(f"/api/escalations/{escalation.id}/close", json={"outcome": "ok_forgot"}, headers=staff_h)
+    assert r.status_code == 200
+    db.expire_all()
+    assert sorted(t.status for t in db.scalars(select(Task))) == ["cancelled", "cancelled", "done"]
+    assert [m.body for m in messages(db, volunteer)] == ["Visit to Mdm Tan is cancelled: the case is closed."]
