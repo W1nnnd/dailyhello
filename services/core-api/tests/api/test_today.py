@@ -74,6 +74,29 @@ def test_today_rows_carry_when_the_family_was_asked_and_the_centre_alerted(clien
     assert row["state"] == "CENTRE_ALERTED" and row["centre_alerted_at"] == "2026-12-01T03:01:00Z"
 
 
+def test_a_row_points_to_its_open_case_before_a_closed_one(client, db, clock):
+    """Yesterday's case is still open; today's was closed by a late check-in. Follow up must reach yesterday's."""
+    centre = make_centre(db)
+    _, staff_h = make_staff(db, centre)
+    now = clock.now()
+    cat, _ = make_senior(db, centre, name="Cat Earlier")
+    older = Escalation(senior_id=cat.user_id, day=date(2026, 11, 29), opened_at=now)
+    earlier = Escalation(senior_id=cat.user_id, day=date(2026, 11, 30), opened_at=now)
+    closed_today = Escalation(senior_id=cat.user_id, day=date(2026, 12, 1), opened_at=now, closed_at=now,
+                              outcome="late_checkin")
+    db.add_all([older, earlier, closed_today, Checkin(senior_id=cat.user_id, day=date(2026, 12, 1), at=now,
+                                                      source="self")])
+    db.commit()
+    [row] = client.get("/api/today", headers=staff_h).json()["rows"]
+    assert row["unclosed_earlier"] == 2 and row["escalation_id"] == earlier.id
+
+    # With nothing open, the row still points to today's closed case.
+    earlier.closed_at = older.closed_at = now
+    db.commit()
+    [row] = client.get("/api/today", headers=staff_h).json()["rows"]
+    assert row["escalation_id"] == closed_today.id
+
+
 def test_seniors_own_today_lists_visitors_by_first_name_only(client, db, clock):
     centre = make_centre(db)
     staff, staff_h = make_staff(db, centre)

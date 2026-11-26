@@ -46,6 +46,7 @@
   outline: none; /* takes focus only when a closed case's row button has gone; not a control */
 }
 .staff-answer-rest {
+  min-height: 27px; /* one 18/1.5 line, kept when empty so the strip and the board never jump */
   color: var(--color-charcoal);
   font-size: var(--font-size-subtitle);
   line-height: 1.5;
@@ -147,6 +148,9 @@
 .stage-family {
   color: var(--state-family-ink);
 }
+.board .stage {
+  white-space: nowrap; /* every case phrase is one line */
+}
 .deliveries {
   display: grid;
   gap: var(--space-xxs);
@@ -168,15 +172,18 @@
 .board .row-selected:not(.row-centre) > * {
   background: var(--color-surface);
 }
-/* One pitch for every row, with or without a button: 40px control + 2 x 8px, or a 24px chip + 2 x 16px. */
+/* One pitch for every row, with or without a button: a 40px control + 2 x 8px, plus the 1px rule under it.
+   (A cell's height counts its border; a 56px height left rows with a button 1px taller than the rest.) */
 .board tbody th,
 .board tbody td {
-  height: 56px;
+  height: 57px;
   padding-top: var(--space-xs);
   padding-bottom: var(--space-xs);
 }
-/* Fixed columns, so a refresh that changes a word never shifts the board. With the panel open the board is
-   716px: the deliveries column folds away while one case is worked, and the case column takes the rest. */
+/* Fixed columns, so a refresh that changes a word never shifts the board: 200 + 168 + 248 + 164 = 780, and the
+   deliveries take the other 320 of 1100. With the panel open the board is 636px (1100 - 24 - 440): the deliveries
+   fold away, the chip, the case and the action shrink to their content on one line, and the name takes the rest
+   (it wraps only when it truly cannot fit). */
 @media (min-width: 1025px) {
   .board {
     table-layout: fixed;
@@ -194,11 +201,28 @@
   .board .col-action {
     width: 164px;
   }
-  .has-panel .board .col-name {
-    width: 176px;
+  .has-panel .board {
+    table-layout: auto;
   }
-  .has-panel .board .col-stage {
+  .has-panel .board th,
+  .has-panel .board td {
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm);
+  }
+  .has-panel .board th:first-child {
+    padding-left: var(--space-md);
+  }
+  .has-panel .board .col-action {
+    padding-right: var(--space-md);
+  }
+  .has-panel .board .col-name {
     width: auto;
+  }
+  .has-panel .board .col-checkin,
+  .has-panel .board .col-stage,
+  .has-panel .board .col-action {
+    width: 1%;
+    white-space: nowrap;
   }
   .has-panel .board .col-deliveries {
     display: none;
@@ -218,15 +242,17 @@
 }
 @media (min-width: 1025px) {
   .board-layout.has-panel {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 440px; /* 440: each outcome label fits one line */
   }
 }
 
 /* ---------- the follow-up panel ---------- */
+/* Three parts: the head, the case (scrolls inside the panel when it must, with its padding inside the scroller)
+   and the actions, pinned to the panel's foot so they are always in view. */
 .case-panel {
-  display: grid;
-  gap: var(--space-lg);
-  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
@@ -237,15 +263,32 @@
   .case-panel {
     position: sticky;
     top: var(--space-md);
-    max-height: calc(100vh - 2 * var(--space-md));
-    overflow-y: auto;
+    max-height: var(--panel-max, calc(100vh - 2 * var(--space-md))); /* set from the panel's top by the script */
   }
 }
 .case-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
+  padding: var(--space-lg) var(--space-xl) var(--space-md);
+}
+.case-body {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--space-lg);
+  min-height: 0;
+  padding: 0 var(--space-xl) var(--space-lg);
+  overflow-y: auto;
+}
+.case-foot {
+  display: grid;
+  flex: none;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-xl) var(--space-xl);
+  border-top: 1px solid var(--color-hairline);
 }
 .case-title {
   display: grid;
@@ -353,7 +396,9 @@
 .case-step-note {
   color: var(--color-slate);
 }
-.case-actions {
+.case-actions,
+.case-done {
+  display: grid;
   gap: var(--space-md);
 }
 .case-send {
@@ -375,7 +420,10 @@
 }
 .case-closing {
   display: grid;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+}
+.case-closing .field {
+  gap: var(--space-xs);
 }
 .case-closing .answers {
   display: grid;
@@ -385,7 +433,7 @@
   font-weight: 400;
 }
 .case-closing textarea {
-  min-height: 88px;
+  min-height: 64px;
 }
 .case-outcome {
   display: flex;
@@ -399,17 +447,20 @@
   justify-self: start;
 }
 
-/* Below 1024px the panel is a full-width sheet over the board. */
+/* Below 1024px the panel is a full-screen sheet (a modal dialog) over the board. */
 @media (max-width: 1024px) {
   .case-panel {
     position: fixed;
     inset: 0;
     z-index: 20;
-    align-content: start;
-    overflow-y: auto;
-    padding: var(--space-xl) var(--gutter);
     border: 0;
     border-radius: 0;
+  }
+  .case-head,
+  .case-body,
+  .case-foot {
+    padding-right: var(--gutter);
+    padding-left: var(--gutter);
   }
 }
 
@@ -472,7 +523,6 @@
   margin-top: var(--space-xxs);
 }
 .task-reason {
-  max-width: 24ch;
   color: var(--color-slate);
   white-space: normal;
 }
@@ -512,6 +562,36 @@
 }
 .btn.quiet:hover {
   color: var(--color-ink);
+}
+
+/* Fixed columns, so both tabs put each column at the same x: 160 + 168 + 168 + 128 + 256 = 880, What takes
+   the other 220 of 1100. A two-day window breaks after "to". */
+@media (min-width: 1025px) {
+  .tasks {
+    table-layout: fixed;
+  }
+  .tasks .col-kind {
+    width: 160px;
+  }
+  .tasks .col-name {
+    width: 168px;
+  }
+  .tasks .col-when {
+    width: 168px;
+    white-space: normal;
+  }
+  .tasks .col-status {
+    width: 128px;
+  }
+  .tasks .col-volunteer {
+    width: 256px;
+  }
+  .tasks tbody .col-name {
+    white-space: normal;
+  }
+  .tasks .assign select {
+    min-width: 0;
+  }
 }
 
 /* ---------- designed empty state: keeps the table's frame ---------- */
@@ -696,8 +776,5 @@
     min-width: 0;
     justify-content: flex-start;
   }
-  .task-reason {
-    max-width: none;
-    text-align: right;
-  }
+
 }

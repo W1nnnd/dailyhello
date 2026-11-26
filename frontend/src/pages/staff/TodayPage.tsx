@@ -79,7 +79,7 @@ function stage(r: TodayRow): ReactNode {
     return (
       <span className="stage stage-centre">
         <IconAlert />
-        {r.unclosed_earlier === 1 ? "Unclosed from an earlier day" : `${r.unclosed_earlier} unclosed from earlier days`}
+        {r.unclosed_earlier === 1 ? "Open from an earlier day" : `${r.unclosed_earlier} open from earlier days`}
       </span>
     );
   }
@@ -153,16 +153,20 @@ export default function TodayPage() {
   const returnFocusTo = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  const latest = useRef(0); // only the newest load may land: a slower earlier response is dropped
+
   const load = useCallback(async () => {
+    const id = ++latest.current;
     try {
       const [today, clock] = await Promise.all([
         apiFetch<TodayOut>("/api/today"),
         apiFetch<DemoClockOut>("/api/demo-clock").catch(() => null),
       ]);
+      if (id !== latest.current) return;
       setBoard({ rows: today.rows, now: clock?.now ?? null });
       setLoadError(null);
     } catch (err) {
-      setLoadError(err);
+      if (id === latest.current) setLoadError(err);
     }
   }, []);
 
@@ -358,7 +362,10 @@ export default function TodayPage() {
           <h1 ref={headingRef} tabIndex={-1}>
             {said ? said.lead : "Today"}
           </h1>
-          {said?.rest && <p className="staff-answer-rest">{said.rest}</p>}
+          {/* Always there, so the strip and the board never jump when the line has nothing to say */}
+          <p className="staff-answer-rest" aria-hidden={said?.rest ? undefined : true}>
+            {said?.rest ?? ""}
+          </p>
         </div>
         {stamp && <p className="staff-stamp">{stamp}</p>}
       </header>

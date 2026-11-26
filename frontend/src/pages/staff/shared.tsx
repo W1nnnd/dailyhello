@@ -81,10 +81,12 @@ export function formatPhone(phone: string): string {
   return m ? `+65 ${m[1]} ${m[2]}` : phone;
 }
 
+const NBSP = "\u00a0"; // a date and its time stay on one line
+
 /** A time, with its date when it is not on `day` (a Singapore date). */
 export function timeOn(iso: string, day: string | null): string {
   const date = sgtDate(iso);
-  return date === day ? formatSgtTime(iso) : `${dayParts(date).short} ${formatSgtTime(iso)}`;
+  return date === day ? formatSgtTime(iso) : `${dayParts(date).short.replace(" ", NBSP)}${NBSP}${formatSgtTime(iso)}`;
 }
 
 /** "12:00 to 13:00" on `today`; "1 Dec 10:15 to 3 Dec 18:00" otherwise. */
@@ -95,9 +97,9 @@ export function formatWindow(start: string | null, end: string | null, today: st
   if (sgtDate(start) === sgtDate(end)) {
     const day = sgtDate(start);
     const times = `${formatSgtTime(start)} to ${formatSgtTime(end)}`;
-    return day === today ? times : `${dayParts(day).short} ${times}`;
+    return day === today ? times : `${timeOn(start, null)} to ${formatSgtTime(end)}`;
   }
-  return `${dayParts(sgtDate(start)).short} ${formatSgtTime(start)} to ${dayParts(sgtDate(end)).short} ${formatSgtTime(end)}`;
+  return `${timeOn(start, null)} to ${timeOn(end, null)}`;
 }
 
 export function plural(n: number, one: string, many: string): string {

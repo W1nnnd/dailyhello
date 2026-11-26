@@ -235,7 +235,7 @@ test("each row says its stage, its meals and goods, and late deliveries in words
   board(() => [LIM_FAMILY, RAJAN, GOH]);
   renderAt("/staff");
   expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Family asked at 10:01");
-  expect(await rowOf("Rajan Pillai")).toHaveTextContent("Unclosed from an earlier day");
+  expect(await rowOf("Rajan Pillai")).toHaveTextContent("Open from an earlier day");
   const goh = await rowOf("Goh Kim Seng");
   expect(within(goh).getByText(/Checked in/)).toHaveTextContent("Checked in 07:42");
   expect(goh).toHaveTextContent("Lunch 12:00 to 13:00");
@@ -418,4 +418,93 @@ test("focus moves into the panel, and Escape returns it to the row's button", as
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("region", { name: "Follow up: Lim Boon Huat" })).not.toBeInTheDocument();
   expect(within(await rowOf("Lim Boon Huat")).getByRole("button", { name: "Follow up" })).toHaveFocus();
+});
+
+// --- fix round 1 ---------------------------------------------------------------------------------------------------
+
+test("Follow up opens the case the row points to, an open earlier one when today's is closed", async () => {
+  const earlier = { ...CASE, id: 96, senior_id: 357, senior_name: "Rajan Pillai", day: "2026-11-30" };
+  const api = board(() => [RAJAN], {
+    "GET /api/escalations/96": earlier,
+    "GET /api/seniors/357": { ...LIM, id: 357, name: "Rajan Pillai", contacts: [] },
+  });
+  renderAt("/staff");
+  expect(await rowOf("Rajan Pillai")).toHaveTextContent("Open from an earlier day");
+  await userEvent.click(within(await rowOf("Rajan Pillai")).getByRole("button", { name: "Follow up" }));
+  await screen.findByRole("region", { name: "Follow up: Rajan Pillai" });
+  await waitFor(() => expect(requestsTo(api, "GET /api/escalations/96")).toHaveLength(1));
+});
+
+test("Escape inside the note does not close the panel or lose the note", async () => {
+  board(() => ELEVEN);
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Close with outcome" }));
+  const note = panel.getByLabelText("Note (optional)");
+  await userEvent.type(note, "Called twice{Escape}");
+  expect(screen.getByRole("region", { name: "Follow up: Lim Boon Huat" })).toBeInTheDocument();
+  expect(note).toHaveValue("Called twice");
+  await userEvent.click(panel.getByLabelText("Fine, they forgot to check in"));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("region", { name: "Follow up: Lim Boon Huat" })).toBeInTheDocument();
+});
+
+test("a 15-second refresh reloads the case but never re-reads the senior's record", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const api = board(() => ELEVEN);
+  renderAt("/staff");
+  const panel = await openPanel();
+  await panel.findByText("Lim Mei Ling asked by SMS");
+  const cases = requestsTo(api, "GET /api/escalations/97").length;
+  await act(async () => {
+    vi.advanceTimersByTime(15_000);
+  });
+  await waitFor(() => expect(requestsTo(api, "GET /api/escalations/97").length).toBeGreaterThan(cases));
+  expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
+});
+
+test("a slower earlier board response never overwrites a newer one", async () => {
+  let release: (() => void) | null = null;
+  let calls = 0;
+  board(() => [LIM_FAMILY, RAJAN], {
+    "GET /api/today": async () => {
+      calls += 1;
+      if (calls === 2) {
+        await new Promise<void>((resolve) => (release = resolve)); // the first refresh hangs
+        return { rows: [LIM_FAMILY, RAJAN] };
+      }
+      return { rows: calls === 1 ? [LIM_FAMILY, RAJAN] : [LIM_CENTRE, RAJAN] };
+    },
+    "POST /api/demo-clock": CLOCK,
+  });
+  renderAt("/staff");
+  expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Family asked at 10:01");
+  window.dispatchEvent(new Event("focus")); // refresh 2: hangs
+  await userEvent.click(screen.getByRole("button", { name: "11:00" })); // refresh 3: centre alerted
+  await waitFor(async () => expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Centre alerted at 11:01"));
+  await act(async () => release?.());
+  expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Centre alerted at 11:01");
+});
+
+test("below 1024px the panel is a modal dialog that keeps focus inside", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("max-width: 1024px"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  board(() => ELEVEN);
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  await userEvent.click(within(lim).getByRole("button", { name: "Follow up" }));
+  const dialog = await screen.findByRole("dialog", { name: "Follow up: Lim Boon Huat" });
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(document.body.style.overflow).toBe("hidden");
+  await within(dialog).findByRole("button", { name: "Close with outcome" });
+  for (let i = 0; i < 12; i += 1) {
+    await userEvent.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  }
+  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(document.body.style.overflow).toBe("");
 });

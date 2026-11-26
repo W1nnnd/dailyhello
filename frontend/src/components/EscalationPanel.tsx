@@ -24,6 +24,23 @@ import { dayParts, formatSgtTime, sgtDate } from "../utils/time";
 import { errorText } from "./ErrorMessage";
 import { IconAlert, IconClose, IconInfo, IconPhone, IconSettled } from "./icons";
 
+const STICKY_TOP = 16; // px: the panel's sticky offset, var(--space-md)
+const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
+
+/** True below 1024px, where the panel is a full-screen sheet. */
+function useNarrow(): boolean {
+  const query = "(max-width: 1024px)";
+  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const list = window.matchMedia(query);
+    const onChange = () => setNarrow(list.matches);
+    list.addEventListener?.("change", onChange);
+    return () => list.removeEventListener?.("change", onChange);
+  }, []);
+  return narrow;
+}
+
 const VISIT_HOURS = 2; // a visit is due within 2 hours of being sent (spec §5.2)
 const CLOSED_ELSEWHERE = "This case has already been closed";
 
@@ -115,6 +132,8 @@ export default function EscalationPanel({
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const closingRef = useRef<HTMLFormElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const sheet = useNarrow();
   const titleId = `case-${escalationId}-title`;
 
   const loadCase = useCallback(async () => {
@@ -153,18 +172,83 @@ export default function EscalationPanel({
     headingRef.current?.focus();
   }, []);
 
+  // Escape closes the panel, but never from inside a field: a stray key must not throw away a typed note.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select") && panelRef.current?.contains(target)) return;
+      onClose();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Opening the close step puts focus on the first outcome, which also brings the step into view.
+  // Below 1024px the panel is a full-screen sheet: a modal dialog, the page behind it still.
   useEffect(() => {
-    if (mode === "closing") closingRef.current?.querySelector<HTMLInputElement>("input")?.focus();
-  }, [mode]);
+    if (!sheet) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function trap(e: KeyboardEvent) {
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const items = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute("disabled"));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const inside = panelRef.current.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", trap);
+    return () => {
+      document.body.style.overflow = before;
+      document.removeEventListener("keydown", trap);
+    };
+  }, [sheet]);
+
+  // Beside the board the panel never runs past the bottom of the window, so its pinned actions stay in view.
+  useEffect(() => {
+    if (sheet) return;
+    let frame = 0;
+    function fit() {
+      const el = panelRef.current;
+      if (!el) return;
+      const top = Math.max(STICKY_TOP, el.getBoundingClientRect().top);
+      el.style.setProperty("--panel-max", `${Math.max(320, window.innerHeight - top - STICKY_TOP)}px`);
+    }
+    function onChange() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    }
+    fit();
+    window.addEventListener("scroll", onChange, { passive: true });
+    window.addEventListener("resize", onChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onChange);
+      window.removeEventListener("resize", onChange);
+    };
+  }, [sheet]);
+
+  // Opening the close step brings the whole panel into view (the five outcomes and Close case together), then
+  // puts focus on the first outcome.
+  useEffect(() => {
+    if (mode !== "closing") return;
+    const el = panelRef.current;
+    if (el && !sheet) {
+      const top = el.getBoundingClientRect().top;
+      if (top > STICKY_TOP && typeof window.scrollBy === "function") {
+        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        window.scrollBy({ top: top - STICKY_TOP, behavior: reduce ? "auto" : "smooth" });
+      }
+    }
+    closingRef.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [mode, sheet]);
 
   /** Run one action; afterwards the panel and the board both reload. */
   async function act(at: "send" | "close" | "case", request: () => Promise<unknown>, after?: () => void) {
@@ -215,8 +299,116 @@ export default function EscalationPanel({
   const earlierDay = detail && today && detail.day !== today ? dayParts(detail.day).full : null;
   const steps = detail ? timeline(detail, senior?.checkin_end ?? null) : [];
 
+  const actions = closed ? (
+    <div className="case-done">
+      <p className="case-outcome state-away">
+        <IconSettled />
+        {closedWords(detail!.outcome)}
+      </p>
+      <button type="button" className="btn btn-secondary case-dismiss" onClick={onClose}>
+        Done
+      </button>
+    </div>
+  ) : mode === "idle" ? (
+    <div className="case-actions" aria-label="What to do" role="group">
+      <form className="case-send" onSubmit={sendVisit} noValidate>
+        <label htmlFor={`${titleId}-volunteer`} className="case-label">
+          Send a visit
+        </label>
+        <div className="case-send-row">
+          <select id={`${titleId}-volunteer`} value={volunteerId} onChange={(e) => setVolunteerId(e.target.value)}>
+            <option value="">Choose a volunteer</option>
+            {volunteers.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"} disabled={busy}>
+            Send
+          </button>
+        </div>
+        {onItsWay && <p className="hint">A visit is on its way. Send another only if it cannot happen</p>}
+        {error?.at === "send" && (
+          <p className="alert" role="alert">
+            {error.text}
+          </p>
+        )}
+      </form>
+      <div className="case-buttons">
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={recordCheckin}>
+          Record check-in
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() => {
+            setError(null);
+            setMode("closing");
+          }}
+        >
+          Close with outcome
+        </button>
+      </div>
+    </div>
+  ) : (
+    <form ref={closingRef} className="case-closing" onSubmit={closeCase} noValidate>
+      <fieldset className="answer-group" aria-invalid={error?.at === "close"}>
+        <legend className="case-label">What happened?</legend>
+        <div className="answers">
+          {STAFF_OUTCOMES.map(([value, label]) => (
+            <label key={value} className="answer">
+              <input
+                type="radio"
+                name={`${titleId}-outcome`}
+                value={value}
+                checked={outcome === value}
+                onChange={() => setOutcome(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="field">
+        <label htmlFor={`${titleId}-note`} className="case-label">
+          Note (optional)
+        </label>
+        <textarea id={`${titleId}-note`} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      {error?.at === "close" && (
+        <p className="alert" role="alert">
+          {error.text}
+        </p>
+      )}
+      <div className="case-buttons">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? "Closing…" : "Close case"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() => {
+            setError(null);
+            setMode("idle");
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+
   return (
-    <aside className="case-panel" aria-labelledby={titleId} role="region">
+    <aside
+      ref={panelRef}
+      className={sheet ? "case-panel case-sheet" : "case-panel"}
+      aria-labelledby={titleId}
+      role={sheet ? "dialog" : "region"}
+      aria-modal={sheet ? true : undefined}
+    >
       <div className="case-head">
         <div className="case-title">
           <h2 id={titleId} ref={headingRef} tabIndex={-1} aria-label={`Follow up: ${seniorName}`}>
@@ -230,218 +422,115 @@ export default function EscalationPanel({
       </div>
 
       {loadError != null && detail === null ? (
-        <div className="staff-stack">
-          <p className="alert" role="alert">
-            We cannot load this case. {errorText(loadError)}
-          </p>
-          <button
-            type="button"
-            className="btn btn-secondary staff-retry"
-            onClick={() => {
-              loadOnce();
-              loadCase();
-            }}
-          >
-            Try again
-          </button>
+        <div className="case-body">
+          <div className="staff-stack">
+            <p className="alert" role="alert">
+              We cannot load this case. {errorText(loadError)}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary staff-retry"
+              onClick={() => {
+                loadOnce();
+                loadCase();
+              }}
+            >
+              Try again
+            </button>
+          </div>
         </div>
       ) : detail === null ? (
-        <p className="loading" role="status">
-          Loading the case…
-        </p>
+        <div className="case-body">
+          <p className="loading" role="status">
+            Loading the case…
+          </p>
+        </div>
       ) : (
         <>
-          <div className="case-status">
-            {closed ? (
-              <Badge look={{ word: "Closed", tint: "state-away", icon: IconSettled }} />
-            ) : detail.centre_alerted_at ? (
-              <Badge look={{ word: "Centre alerted", tint: "state-centre", icon: IconAlert }} />
-            ) : (
-              <Badge look={{ word: "Family asked", tint: "state-family", icon: IconPhone }} />
+          <div className="case-body">
+            <div className="case-status">
+              {closed ? (
+                <Badge look={{ word: "Closed", tint: "state-away", icon: IconSettled }} />
+              ) : detail.centre_alerted_at ? (
+                <Badge look={{ word: "Centre alerted", tint: "state-centre", icon: IconAlert }} />
+              ) : (
+                <Badge look={{ word: "Family asked", tint: "state-family", icon: IconPhone }} />
+              )}
+              {earlierDay && <span className="case-day">Case from {earlierDay}</span>}
+            </div>
+
+            {senior && (
+              <section className="case-section" aria-label="Who">
+                <dl className="case-facts">
+                  <div>
+                    <dt>Phone</dt>
+                    <dd>
+                      <a href={`tel:${senior.phone}`}>{formatPhone(senior.phone)}</a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Address</dt>
+                    <dd>{senior.address}</dd>
+                  </div>
+                  <div>
+                    <dt>{plural(senior.contacts.length, "Contact", "Contacts")}</dt>
+                    <dd>
+                      {senior.contacts.length === 0 ? (
+                        <span className="muted">No family contact</span>
+                      ) : (
+                        <ul className="case-contacts">
+                          {senior.contacts.map((c) => (
+                            <li key={c.family_id}>
+                              <span>{c.family_name}</span>
+                              <span className="muted">{c.priority === 1 ? "First contact" : "Second contact"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {senior.care_note && (
+                  <div className="care-note" role="note">
+                    <IconInfo />
+                    <div>
+                      <p className="case-label">Care note</p>
+                      <p>{senior.care_note}</p>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
-            {earlierDay && <span className="case-day">Case from {earlierDay}</span>}
+
+            <section className="case-section" aria-labelledby={`${titleId}-steps`}>
+              <h3 id={`${titleId}-steps`} className="case-label">
+                What has happened
+              </h3>
+              <ol
+                className={steps.some((st) => sgtDate(st.at) !== detail.day) ? "case-steps case-steps-dated" : "case-steps"}
+                aria-labelledby={`${titleId}-steps`}
+              >
+                {steps.map((st, i) => (
+                  <li key={i}>
+                    <time dateTime={st.at}>{timeOn(st.at, detail.day)}</time>
+                    <span className="case-step-text">
+                      {st.text}
+                      {st.note && <span className="case-step-note">{st.note}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
 
-          {senior && (
-            <section className="case-section" aria-label="Who">
-              <dl className="case-facts">
-                <div>
-                  <dt>Phone</dt>
-                  <dd>
-                    <a href={`tel:${senior.phone}`}>{formatPhone(senior.phone)}</a>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd>{senior.address}</dd>
-                </div>
-                <div>
-                  <dt>{plural(senior.contacts.length, "Contact", "Contacts")}</dt>
-                  <dd>
-                    {senior.contacts.length === 0 ? (
-                      <span className="muted">No family contact</span>
-                    ) : (
-                      <ul className="case-contacts">
-                        {senior.contacts.map((c) => (
-                          <li key={c.family_id}>
-                            <span>{c.family_name}</span>
-                            <span className="muted">{c.priority === 1 ? "First contact" : "Second contact"}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              {senior.care_note && (
-                <div className="care-note" role="note">
-                  <IconInfo />
-                  <div>
-                    <p className="case-label">Care note</p>
-                    <p>{senior.care_note}</p>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          <section className="case-section" aria-labelledby={`${titleId}-steps`}>
-            <h3 id={`${titleId}-steps`} className="case-label">
-              What has happened
-            </h3>
-            <ol
-              className={steps.some((st) => sgtDate(st.at) !== detail.day) ? "case-steps case-steps-dated" : "case-steps"}
-              aria-labelledby={`${titleId}-steps`}
-            >
-              {steps.map((s, i) => (
-                <li key={i}>
-                  <time dateTime={s.at}>{timeOn(s.at, detail.day)}</time>
-                  <span className="case-step-text">
-                    {s.text}
-                    {s.note && <span className="case-step-note">{s.note}</span>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {error?.at === "case" && (
-            <p className="alert" role="alert">
-              {error.text}
-            </p>
-          )}
-
-          {closed ? (
-            <section className="case-section case-done">
-              <p className="case-outcome state-away">
-                <IconSettled />
-                {closedWords(detail.outcome)}
+          <div className="case-foot">
+            {error?.at === "case" && (
+              <p className="alert" role="alert">
+                {error.text}
               </p>
-              <button type="button" className="btn btn-secondary case-dismiss" onClick={onClose}>
-                Done
-              </button>
-            </section>
-          ) : (
-            <section className="case-section case-actions" aria-label="What to do">
-              <form className="case-send" onSubmit={sendVisit} noValidate>
-                <label htmlFor={`${titleId}-volunteer`} className="case-label">
-                  Send a visit
-                </label>
-                <div className="case-send-row">
-                  <select
-                    id={`${titleId}-volunteer`}
-                    value={volunteerId}
-                    onChange={(e) => setVolunteerId(e.target.value)}
-                  >
-                    <option value="">Choose a volunteer</option>
-                    {volunteers.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="submit" className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"} disabled={busy}>
-                    Send
-                  </button>
-                </div>
-                {onItsWay && <p className="hint">A visit is on its way. Send another only if it cannot happen</p>}
-                {error?.at === "send" && (
-                  <p className="alert" role="alert">
-                    {error.text}
-                  </p>
-                )}
-              </form>
-
-              {mode === "idle" ? (
-                <div className="case-buttons">
-                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={recordCheckin}>
-                    Record check-in
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setError(null);
-                      setMode("closing");
-                    }}
-                  >
-                    Close with outcome
-                  </button>
-                </div>
-              ) : (
-                <form ref={closingRef} className="case-closing" onSubmit={closeCase} noValidate>
-                  <fieldset className="answer-group" aria-invalid={error?.at === "close"}>
-                    <legend className="case-label">What happened?</legend>
-                    <div className="answers">
-                      {STAFF_OUTCOMES.map(([value, label]) => (
-                        <label key={value} className="answer">
-                          <input
-                            type="radio"
-                            name={`${titleId}-outcome`}
-                            value={value}
-                            checked={outcome === value}
-                            onChange={() => setOutcome(value)}
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <div className="field">
-                    <label htmlFor={`${titleId}-note`}>Note (optional)</label>
-                    <textarea
-                      id={`${titleId}-note`}
-                      value={note}
-                      maxLength={1000}
-                      onChange={(e) => setNote(e.target.value)}
-                    />
-                  </div>
-                  {error?.at === "close" && (
-                    <p className="alert" role="alert">
-                      {error.text}
-                    </p>
-                  )}
-                  <div className="case-buttons">
-                    <button type="submit" className="btn btn-primary" disabled={busy}>
-                      {busy ? "Closing…" : "Close case"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setError(null);
-                        setMode("idle");
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              )}
-            </section>
-          )}
+            )}
+            {actions}
+          </div>
         </>
       )}
     </aside>

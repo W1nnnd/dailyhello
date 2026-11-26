@@ -22,7 +22,8 @@ function keyOf(input: RequestInfo | URL, init: RequestInit = {}, withQuery = fal
   return `${(init.method ?? "GET").toUpperCase()} ${url.pathname}${withQuery ? url.search : ""}`;
 }
 
-/** Each route answers with a body (200), a `reply(...)`, or a function of the parsed request body returning either.
+/** Each route answers with a body (200), a `reply(...)`, or a (possibly async) function of the parsed request body
+ *  returning either.
  *  A key with a query ("GET /api/me/meal-options?meal=lunch") wins over the same path without one. */
 export function mockApi(routes: Record<string, unknown>) {
   const fn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -30,7 +31,8 @@ export function mockApi(routes: Record<string, unknown>) {
     const key = exact in routes ? exact : keyOf(input, init);
     if (!(key in routes)) return respond(404, { error: "not_found", message: `No mock for ${key}` });
     let handler = routes[key];
-    if (typeof handler === "function") handler = handler(init.body ? JSON.parse(String(init.body)) : undefined);
+    // A handler may be async, so a test can hold one response back and release it later.
+    if (typeof handler === "function") handler = await handler(init.body ? JSON.parse(String(init.body)) : undefined);
     return handler instanceof Reply ? respond(handler.status, handler.body) : respond(200, handler);
   });
   vi.stubGlobal("fetch", fn);

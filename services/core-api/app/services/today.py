@@ -66,8 +66,13 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
         state = day_state(snapshot, now)
         today_escalation = todays.get(senior.user_id)
         open_earlier = earlier.get(senior.user_id, [])
-        # The case staff can act on: today's, else the latest earlier one still open.
-        case = today_escalation or (open_earlier[-1] if open_earlier else None)
+        # The case staff can act on: an open one first (today's, else the latest earlier one), else today's closed one.
+        if today_escalation is not None and today_escalation.closed_at is None:
+            case = today_escalation
+        elif open_earlier:
+            case = open_earlier[-1]
+        else:
+            case = today_escalation
         stage = {DayState.CENTRE_ALERTED: "centre", DayState.FAMILY_ALERTED: "family"}.get(state)
         rows.append(TodayRow(senior_id=senior.user_id, name=senior.user.name, state=state,
                              checked_in_at=snapshot.checked_in_at, escalation_id=case.id if case else None,

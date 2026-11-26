@@ -97,6 +97,31 @@ def test_quick_times_work_whatever_the_seconds_of_the_real_clock(client, db, clo
     assert row["state"] == "CENTRE_ALERTED"
 
 
+def test_a_failing_tick_after_the_clock_change_still_answers_200(client, db, clock, monkeypatch, caplog):
+    centre, staff, staff_h, *_ = demo_scene(db)
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("tick broke")
+
+    monkeypatch.setattr("app.api.demo.run_tick", broken)
+    r = set_clock(client, staff_h, clock.now() + timedelta(hours=1))
+    assert r.status_code == 200 and r.json()["offset_minutes"] == 60
+    assert client.delete("/api/demo-clock", headers=staff_h).status_code == 200
+    assert "The tick after the demo clock change failed" in caplog.text
+    db.expire_all()
+    assert db.get(Centre, centre.id).demo_offset_minutes == 0  # the change itself was kept
+
+
+def test_the_set_audit_row_carries_the_chosen_time_before_the_notices(client, db, clock):
+    centre, staff, staff_h, *_ = demo_scene(db)
+    clock.advance(hours=-2, seconds=40)  # real time 08:00:40 SGT
+    ten = clock.now().replace(second=0) + timedelta(hours=2)  # 10:00:00 SGT
+    set_clock(client, staff_h, ten)
+    entry = db.scalars(select(AuditEntry).where(AuditEntry.action == "demo_clock.set")).one()
+    notified = db.scalars(select(AuditEntry).where(AuditEntry.action == "escalation.family_notified")).one()
+    assert entry.at == ten and entry.at <= notified.at
+
+
 def test_resetting_the_demo_clock_also_runs_the_tick(client, db, clock):
     centre, staff, staff_h, senior, _, family, _ = demo_scene(db)
     centre.demo_offset_minutes = -120  # 08:00 SGT on the demo clock; real time is 10:00

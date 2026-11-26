@@ -1,3 +1,4 @@
+import logging
 import math
 from datetime import datetime, timedelta
 
@@ -15,6 +16,7 @@ from app.security.deps import get_current_user, require_staff
 from app.services.checkins import run_tick
 
 router = APIRouter(prefix="/api/demo-clock", tags=["demo"])
+log = logging.getLogger(__name__)
 MAX_SHIFT = timedelta(days=7)
 
 
@@ -38,7 +40,11 @@ def _change(session: Session, staff: User, centre: Centre, offset: int, action: 
     record_audit(session, actor_id=staff.id, centre_id=centre.id, action=action, entity_type="centre",
                  entity_id=centre.id, at=at, detail={"old_offset_minutes": old, "new_offset_minutes": offset})
     session.commit()
-    run_tick(session, centre, tick_at)
+    try:
+        run_tick(session, centre, tick_at)
+    except Exception:  # the clock change is saved; the scheduled tick catches up within 10 minutes
+        session.rollback()
+        log.exception("The tick after the demo clock change failed")
 
 
 @router.get("", response_model=DemoClockOut)
@@ -58,7 +64,8 @@ def set_demo_clock(data: DemoClockIn, staff: User = Depends(require_staff), sess
     # a minute ahead). The tick runs at exactly that time, so pressing 10:00 always reaches the 10:00 rules and
     # 11:00 always reaches the 60 minutes after a notice sent at 10:00, whatever the real clock's seconds.
     offset = math.ceil((data.set_to - real) / timedelta(minutes=1))
-    _change(session, staff, centre, offset, "demo_clock.set", real + timedelta(minutes=offset), data.set_to)
+    # Stamped at the chosen time, the same instant the tick runs at, so the change never reads as after its notices.
+    _change(session, staff, centre, offset, "demo_clock.set", data.set_to, data.set_to)
     return _out(centre, clock)
 
 

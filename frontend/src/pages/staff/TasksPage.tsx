@@ -1,6 +1,6 @@
 // Staff tasks: what volunteers have to do, as one dense table. "To do" is every open or assigned task of any day;
 // "Today" is every task whose window touches today. An open task is assigned in its own row.
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../../api/client";
 import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
@@ -21,6 +21,11 @@ const EMPTY: Record<Scope, [string, string]> = {
   todo: ["Nothing to do right now", "New meal orders, item deliveries and visits will appear here"],
   today: ["No tasks today", "Tasks whose delivery window falls on today will appear here"],
 };
+
+/** "Adult diapers (pack) × 2": the count never ends up alone on the next line. */
+function keepCounts(what: string): string {
+  return what.replace(/ × (\d+)/g, "\u00a0×\u00a0$1");
+}
 
 function summary(scope: Scope, tasks: StaffTaskOut[]): string {
   const late = tasks.filter((t) => t.overdue).length;
@@ -45,12 +50,16 @@ export default function TasksPage() {
   const [volunteers, setVolunteers] = useState<StaffUserOut[]>([]);
   const [today, setToday] = useState<string | null>(null);
 
+  const latest = useRef(0); // switching tabs quickly: only the newest request may land
+
   const load = useCallback(async (which: Scope) => {
+    const id = ++latest.current;
     setLoadError(null);
     try {
-      setTasks(await apiFetch<StaffTaskOut[]>(`/api/tasks?scope=${which}`));
+      const list = await apiFetch<StaffTaskOut[]>(`/api/tasks?scope=${which}`);
+      if (id === latest.current) setTasks(list);
     } catch (err) {
-      setLoadError(err);
+      if (id === latest.current) setLoadError(err);
     }
   }, []);
 
@@ -111,12 +120,24 @@ export default function TasksPage() {
       <table className="table staff-table tasks" aria-label="Tasks">
         <thead>
           <tr>
-            <th scope="col">Kind</th>
-            <th scope="col">Senior</th>
-            <th scope="col">What</th>
-            <th scope="col">When</th>
-            <th scope="col">Status</th>
-            <th scope="col">Volunteer</th>
+            <th scope="col" className="col-kind">
+              Kind
+            </th>
+            <th scope="col" className="col-name">
+              Senior
+            </th>
+            <th scope="col" className="col-what">
+              What
+            </th>
+            <th scope="col" className="col-when">
+              When
+            </th>
+            <th scope="col" className="col-status">
+              Status
+            </th>
+            <th scope="col" className="col-volunteer">
+              Volunteer
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -209,7 +230,12 @@ function TaskRow({
         {task.senior_name || <span className="dash">—</span>}
       </th>
       <td className="col-what">
-        {task.kind === "visit" && task.escalation_id !== null ? "Follow-up on a missed check-in" : task.what}
+        {task.kind === "visit" && task.escalation_id !== null ? "Follow-up on a missed check-in" : keepCounts(task.what)}
+        {/* The volunteer's reason sits with what was to be done, where there is room to read it */}
+        {task.status === "failed" && task.note && <span className="task-reason">{task.note}</span>}
+        {task.status === "done" && task.kind === "visit" && task.seen_well === false && (
+          <span className="task-reason">Did not see them</span>
+        )}
       </td>
       <td className="col-when">
         <span className="when">{formatWindow(task.window_start, task.window_end, today)}</span>
@@ -222,10 +248,6 @@ function TaskRow({
       </td>
       <td className="col-status">
         <Badge look={look} />
-        {task.status === "failed" && task.note && <span className="task-reason">{task.note}</span>}
-        {task.status === "done" && task.kind === "visit" && task.seen_well === false && (
-          <span className="task-reason">Did not see them</span>
-        )}
       </td>
       <td className="col-volunteer">
         {canAssign ? (

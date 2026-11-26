@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { StaffTaskOut, StaffUserOut, UserOut } from "../../api/types";
@@ -185,4 +185,35 @@ test("a list that cannot load says so", async () => {
   tasksApi(() => [], () => [], { "GET /api/tasks?scope=todo": reply(500, { error: "boom", message: "boom" }) });
   renderAt("/staff/tasks");
   expect(await main().findByRole("alert")).toHaveTextContent("We cannot load the tasks");
+});
+
+test("switching tabs quickly never shows the slower, older list", async () => {
+  let releaseTodo: (() => void) | null = null;
+  let todoCalls = 0;
+  tasksApi(
+    () => [MEAL],
+    () => [FAILED],
+    {
+      "GET /api/tasks?scope=todo": async () => {
+        todoCalls += 1;
+        if (todoCalls === 1) await new Promise<void>((resolve) => (releaseTodo = resolve));
+        return [MEAL];
+      },
+    },
+  );
+  renderAt("/staff/tasks");
+  await userEvent.click(await main().findByRole("tab", { name: "Today" }));
+  const [failed] = await rowsOf();
+  expect(failed).toHaveTextContent("No one answered the door");
+  await act(async () => releaseTodo?.());
+  const rows = await rowsOf();
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent("No one answered the door");
+});
+
+test("an item keeps its count on its own line", async () => {
+  tasksApi(() => [GOODS]);
+  renderAt("/staff/tasks");
+  const [goods] = await rowsOf();
+  expect(within(goods).getByText(/Adult diapers/).textContent).toBe("Adult diapers (pack)\u00a0×\u00a02");
 });
