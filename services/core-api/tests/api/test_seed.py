@@ -14,7 +14,7 @@ from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escala
 from app.security.passwords import verify_password
 from app.seed.demo import DEMO_PASSWORD, DEMO_PIN, build_demo
 from app.seed.reset_demo import reset_demo
-from app.services.checkins import run_tick
+from app.services.checkins import check_in, run_tick
 from app.services.donations import donor_pledges
 from app.services.today import today_board
 from app.sgt import sgt_day
@@ -88,24 +88,33 @@ def test_seed_cast_and_logins(owner_session):
     assert sum(1 for sr in _seniors(s, centre) if sr.staff_notes) >= 2
 
 
-def test_seed_today_is_a_blank_slate_for_the_script(owner_session):
+def test_seed_today_only_tan_and_lim_are_still_to_check_in(owner_session):
     s = owner_session
     centre = _demo(s)
     today = sgt_day(DEMO_NOW)
     staff = s.scalars(select(User).where(User.email == "staff@example.com")).one()
-    assert s.scalar(select(func.count(Checkin.id)).where(Checkin.day == today)) == 0
     assert s.scalar(select(func.count(Escalation.id)).where(Escalation.day == today)) == 0
     assert s.scalar(select(func.count(MealOrder.id)).where(MealOrder.day == today)) == 0
     board = today_board(s, staff, DEMO_NOW)
     assert len(board.rows) == 8
     assert sum(1 for r in board.rows if r.unclosed_earlier > 0) == 1
-    # Mr Lim's daughter gets the SMS once the demo clock reaches 10:00.
+    states = {r.name: r.state.value for r in board.rows}
+    assert {n for n, st in states.items() if st == "WAITING"} == {"Tan Ah Mei", "Lim Boon Huat"}
+    assert [n for n, st in states.items() if st == "AWAY"] == ["Chen Mei Hua"]
+    assert sum(st == "CHECKED_IN" for st in states.values()) == 5
+    todays = list(s.scalars(select(Checkin).where(Checkin.day == today)))
+    assert all(datetime(2026, 12, 1, 7, 5) <= (c.at + timedelta(hours=8)).replace(tzinfo=None) <= datetime(2026, 12, 1, 7, 55)
+               for c in todays)
+    assert sum(c.mood == "not_good" for c in todays) <= 1 and any(c.source == "staff" for c in todays)
+    # Mdm Tan checks in at 08:30 as in the script; at 10:00 only Mr Lim escalates, and his daughter gets one SMS.
+    tan = _by_name(s, "Tan Ah Mei")
+    check_in(s, s.get(Senior, tan.id), source="self", mood="good", actor=tan, now=DEMO_NOW + timedelta(minutes=30))
     lim, daughter = _by_name(s, "Lim Boon Huat"), _by_name(s, "Lim Mei Ling")
-    before = s.scalar(select(func.count(Message.id)).where(Message.user_id == daughter.id, Message.channel == "sms"))
+    sms = lambda: s.scalar(select(func.count(Message.id)).where(Message.user_id == daughter.id, Message.channel == "sms"))
+    before = sms()
     run_tick(s, centre, DEMO_NOW + timedelta(hours=2, minutes=1))
-    after = s.scalar(select(func.count(Message.id)).where(Message.user_id == daughter.id, Message.channel == "sms"))
-    assert after == before + 1
-    assert s.scalars(select(Escalation).where(Escalation.senior_id == lim.id, Escalation.day == today)).one()
+    assert sms() == before + 1
+    assert [e.senior_id for e in s.scalars(select(Escalation).where(Escalation.day == today))] == [lim.id]
 
 
 def test_seed_history_covers_four_weeks_and_is_consistent(owner_session):
@@ -114,7 +123,7 @@ def test_seed_history_covers_four_weeks_and_is_consistent(owner_session):
     today = sgt_day(DEMO_NOW)
     ids = [sr.user_id for sr in _seniors(s, centre)]
     days = {c.day for c in s.scalars(select(Checkin).where(Checkin.senior_id.in_(ids)))}
-    assert min(days) <= today - timedelta(days=27) and today not in days
+    assert min(days) <= today - timedelta(days=27)
     for e in s.scalars(select(Escalation)):
         if e.closed_at is None:
             assert e.outcome is None and e.closed_by is None

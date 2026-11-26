@@ -3,8 +3,8 @@
 Fictional people, fictional addresses (Blk numbers and unit numbers are made up), `example.com` emails, phones in a
 number range that is not issued. Demo credentials are written here and in the README only.
 
-Today (the SGT date of `now`) is left empty on purpose: nobody has checked in, no case is open and no meal is ordered,
-so the demo script can run from the start. The 28 days before it carry the history.
+Today (the SGT date of `now`) is nearly empty on purpose: only Mdm Tan and Mr Lim have yet to check in, no case is
+open today and no meal is ordered, so the demo script can run from the start. The 28 days before it carry the history.
 """
 
 import random
@@ -202,6 +202,12 @@ def _history(b: _Build) -> None:
             mood = rng.choices(["good", "okay", "not_good"], [0.65, 0.3, 0.05])[0]
             _checkin(b, spec.key, days_ago, at, "staff" if by_staff else "self", mood,
                      "priya" if by_staff else spec.key)
+    # Today: everyone but Mdm Tan, Mr Lim and Chen (away) has already checked in, so the script has two seniors left.
+    for i, key in enumerate(("wong", "rajan", "yusof", "goh", "ng")):
+        at = b.at(0, 7, 5 + i * 11 + rng.randint(0, 5))
+        staff_made = key in ("yusof", "ng")
+        _checkin(b, key, 0, at, "staff" if staff_made else "self", rng.choice(["good", "okay"]),
+                 "priya" if staff_made else key)
     # Past cases, each ending a different way.
     _escalation(b, "lim", 12, family=True, reply_ok=True,
                 close=("family_confirmed_ok", "meiling", b.at(12, 10, 22)))
