@@ -401,6 +401,7 @@ class SeniorVisitOut(BaseModel):
 
 
 class SeniorMealOut(BaseModel):
+    id: int
     meal: MealKind
     dish_name: str
     stall_name: str

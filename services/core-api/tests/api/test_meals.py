@@ -278,7 +278,9 @@ def test_senior_today_lists_todays_meals_without_private_fields(client, db, cloc
     body = client.get("/api/me/today", headers=senior_h).json()
     assert [(m["meal"], m["dish_name"], m["stall_name"], m["status"]) for m in body["meals"]] == [
         ("lunch", "Chicken rice", "Ah Lim Stall", "placed")]
-    assert keys(body["meals"]) == {"meal", "dish_name", "stall_name", "window_start", "window_end", "status"}
+    assert keys(body["meals"]) == {"id", "meal", "dish_name", "stall_name", "window_start", "window_end", "status"}
+    assert [m["id"] for m in body["meals"]] == [placed["id"]]
+    assert client.post(f"/api/meals/{body['meals'][0]['id']}/cancel", headers=senior_h).status_code == 200
 
 
 def test_staff_lists_the_centres_orders_for_a_day(client, db, clock):
