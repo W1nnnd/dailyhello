@@ -33,22 +33,22 @@ test("401 clears token", async () => {
   expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
 });
 
-test("a wrong signing password (401) does not sign the user out", async () => {
+test("a 401 that is not an invalid token does not sign the user out", async () => {
   sessionStorage.setItem(TOKEN_KEY, "abc");
-  mockFetch(401, { error: "wrong_password", message: "Password is incorrect" });
-  const err = await apiFetch("/api/meetings/1/responses").catch((e) => e);
-  expect(err).toMatchObject({ status: 401, error: "wrong_password" });
+  mockFetch(401, { error: "wrong_secret", message: "Secret is incorrect" });
+  const err = await apiFetch("/api/items/1/confirm").catch((e) => e);
+  expect(err).toMatchObject({ status: 401, error: "wrong_secret" });
   expect(sessionStorage.getItem(TOKEN_KEY)).toBe("abc");
 });
 
 test("domain errors keep their code and message", async () => {
-  mockFetch(409, { error: "group_full", message: "This group already has 4 members" });
-  const err = await apiFetch("/api/join").catch((e) => e);
-  expect(err).toMatchObject({ status: 409, error: "group_full", message: "This group already has 4 members" });
+  mockFetch(409, { error: "item_full", message: "This item already has 4 entries" });
+  const err = await apiFetch("/api/items/1/join").catch((e) => e);
+  expect(err).toMatchObject({ status: 409, error: "item_full", message: "This item already has 4 entries" });
 });
 
 test("validation errors become a readable message", async () => {
-  mockFetch(422, { detail: [{ loc: ["body", "password"], msg: "String should have at least 8 characters" }] });
-  const err = await apiFetch("/api/auth/register").catch((e) => e);
-  expect(err).toMatchObject({ status: 422, error: "validation_error", message: "password: String should have at least 8 characters" });
+  mockFetch(422, { detail: [{ loc: ["body", "secret"], msg: "String should have at least 8 characters" }] });
+  const err = await apiFetch("/api/items").catch((e) => e);
+  expect(err).toMatchObject({ status: 422, error: "validation_error", message: "secret: String should have at least 8 characters" });
 });
