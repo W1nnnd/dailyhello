@@ -33,6 +33,25 @@ export function sgtLocalToIso(local: string): string {
 
 /** UTC ISO string → value for <input type="datetime-local"> in Singapore time. */
 export function isoToSgtLocal(iso: string): string {
-  const shifted = new Date(new Date(iso).getTime() + SGT_OFFSET_HOURS * 3600_000);
-  return shifted.toISOString().slice(0, 16);
+  return sgtWall(iso).toISOString().slice(0, 16);
+}
+
+/** The instant shifted so its UTC fields read as Singapore wall-clock time. */
+function sgtWall(iso: string): Date {
+  return new Date(new Date(iso).getTime() + SGT_OFFSET_HOURS * 3600_000);
+}
+
+/** "2026-12-01T00:30:00Z" → "08:30" (Singapore time). */
+export function formatSgtTime(iso: string): string {
+  return sgtWall(iso).toISOString().slice(11, 16);
+}
+
+/** "2026-11-30T23:30:00Z" → "2026-12-01": the Singapore calendar date, a senior's "day". */
+export function sgtDate(iso: string): string {
+  return sgtWall(iso).toISOString().slice(0, 10);
+}
+
+/** "2026-11-30T23:30:00Z" → 7. */
+export function sgtHour(iso: string): number {
+  return sgtWall(iso).getUTCHours();
 }

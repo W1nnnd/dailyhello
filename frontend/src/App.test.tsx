@@ -1,8 +1,193 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
+import { TOKEN_KEY } from "./api/client";
+import type { DemoClockOut, Role, UserOut } from "./api/types";
 import App from "./App";
+import { mockApi, requestsTo } from "./test/mockApi";
 
-test("renders the product name as the page heading", () => {
-  render(<App />);
-  expect(screen.getByRole("heading", { name: "DailyHello" })).toBeInTheDocument();
+const USERS: Record<Role, UserOut> = {
+  senior: { id: 11, name: "Tan Ah Lian", role: "senior", centre_id: 1 },
+  family: { id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 },
+  volunteer: { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 },
+  donor: { id: 14, name: "Grace Ong", role: "donor", centre_id: 1 },
+  staff: { id: 15, name: "Priya Nair", role: "staff", centre_id: 1 },
+};
+
+const HOMES: Record<Role, { path: string; title: string }> = {
+  senior: { path: "/senior", title: "My day" },
+  family: { path: "/family", title: "Family updates" },
+  volunteer: { path: "/volunteer", title: "My tasks" },
+  donor: { path: "/donor", title: "My donations" },
+  staff: { path: "/staff", title: "Today" },
+};
+
+// 00:30 UTC on 1 Dec is 08:30 on 1 Dec in Singapore.
+const DEMO_0830: DemoClockOut = { now: "2026-12-01T00:30:00Z", offset_minutes: -90, is_demo: true };
+const REAL_CENTRE: DemoClockOut = { now: "2026-12-01T00:30:00Z", offset_minutes: 0, is_demo: false };
+
+function signedInAs(role: Role, routes: Record<string, unknown> = {}) {
+  sessionStorage.setItem(TOKEN_KEY, "token");
+  return mockApi({ "GET /api/auth/me": USERS[role], "GET /api/demo-clock": REAL_CENTRE, ...routes });
+}
+
+function renderAt(path: string) {
+  window.history.pushState({}, "", path);
+  return render(<App />);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+test("each role lands on its own home", async () => {
+  for (const role of Object.keys(USERS) as Role[]) {
+    signedInAs(role);
+    const { unmount } = renderAt("/");
+    expect(await screen.findByRole("heading", { name: HOMES[role].title })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(HOMES[role].path);
+    unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a family member opening /staff is sent to /family", async () => {
+  signedInAs("family");
+  renderAt("/staff");
+  expect(await screen.findByRole("heading", { name: "Family updates" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/family");
+});
+
+test("a signed-out visitor opening a role page is sent to sign in", async () => {
+  mockApi({});
+  renderAt("/staff/stock");
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/login");
+});
+
+test("every staff page has its own route and title", async () => {
+  const pages: [string, string][] = [
+    ["/staff", "Today"],
+    ["/staff/seniors", "Seniors"],
+    ["/staff/seniors/7", "Senior profile"],
+    ["/staff/tasks", "Tasks"],
+    ["/staff/stock", "Stock"],
+    ["/staff/outbox", "Outbox"],
+    ["/staff/audit", "Activity"],
+  ];
+  for (const [path, title] of pages) {
+    signedInAs("staff");
+    const { unmount } = renderAt(path);
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(path);
+    unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("staff see the staff navigation, their name and Sign out", async () => {
+  signedInAs("staff");
+  renderAt("/staff");
+  const nav = await screen.findByRole("navigation", { name: "Staff" });
+  const links = within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(links).toEqual([
+    ["Today", "/staff"],
+    ["Seniors", "/staff/seniors"],
+    ["Tasks", "/staff/tasks"],
+    ["Stock", "/staff/stock"],
+    ["Outbox", "/staff/outbox"],
+    ["Activity", "/staff/audit"],
+  ]);
+  expect(screen.getByText("Priya Nair")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(window.location.pathname).toBe("/login");
+  expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+});
+
+test("other roles get no navigation beyond their home", async () => {
+  signedInAs("volunteer");
+  renderAt("/volunteer");
+  await screen.findByRole("heading", { name: "My tasks" });
+  expect(screen.queryByRole("navigation", { name: "Staff" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "DailyHello" })).toHaveAttribute("href", "/volunteer");
+});
+
+test("a senior page uses the senior layout and Sign out returns to the senior sign-in", async () => {
+  signedInAs("senior");
+  const { container } = renderAt("/senior/meal");
+  expect(await screen.findByRole("heading", { name: "Order a meal" })).toBeInTheDocument();
+  expect(container.querySelector(".senior")).not.toBeNull();
+  expect(container.querySelector(".staff")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(window.location.pathname).toBe("/login");
+  expect(window.location.search).toBe("?mode=senior");
+  expect(await screen.findByLabelText("PIN")).toBeInTheDocument();
+});
+
+test("the demo clock shows only for staff of the demo centre", async () => {
+  // Staff of the demo centre: the clock shows the demo time in Singapore time.
+  signedInAs("staff", { "GET /api/demo-clock": DEMO_0830 });
+  let view = renderAt("/staff");
+  const clock = await screen.findByRole("group", { name: "Demo clock" });
+  expect(within(clock).getByText(/Demo time/)).toHaveTextContent("Demo time 08:30");
+  for (const label of ["08:30", "10:00", "11:00", "Real time"]) {
+    expect(within(clock).getByRole("button", { name: label })).toBeInTheDocument();
+  }
+  view.unmount();
+  vi.unstubAllGlobals();
+
+  // Staff of a centre that is not the demo centre: no clock.
+  const fetchMock = signedInAs("staff");
+  view = renderAt("/staff");
+  await screen.findByRole("heading", { name: "Today" });
+  await waitFor(() => expect(requestsTo(fetchMock, "GET /api/demo-clock")).toHaveLength(1));
+  expect(screen.queryByRole("group", { name: "Demo clock" })).not.toBeInTheDocument();
+  view.unmount();
+  vi.unstubAllGlobals();
+
+  // Every other role, even in the demo centre: no clock, and it is never asked for.
+  for (const role of ["senior", "family", "volunteer", "donor"] as Role[]) {
+    const roleFetch = signedInAs(role, { "GET /api/demo-clock": DEMO_0830 });
+    view = renderAt("/");
+    await screen.findByRole("heading", { name: HOMES[role].title });
+    expect(screen.queryByRole("group", { name: "Demo clock" })).not.toBeInTheDocument();
+    expect(requestsTo(roleFetch, "GET /api/demo-clock")).toHaveLength(0);
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("a demo clock quick button sets today's Singapore date at that time", async () => {
+  let clock = DEMO_0830;
+  const fetchMock = signedInAs("staff", {
+    "GET /api/demo-clock": () => clock,
+    "POST /api/demo-clock": () => {
+      clock = { now: "2026-12-01T02:00:00Z", offset_minutes: 0, is_demo: true };
+      return clock;
+    },
+  });
+  renderAt("/staff");
+  const group = await screen.findByRole("group", { name: "Demo clock" });
+  await userEvent.click(within(group).getByRole("button", { name: "10:00" }));
+  await waitFor(() => expect(within(group).getByText(/Demo time/)).toHaveTextContent("Demo time 10:00"));
+  expect(requestsTo(fetchMock, "POST /api/demo-clock")).toEqual([{ set_to: "2026-12-01T10:00:00+08:00" }]);
+  expect(requestsTo(fetchMock, "GET /api/demo-clock")).toHaveLength(2);
+});
+
+test("Real time puts the demo centre back on the real clock", async () => {
+  let clock = DEMO_0830;
+  const fetchMock = signedInAs("staff", {
+    "GET /api/demo-clock": () => clock,
+    "DELETE /api/demo-clock": () => {
+      clock = { now: "2026-12-01T02:00:00Z", offset_minutes: 0, is_demo: true };
+      return clock;
+    },
+  });
+  renderAt("/staff");
+  const group = await screen.findByRole("group", { name: "Demo clock" });
+  await userEvent.click(within(group).getByRole("button", { name: "Real time" }));
+  await waitFor(() => expect(within(group).getByText(/Demo time/)).toHaveTextContent("Demo time 10:00"));
+  expect(requestsTo(fetchMock, "DELETE /api/demo-clock")).toHaveLength(1);
+  expect(requestsTo(fetchMock, "GET /api/demo-clock")).toHaveLength(2);
 });

@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useState } from "react";
+
+import { apiFetch, postJson } from "../api/client";
+import type { DemoClockIn, DemoClockOut } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { formatSgtTime, sgtDate } from "../utils/time";
+import { errorText } from "./ErrorMessage";
+
+/** Fired on window after the demo clock moves, so open pages can reload what depends on the time. */
+export const DEMO_CLOCK_EVENT = "dh:demo-clock-changed";
+
+// The demo script: Mdm Tan checks in at 08:30; Mr Lim's daughter is alerted at 10:00; the centre at 11:00.
+const QUICK_TIMES = ["08:30", "10:00", "11:00"];
+
+interface Reading {
+  out: DemoClockOut;
+  fetchedAt: number;
+}
+
+/** Staff of the demo centre only: shows the centre's time and moves it for the demo. */
+export default function DemoClock() {
+  const { user } = useAuth();
+  const isStaff = user?.role === "staff";
+  const [reading, setReading] = useState<Reading | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    const out = await apiFetch<DemoClockOut>("/api/demo-clock");
+    setReading({ out, fetchedAt: Date.now() });
+  }, []);
+
+  useEffect(() => {
+    if (isStaff) load().catch(() => setReading(null)); // no clock if it cannot be read
+  }, [isStaff, load]);
+
+  const isDemo = reading?.out.is_demo ?? false;
+  useEffect(() => {
+    if (!isDemo) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 15_000); // keep HH:MM current
+    return () => window.clearInterval(id);
+  }, [isDemo]);
+
+  if (!isStaff || !reading || !isDemo) return null;
+
+  // The centre's time keeps running from the last reading.
+  const now = new Date(new Date(reading.out.now).getTime() + (Date.now() - reading.fetchedAt)).toISOString();
+
+  async function change(request: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await request();
+      await load();
+      window.dispatchEvent(new Event(DEMO_CLOCK_EVENT));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setTo(hhmm: string) {
+    const body: DemoClockIn = { set_to: `${sgtDate(now)}T${hhmm}:00+08:00` };
+    return change(() => postJson<DemoClockOut>("/api/demo-clock", body));
+  }
+
+  return (
+    <div className="demo-clock" role="group" aria-label="Demo clock">
+      <span className="demo-clock-now">
+        Demo time <time dateTime={now}>{formatSgtTime(now)}</time>
+      </span>
+      {QUICK_TIMES.map((t) => (
+        <button key={t} type="button" className="chip" disabled={busy} onClick={() => setTo(t)}>
+          {t}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="chip"
+        disabled={busy}
+        onClick={() => change(() => apiFetch<DemoClockOut>("/api/demo-clock", { method: "DELETE" }))}
+      >
+        Real time
+      </button>
+      {error != null && (
+        <span className="demo-clock-error" role="alert">
+          {errorText(error)}
+        </span>
+      )}
+    </div>
+  );
+}

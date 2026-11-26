@@ -1,4 +1,4 @@
-import { formatSgt, formatSgtDay, isoToSgtLocal, sgtLocalToIso } from "./time";
+import { formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
 
 test("formatSgt shows Singapore time", () => {
   expect(formatSgt("2026-12-01T11:00:00Z")).toBe("1 Dec 2026, 19:00");
@@ -20,4 +20,18 @@ test("isoToSgtLocal is the inverse for form inputs", () => {
 
 test("formatSgtDay shows the Singapore date only", () => {
   expect(formatSgtDay("2026-12-01T17:00:00Z")).toBe("2 Dec 2026");
+});
+
+test("formatSgtTime shows the Singapore clock time only", () => {
+  expect(formatSgtTime("2026-12-01T00:30:00Z")).toBe("08:30");
+  expect(formatSgtTime("2026-12-01T16:05:00Z")).toBe("00:05");
+});
+
+test("sgtDate is the Singapore calendar date, even when UTC is still on the day before", () => {
+  expect(sgtDate("2026-11-30T23:30:00Z")).toBe("2026-12-01");
+  expect(sgtDate("2026-12-01T15:59:00Z")).toBe("2026-12-01");
+});
+
+test("sgtHour is the hour of the day in Singapore", () => {
+  expect(sgtHour("2026-11-30T23:30:00Z")).toBe(7);
 });
