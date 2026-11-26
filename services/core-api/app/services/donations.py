@@ -9,8 +9,8 @@ from app.audit import record_audit
 from app.domain.donations import LotView, allocate_fefo, allowance_left, validate_pledge
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Allocation, ItemCategory, ItemRequest, Pledge, Senior, StockLot, Task, User
-from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestOut, PledgeIn, PledgeOut, StaffItemRequestOut,
-                         StockLotOut, StockOut, StockTotalOut)
+from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestOut, PledgeIn, PledgeOut,
+                         StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, StockTotalOut)
 from app.sgt import sgt_datetime, sgt_day
 
 NEAR_EXPIRY_DAYS = 30
@@ -177,7 +177,8 @@ def create_request(session: Session, user: User, category_code: str, qty: int, d
     record_audit(session, actor_id=user.id, centre_id=user.centre_id, action="item_request.created",
                  entity_type="item_request", entity_id=request.id, at=now,
                  detail={"category": category.code, "qty": qty, "delivery": delivery})
-    _try_allocate(session, request, user.id, now)
+    # Behind any older queued request: the same strict first-come fill as on receive decides.
+    _fill_queue(session, user.centre_id, category.code, user.id, now)
     session.commit()
     return request
 
@@ -232,6 +233,18 @@ def write_off(session: Session, staff: User, lot_id: int, qty: int, reason: str 
 
 
 # ---- reads ----
+
+def staff_pledges(session: Session, staff: User, status: str | None) -> list[StaffPledgeOut]:
+    names = _names(session)
+    query = (select(Pledge, User.name).join(User, User.id == Pledge.donor_id)
+             .where(Pledge.centre_id == staff.centre_id).order_by(Pledge.drop_off_date, Pledge.id))
+    if status is not None:
+        query = query.where(Pledge.status == status)
+    return [StaffPledgeOut(id=p.id, donor_name=name, category=p.category, category_name=names[p.category], qty=p.qty,
+                           expiry_date=p.expiry_date, condition=p.condition, drop_off_date=p.drop_off_date,
+                           status=p.status, received_qty=p.received_qty)
+            for p, name in session.execute(query)]
+
 
 def lot_out(lot: StockLot, name: str, today: date) -> StockLotOut:
     expired = lot.expiry_date is not None and lot.expiry_date < today

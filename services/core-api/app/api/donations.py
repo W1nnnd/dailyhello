@@ -1,13 +1,15 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
 from app.models import User
 from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestIn, ItemRequestOut, PledgeIn, PledgeOut, ReceiveIn,
-                         StaffItemRequestOut, StockLotOut, StockOut, WriteOffIn)
+                         StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, WriteOffIn)
 from app.security.deps import require_role, require_staff
 from app.services import donations as service
 from app.sgt import sgt_day
@@ -21,6 +23,12 @@ require_senior = require_role("senior")
 def pledge(data: PledgeIn, donor: User = Depends(require_donor), session: Session = Depends(get_session),
            now: datetime = Depends(get_now)):
     return service.pledge_out(service.create_pledge(session, donor, data, now))
+
+
+@router.get("/pledges", response_model=list[StaffPledgeOut])
+def list_pledges(status: Literal["pledged", "received", "void"] | None = Query(default=None),
+                 staff: User = Depends(require_staff), session: Session = Depends(get_session)):
+    return service.staff_pledges(session, staff, status)
 
 
 @router.get("/me/pledges", response_model=list[DonorPledgeOut])

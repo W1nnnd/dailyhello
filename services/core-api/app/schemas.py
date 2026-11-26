@@ -531,3 +531,16 @@ class StaffItemRequestOut(ItemRequestOut):
     senior_name: str
     task_id: int | None
     task_status: str | None
+
+
+class StaffPledgeOut(BaseModel):
+    id: int
+    donor_name: str
+    category: str
+    category_name: str
+    qty: int
+    expiry_date: date | None
+    condition: str
+    drop_off_date: date
+    status: str
+    received_qty: int | None

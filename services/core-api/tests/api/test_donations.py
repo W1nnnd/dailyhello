@@ -426,3 +426,41 @@ def test_every_donation_write_is_audited(w):
                      "item_request.collected", "lot.written_off"):
         assert expected in actions, expected
     assert pid
+
+
+# ---- fix round 1 ----
+
+def test_new_request_does_not_overtake_queued_ones(w, clock):
+    other, other_h = make_senior(w.db, w.centre, name="Mr Lim")
+    a = w.request("canned", 2).json()["id"]
+    w.stock("canned", 1)  # not enough for A
+    clock.advance(minutes=1)
+    b = w.request("canned", 1, headers=other_h)
+    assert b.status_code == 201 and b.json()["status"] == "queued"
+    assert w.lots("canned")[0].qty_remaining == 1
+    w.stock("canned", 1)
+    w.db.expire_all()
+    assert w.db.get(ItemRequest, a).status == "allocated"
+    assert w.db.get(ItemRequest, b.json()["id"]).status == "queued"
+
+
+def test_staff_lists_own_centre_pledges_filtered_by_status(w):
+    first = w.pledge("rice", 2, drop_off="2026-12-05").json()["id"]
+    second = w.pledge("oil", 1, drop_off="2026-12-02").json()["id"]
+    w.client.post(f"/api/pledges/{first}/receive", json={"qty": 2}, headers=w.staff_h)
+    foreign_donor = make_donor(w.db, make_centre(w.db))[1]
+    w.pledge("rice", 1, headers=foreign_donor)
+    r = w.client.get("/api/pledges", headers=w.staff_h)
+    assert r.status_code == 200
+    assert [p["id"] for p in r.json()] == [second, first]  # by drop-off date
+    assert r.json()[1] == {"id": first, "donor_name": "Dan Donor", "category": "rice",
+                           "category_name": "Rice (5 kg bag)", "qty": 2, "expiry_date": FAR, "condition": "new",
+                           "drop_off_date": "2026-12-05", "status": "received", "received_qty": 2}
+    only = w.client.get("/api/pledges?status=pledged", headers=w.staff_h).json()
+    assert [p["id"] for p in only] == [second]
+    assert w.client.get("/api/pledges?status=bogus", headers=w.staff_h).status_code == 422
+
+
+@pytest.mark.parametrize("who", ["donor_h", "senior_h", "vol_h"])
+def test_non_staff_cannot_list_pledges(w, who):
+    assert w.client.get("/api/pledges", headers=getattr(w, who)).status_code == 403
