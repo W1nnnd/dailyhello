@@ -1,0 +1,3593 @@
+[
+ {
+  "centre_id": "adam-road-food-centre",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "adam-road-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "adam-road-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "adam-road-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "aljunied-ave-2-blk-117-blk-117-aljunied-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "aljunied-ave-2-blk-117-blk-117-aljunied-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "aljunied-ave-2-blk-117-blk-117-aljunied-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "aljunied-ave-2-blk-117-blk-117-aljunied-market-and-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "amoy-street-food-centre-telok-ayer-food-centre",
+  "start": "2026-02-28",
+  "end": "2026-02-28",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "amoy-street-food-centre-telok-ayer-food-centre",
+  "start": "2026-05-30",
+  "end": "2026-05-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "amoy-street-food-centre-telok-ayer-food-centre",
+  "start": "2026-09-19",
+  "end": "2026-09-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "amoy-street-food-centre-telok-ayer-food-centre",
+  "start": "2026-12-12",
+  "end": "2026-12-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "anchorvale-village-hawker-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "anchorvale-village-hawker-centre",
+  "start": "2026-06-15",
+  "end": "2026-06-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "anchorvale-village-hawker-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "anchorvale-village-hawker-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-226d-kebun-baru-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-226d-kebun-baru-market-and-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-226d-kebun-baru-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-226d-kebun-baru-market-and-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-226d-kebun-baru-market-and-food-centre",
+  "start": "2024-04-01",
+  "end": "2024-05-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-341-teck-ghee-court",
+  "start": "2026-01-12",
+  "end": "2026-01-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-341-teck-ghee-court",
+  "start": "2026-05-04",
+  "end": "2026-05-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-341-teck-ghee-court",
+  "start": "2026-08-03",
+  "end": "2026-08-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-341-teck-ghee-court",
+  "start": "2026-11-02",
+  "end": "2026-11-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-1-blk-341-teck-ghee-court",
+  "start": "2025-05-02",
+  "end": "2025-06-30",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-409-teck-ghee-square",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-409-teck-ghee-square",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-409-teck-ghee-square",
+  "start": "2026-06-08",
+  "end": "2026-08-07",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-453a-chong-boon-market-and-food-centre",
+  "start": "2026-01-12",
+  "end": "2026-01-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-453a-chong-boon-market-and-food-centre",
+  "start": "2026-05-25",
+  "end": "2026-05-26",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-453a-chong-boon-market-and-food-centre",
+  "start": "2026-08-17",
+  "end": "2026-08-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-453a-chong-boon-market-and-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-453a-chong-boon-market-and-food-centre",
+  "start": "2024-03-04",
+  "end": "2024-05-23",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-527-cheng-san-market-and-cooked-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-527-cheng-san-market-and-cooked-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-527-cheng-san-market-and-cooked-food-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-527-cheng-san-market-and-cooked-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-10-blk-527-cheng-san-market-and-cooked-food-centre",
+  "start": "2024-06-03",
+  "end": "2024-10-24",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration and Hawker Centres Transformation Programme"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-160-162-mayflower-market",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-160-162-mayflower-market",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-160-162-mayflower-market",
+  "start": "2026-08-03",
+  "end": "2026-08-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-160-162-mayflower-market",
+  "start": "2026-11-16",
+  "end": "2026-11-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-628-ang-mo-kio-628-market",
+  "start": "2026-06-02",
+  "end": "2026-06-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-628-ang-mo-kio-628-market",
+  "start": "2026-09-14",
+  "end": "2026-09-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-628-ang-mo-kio-628-market",
+  "start": "2026-11-30",
+  "end": "2026-12-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-4-blk-628-ang-mo-kio-628-market",
+  "start": "2025-09-22",
+  "end": "2025-12-15",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-6-blk-724-blk-724-ang-mo-kio-market",
+  "start": "2026-03-23",
+  "end": "2026-03-26",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-6-blk-724-blk-724-ang-mo-kio-market",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-6-blk-724-blk-724-ang-mo-kio-market",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-6-blk-724-blk-724-ang-mo-kio-market",
+  "start": "2026-12-14",
+  "end": "2026-12-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-ave-6-blk-724-blk-724-ang-mo-kio-market",
+  "start": "2024-06-28",
+  "end": "2024-06-30",
+  "kind": "other_works",
+  "remarks": "Urgent repair work to be carried out by Ang Mo Kio Town Council."
+ },
+ {
+  "centre_id": "ang-mo-kio-street-22-blk-226h-kebun-baru-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-street-22-blk-226h-kebun-baru-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-street-22-blk-226h-kebun-baru-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-street-22-blk-226h-kebun-baru-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ang-mo-kio-street-22-blk-226h-kebun-baru-food-centre",
+  "start": "2024-04-01",
+  "end": "2024-05-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "bedok-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-food-centre",
+  "start": "2026-06-15",
+  "end": "2026-06-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-food-centre",
+  "start": "2024-09-02",
+  "end": "2024-12-01",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "bedok-north-street-1-blk-216",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-1-blk-216",
+  "start": "2026-05-18",
+  "end": "2026-05-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-1-blk-216",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-1-blk-216",
+  "start": "2026-11-16",
+  "end": "2026-11-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-511-kaki-bukit-511-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-511-kaki-bukit-511-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-511-kaki-bukit-511-market-and-food-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-511-kaki-bukit-511-market-and-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-538",
+  "start": "2026-03-16",
+  "end": "2026-03-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-538",
+  "start": "2026-06-01",
+  "end": "2026-06-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-538",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-3-blk-538",
+  "start": "2026-11-30",
+  "end": "2026-12-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-4-blk-85-85-fengshan-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-4-blk-85-85-fengshan-centre",
+  "start": "2026-05-18",
+  "end": "2026-05-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-4-blk-85-85-fengshan-centre",
+  "start": "2026-09-28",
+  "end": "2026-10-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-north-street-4-blk-85-85-fengshan-centre",
+  "start": "2026-12-28",
+  "end": "2026-12-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-reservoir-road-blk-630",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-reservoir-road-blk-630",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-reservoir-road-blk-630",
+  "start": "2026-09-28",
+  "end": "2026-10-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-reservoir-road-blk-630",
+  "start": "2026-12-14",
+  "end": "2026-12-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-south-road-blk-16",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-south-road-blk-16",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-south-road-blk-16",
+  "start": "2026-09-21",
+  "end": "2026-09-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bedok-south-road-blk-16",
+  "start": "2026-12-14",
+  "end": "2026-12-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bendemeer-road-blk-29-bendemeer-market-and-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bendemeer-road-blk-29-bendemeer-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bendemeer-road-blk-29-bendemeer-market-and-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bendemeer-road-blk-29-bendemeer-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bendemeer-road-blk-29-bendemeer-market-and-food-centre",
+  "start": "2025-08-01",
+  "end": "2025-08-03",
+  "kind": "other_works",
+  "remarks": "Only Cooked Food Section is closed for Gas Works.  Market is open and business as usual."
+ },
+ {
+  "centre_id": "beo-crescent-market",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "beo-crescent-market",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "beo-crescent-market",
+  "start": "2026-09-28",
+  "end": "2026-09-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "beo-crescent-market",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "beo-crescent-market",
+  "start": "2024-05-13",
+  "end": "2024-08-12",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "berseh-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "berseh-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "berseh-food-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "berseh-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "berseh-food-centre",
+  "start": "2025-09-29",
+  "end": "2025-12-28",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "boon-lay-place-blk-221a-b-boon-lay-place-market-and-food-village",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "boon-lay-place-blk-221a-b-boon-lay-place-market-and-food-village",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "boon-lay-place-blk-221a-b-boon-lay-place-market-and-food-village",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "boon-lay-place-blk-221a-b-boon-lay-place-market-and-food-village",
+  "start": "2026-11-30",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "boon-lay-place-blk-221a-b-boon-lay-place-market-and-food-village",
+  "start": "2025-09-22",
+  "end": "2025-12-21",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "buangkok-hawker-centre",
+  "start": "2026-02-03",
+  "end": "2026-02-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buangkok-hawker-centre",
+  "start": "2026-05-11",
+  "end": "2026-05-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buangkok-hawker-centre",
+  "start": "2026-08-03",
+  "end": "2026-08-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buangkok-hawker-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buffalo-road-blk-665-tekka-centre-zhu-jiao-market",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buffalo-road-blk-665-tekka-centre-zhu-jiao-market",
+  "start": "2026-06-22",
+  "end": "2026-06-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buffalo-road-blk-665-tekka-centre-zhu-jiao-market",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "buffalo-road-blk-665-tekka-centre-zhu-jiao-market",
+  "start": "2026-11-30",
+  "end": "2026-12-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-batok-west-hawker-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-batok-west-hawker-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-batok-west-hawker-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-batok-west-hawker-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-batok-west-hawker-centre",
+  "start": "2025-03-17",
+  "end": "2025-03-18",
+  "kind": "other_works",
+  "remarks": "This hawker centre will commence its operations on 19 Mar 2025."
+ },
+ {
+  "centre_id": "bukit-canberra-hawker-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-canberra-hawker-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-canberra-hawker-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-canberra-hawker-centre",
+  "start": "2026-12-21",
+  "end": "2026-12-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre",
+  "start": "2026-03-28",
+  "end": "2026-03-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre",
+  "start": "2026-06-13",
+  "end": "2026-06-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre",
+  "start": "2026-09-05",
+  "end": "2026-09-06",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre",
+  "start": "2026-12-26",
+  "end": "2026-12-27",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-lane-1-blk-120-alexandra-village-food-centre",
+  "start": "2026-03-02",
+  "end": "2026-03-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-lane-1-blk-120-alexandra-village-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-lane-1-blk-120-alexandra-village-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-lane-1-blk-120-alexandra-village-food-centre",
+  "start": "2026-12-21",
+  "end": "2026-12-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-lane-1-blk-120-alexandra-village-food-centre",
+  "start": "2025-04-01",
+  "end": "2025-06-30",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre",
+  "start": "2026-08-03",
+  "end": "2026-08-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre",
+  "start": "2026-12-28",
+  "end": "2026-12-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-panjang-hawker-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-panjang-hawker-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-panjang-hawker-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-panjang-hawker-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "bukit-timah-interim-hawker-centre-and-market",
+  "start": "2024-10-01",
+  "end": "2029-12-31",
+  "kind": "other_works",
+  "remarks": "Closed for redevelopment till 2029 (tentative)"
+ },
+ {
+  "centre_id": "cambridge-road-blk-41a-pek-kio-market-and-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "cambridge-road-blk-41a-pek-kio-market-and-food-centre",
+  "start": "2026-06-15",
+  "end": "2026-06-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "cambridge-road-blk-41a-pek-kio-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "cambridge-road-blk-41a-pek-kio-market-and-food-centre",
+  "start": "2026-12-21",
+  "end": "2026-12-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "cambridge-road-blk-41a-pek-kio-market-and-food-centre",
+  "start": "2024-11-18",
+  "end": "2024-12-17",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "changi-village-blk-2-and-3",
+  "start": "2026-01-05",
+  "end": "2026-01-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "changi-village-blk-2-and-3",
+  "start": "2026-04-06",
+  "end": "2026-04-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "changi-village-blk-2-and-3",
+  "start": "2026-07-06",
+  "end": "2026-07-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "changi-village-blk-2-and-3",
+  "start": "2026-10-01",
+  "end": "2026-10-15",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "chomp-chomp-food-centre",
+  "start": "2026-03-30",
+  "end": "2026-03-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "chomp-chomp-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "chomp-chomp-food-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-28",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "chomp-chomp-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "chomp-chomp-food-centre",
+  "start": "2025-10-27",
+  "end": "2026-01-26",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "ci-yuan-hawker-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ci-yuan-hawker-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ci-yuan-hawker-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ci-yuan-hawker-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-79-79a",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": "Blk 79 closed on 30/3/2026, Blk 79A closed on 31/3/2026."
+ },
+ {
+  "centre_id": "circuit-road-blk-79-79a",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": "Both closed from 22 June to 23 June 2026"
+ },
+ {
+  "centre_id": "circuit-road-blk-79-79a",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": "Blk 79 closed on 28/9/2026, Blk 79A closed on 29/9/2026."
+ },
+ {
+  "centre_id": "circuit-road-blk-79-79a",
+  "start": "2026-12-28",
+  "end": "2026-12-29",
+  "kind": "cleaning",
+  "remarks": "Blk 79 closed on 28/12/2026, Blk 79A closed on 29/12/2026."
+ },
+ {
+  "centre_id": "circuit-road-blk-79-79a",
+  "start": "2025-10-01",
+  "end": "2025-12-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "circuit-road-blk-80-80-circuit-road-market-and-food-centre",
+  "start": "2026-02-16",
+  "end": "2026-02-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-80-80-circuit-road-market-and-food-centre",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-80-80-circuit-road-market-and-food-centre",
+  "start": "2026-08-10",
+  "end": "2026-08-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-80-80-circuit-road-market-and-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-89",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-89",
+  "start": "2026-06-01",
+  "end": "2026-06-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-89",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-89",
+  "start": "2026-11-30",
+  "end": "2026-11-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "circuit-road-blk-89",
+  "start": "2024-04-01",
+  "end": "2024-06-30",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "clementi-ave-2-blk-353-clementi-ave-2-market-cooked-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-2-blk-353-clementi-ave-2-market-cooked-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-2-blk-353-clementi-ave-2-market-cooked-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-2-blk-353-clementi-ave-2-market-cooked-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-3-blk-448",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-3-blk-448",
+  "start": "2026-11-30",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-ave-3-blk-448",
+  "start": "2026-03-30",
+  "end": "2026-06-28",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "clementi-west-street-2-blk-726",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-west-street-2-blk-726",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "clementi-west-street-2-blk-726",
+  "start": "2026-09-14",
+  "end": "2026-12-27",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "commonwealth-crescent-market",
+  "start": "2026-03-16",
+  "end": "2026-03-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "commonwealth-crescent-market",
+  "start": "2026-06-08",
+  "end": "2026-06-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "commonwealth-crescent-market",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "commonwealth-crescent-market",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "dunman-food-centre",
+  "start": "2026-02-19",
+  "end": "2026-02-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "dunman-food-centre",
+  "start": "2026-06-15",
+  "end": "2026-06-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "dunman-food-centre",
+  "start": "2026-08-31",
+  "end": "2026-08-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "dunman-food-centre",
+  "start": "2026-11-23",
+  "end": "2026-11-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "east-coast-lagoon-food-village",
+  "start": "2026-01-12",
+  "end": "2026-01-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "east-coast-lagoon-food-village",
+  "start": "2026-04-13",
+  "end": "2026-04-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "east-coast-lagoon-food-village",
+  "start": "2026-07-13",
+  "end": "2026-07-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "east-coast-lagoon-food-village",
+  "start": "2026-10-12",
+  "end": "2026-10-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "empress-road-blk-7-empress-road-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "empress-road-blk-7-empress-road-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "empress-road-blk-7-empress-road-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "empress-road-blk-7-empress-road-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "eunos-crescent-blk-4a",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "eunos-crescent-blk-4a",
+  "start": "2026-06-01",
+  "end": "2026-06-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "eunos-crescent-blk-4a",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "eunos-crescent-blk-4a",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "fernvale-hawker-centre-market",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "fernvale-hawker-centre-market",
+  "start": "2026-06-29",
+  "end": "2026-06-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "fernvale-hawker-centre-market",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "fernvale-hawker-centre-market",
+  "start": "2026-11-23",
+  "end": "2026-11-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-bahru-blk-69-blk-69-geylang-bahru-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-bahru-blk-69-blk-69-geylang-bahru-market-and-food-centre",
+  "start": "2026-05-11",
+  "end": "2026-05-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-bahru-blk-69-blk-69-geylang-bahru-market-and-food-centre",
+  "start": "2026-08-03",
+  "end": "2026-08-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-bahru-blk-69-blk-69-geylang-bahru-market-and-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-serai-market",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-serai-market",
+  "start": "2026-06-22",
+  "end": "2026-06-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-serai-market",
+  "start": "2026-09-07",
+  "end": "2026-09-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-serai-market",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "geylang-serai-market",
+  "start": "2024-07-29",
+  "end": "2024-10-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration and Hawker Centres Transformation Programme"
+ },
+ {
+  "centre_id": "ghim-moh-road-blk-20",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ghim-moh-road-blk-20",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ghim-moh-road-blk-20",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ghim-moh-road-blk-20",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "ghim-moh-road-blk-20",
+  "start": "2024-03-01",
+  "end": "2024-05-10",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "golden-mile-food-centre",
+  "start": "2026-01-19",
+  "end": "2026-01-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "golden-mile-food-centre",
+  "start": "2026-04-20",
+  "end": "2026-04-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "golden-mile-food-centre",
+  "start": "2026-07-13",
+  "end": "2026-07-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "golden-mile-food-centre",
+  "start": "2026-10-26",
+  "end": "2026-10-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "haig-road-blk-13-14-haig-road-market-and-cooked-food-centre",
+  "start": "2026-04-20",
+  "end": "2026-04-22",
+  "kind": "cleaning",
+  "remarks": "Blk 13 closed on 20/4/2026, Blk 14 closed from 21/4 to 22/4/2026"
+ },
+ {
+  "centre_id": "haig-road-blk-13-14-haig-road-market-and-cooked-food-centre",
+  "start": "2026-07-06",
+  "end": "2026-07-08",
+  "kind": "cleaning",
+  "remarks": "Blk 13 closed on 6/7/2026, Blk 14 closed from 7/7 to 8/7/2026."
+ },
+ {
+  "centre_id": "haig-road-blk-13-14-haig-road-market-and-cooked-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": "Blk 13 closed from 30/11/2026 to 1/12/2026, Blk 14 closed from 2/12 to 3/12/2026."
+ },
+ {
+  "centre_id": "haig-road-blk-13-14-haig-road-market-and-cooked-food-centre",
+  "start": "2025-09-22",
+  "end": "2025-12-22",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "havelock-road-blk-22a-b-havelock-road-cooked-food-centre",
+  "start": "2026-03-02",
+  "end": "2026-03-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "havelock-road-blk-22a-b-havelock-road-cooked-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "havelock-road-blk-22a-b-havelock-road-cooked-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "havelock-road-blk-22a-b-havelock-road-cooked-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-drive-blk-44-holland-drive-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-drive-blk-44-holland-drive-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-drive-blk-44-holland-drive-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-drive-blk-44-holland-drive-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-village-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-village-market-and-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-village-market-and-food-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "holland-village-market-and-food-centre",
+  "start": "2026-11-23",
+  "end": "2026-11-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-ave-1-blk-105-hougang-105-hainanese-village-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-ave-1-blk-105-hougang-105-hainanese-village-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-ave-1-blk-105-hougang-105-hainanese-village-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-ave-1-blk-105-hougang-105-hainanese-village-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-street-21-blk-209-kovan-hougang-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-street-21-blk-209-kovan-hougang-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-street-21-blk-209-kovan-hougang-market-and-food-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hougang-street-21-blk-209-kovan-hougang-market-and-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-batu-blk-4a-blk-4a-jalan-batu-hawker-centre-market",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-batu-blk-4a-blk-4a-jalan-batu-hawker-centre-market",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-batu-blk-4a-blk-4a-jalan-batu-hawker-centre-market",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-batu-blk-4a-blk-4a-jalan-batu-hawker-centre-market",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-112-blk-112-jalan-bukit-merah-market-and-food-centre",
+  "start": "2026-01-12",
+  "end": "2026-01-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-112-blk-112-jalan-bukit-merah-market-and-food-centre",
+  "start": "2026-04-06",
+  "end": "2026-04-06",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-112-blk-112-jalan-bukit-merah-market-and-food-centre",
+  "start": "2026-07-06",
+  "end": "2026-07-06",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-112-blk-112-jalan-bukit-merah-market-and-food-centre",
+  "start": "2026-10-05",
+  "end": "2026-10-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-112-blk-112-jalan-bukit-merah-market-and-food-centre",
+  "start": "2025-07-15",
+  "end": "2025-09-14",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-6-abc-brickworks-market-food-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-6-abc-brickworks-market-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-bukit-merah-blk-6-abc-brickworks-market-food-centre",
+  "start": "2026-04-09",
+  "end": "2026-06-07",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "jalan-kukoh-blk-1-kukoh-21-food-centre",
+  "start": "2026-02-23",
+  "end": "2026-02-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-kukoh-blk-1-kukoh-21-food-centre",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-kukoh-blk-1-kukoh-21-food-centre",
+  "start": "2026-08-17",
+  "end": "2026-08-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-kukoh-blk-1-kukoh-21-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-11-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jalan-kukoh-blk-1-kukoh-21-food-centre",
+  "start": "2025-03-03",
+  "end": "2025-03-07",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "jurong-east-ave-1-blk-347-yuhua-market-and-hawker-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-ave-1-blk-347-yuhua-market-and-hawker-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-ave-1-blk-347-yuhua-market-and-hawker-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-ave-1-blk-347-yuhua-market-and-hawker-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-ave-1-blk-347-yuhua-market-and-hawker-centre",
+  "start": "2024-04-15",
+  "end": "2024-07-14",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "jurong-east-street-24-blk-254-yuhua-village-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-street-24-blk-254-yuhua-village-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-26",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-street-24-blk-254-yuhua-village-market-and-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-east-street-24-blk-254-yuhua-village-market-and-food-centre",
+  "start": "2026-12-28",
+  "end": "2026-12-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-hawker-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-hawker-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-hawker-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-hawker-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-street-52-blk-505",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-street-52-blk-505",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-street-52-blk-505",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-street-52-blk-505",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "jurong-west-street-52-blk-505",
+  "start": "2024-09-09",
+  "end": "2024-12-08",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "kallang-estate-fresh-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kallang-estate-fresh-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kallang-estate-fresh-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kallang-estate-fresh-market-and-food-centre",
+  "start": "2026-12-28",
+  "end": "2026-12-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kampung-admiralty-hawker-centre",
+  "start": "2026-03-04",
+  "end": "2026-03-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kampung-admiralty-hawker-centre",
+  "start": "2026-05-20",
+  "end": "2026-05-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kampung-admiralty-hawker-centre",
+  "start": "2026-09-02",
+  "end": "2026-09-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "kampung-admiralty-hawker-centre",
+  "start": "2026-12-01",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "margaret-drive-hawker-centre",
+  "start": "2026-02-09",
+  "end": "2026-02-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "margaret-drive-hawker-centre",
+  "start": "2026-05-18",
+  "end": "2026-05-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "margaret-drive-hawker-centre",
+  "start": "2026-08-03",
+  "end": "2026-08-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "margaret-drive-hawker-centre",
+  "start": "2026-11-02",
+  "end": "2026-11-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-parade-central-blk-84-84-marine-parade-central-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-parade-central-blk-84-84-marine-parade-central-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-parade-central-blk-84-84-marine-parade-central-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-parade-central-blk-84-84-marine-parade-central-market-and-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-terrace-blk-50a-50a-marine-terrace",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-terrace-blk-50a-50a-marine-terrace",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-terrace-blk-50a-50a-marine-terrace",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marine-terrace-blk-50a-50a-marine-terrace",
+  "start": "2026-11-30",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "market-street-hawker-centre",
+  "start": "2026-03-28",
+  "end": "2026-03-28",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "market-street-hawker-centre",
+  "start": "2026-06-27",
+  "end": "2026-06-27",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "market-street-hawker-centre",
+  "start": "2026-09-26",
+  "end": "2026-09-26",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "market-street-hawker-centre",
+  "start": "2026-12-26",
+  "end": "2026-12-27",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-lane-blk-20-21",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-lane-blk-20-21",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-lane-blk-20-21",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-lane-blk-20-21",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-mall-hawker-centre",
+  "start": "2026-03-02",
+  "end": "2026-03-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-mall-hawker-centre",
+  "start": "2026-06-15",
+  "end": "2026-06-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-mall-hawker-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "marsiling-mall-hawker-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "maxwell-food-centre-kim-hua-market",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "maxwell-food-centre-kim-hua-market",
+  "start": "2026-06-15",
+  "end": "2026-06-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "maxwell-food-centre-kim-hua-market",
+  "start": "2026-09-14",
+  "end": "2026-09-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "maxwell-food-centre-kim-hua-market",
+  "start": "2026-12-14",
+  "end": "2026-12-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "mei-chin-road-blk-159-mei-chin-road-market",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "mei-chin-road-blk-159-mei-chin-road-market",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "mei-chin-road-blk-159-mei-chin-road-market",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "mei-chin-road-blk-159-mei-chin-road-market",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-market-road-blk-32-people-s-park-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-market-road-blk-32-people-s-park-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-market-road-blk-32-people-s-park-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-market-road-blk-32-people-s-park-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-208b",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-208b",
+  "start": "2026-06-15",
+  "end": "2026-06-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-208b",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-208b",
+  "start": "2026-12-07",
+  "end": "2026-12-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-58",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-58",
+  "start": "2026-06-08",
+  "end": "2026-06-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-58",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "new-upper-changi-road-blk-58",
+  "start": "2026-11-30",
+  "end": "2026-12-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "newton-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "newton-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "newton-food-centre",
+  "start": "2026-09-02",
+  "end": "2026-09-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "newton-food-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "north-bridge-road-market",
+  "start": "2026-02-09",
+  "end": "2026-02-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "north-bridge-road-market",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "north-bridge-road-market",
+  "start": "2026-08-03",
+  "end": "2026-08-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "north-bridge-road-market",
+  "start": "2026-11-16",
+  "end": "2026-11-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "old-airport-road-blk-51-51-old-airport-road-food-centre-and-shopping-mall",
+  "start": "2026-03-16",
+  "end": "2026-03-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "old-airport-road-blk-51-51-old-airport-road-food-centre-and-shopping-mall",
+  "start": "2026-06-08",
+  "end": "2026-06-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "old-airport-road-blk-51-51-old-airport-road-food-centre-and-shopping-mall",
+  "start": "2026-09-28",
+  "end": "2026-10-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "old-airport-road-blk-51-51-old-airport-road-food-centre-and-shopping-mall",
+  "start": "2026-12-07",
+  "end": "2026-12-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "old-airport-road-blk-51-51-old-airport-road-food-centre-and-shopping-mall",
+  "start": "2024-06-01",
+  "end": "2024-09-30",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "one-punggol-hawker-centre",
+  "start": "2026-03-04",
+  "end": "2026-03-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "one-punggol-hawker-centre",
+  "start": "2026-06-02",
+  "end": "2026-06-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "one-punggol-hawker-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "one-punggol-hawker-centre",
+  "start": "2026-12-07",
+  "end": "2026-12-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-panjang-food-centre",
+  "start": "2026-05-25",
+  "end": "2026-05-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-panjang-food-centre",
+  "start": "2026-08-24",
+  "end": "2026-08-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-panjang-food-centre",
+  "start": "2026-11-23",
+  "end": "2026-11-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-panjang-food-centre",
+  "start": "2025-12-01",
+  "end": "2026-02-28",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "pasir-ris-central-hawker-centre",
+  "start": "2026-02-23",
+  "end": "2026-02-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-ris-central-hawker-centre",
+  "start": "2026-05-18",
+  "end": "2026-05-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-ris-central-hawker-centre",
+  "start": "2026-08-17",
+  "end": "2026-08-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "pasir-ris-central-hawker-centre",
+  "start": "2026-11-02",
+  "end": "2026-11-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "punggol-coast-hawker-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "punggol-coast-hawker-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "punggol-coast-hawker-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "punggol-coast-hawker-centre",
+  "start": "2026-12-21",
+  "end": "2026-12-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "punggol-coast-hawker-centre",
+  "start": "2025-07-22",
+  "end": "2025-07-24",
+  "kind": "other_works",
+  "remarks": "This hawker centre will commence its operations on 25 Jul 2025."
+ },
+ {
+  "centre_id": "queen-street-blk-270-albert-centre",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "queen-street-blk-270-albert-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "queen-street-blk-270-albert-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-30",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "queen-street-blk-270-albert-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "queen-street-blk-270-albert-centre",
+  "start": "2025-02-05",
+  "end": "2025-05-04",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "redhill-lane-blk-79-redhill-market",
+  "start": "2026-04-13",
+  "end": "2026-04-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-79-redhill-market",
+  "start": "2026-07-20",
+  "end": "2026-07-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-79-redhill-market",
+  "start": "2026-10-26",
+  "end": "2026-10-27",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-79-redhill-market",
+  "start": "2025-10-01",
+  "end": "2025-12-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "redhill-lane-blk-85-redhill-food-centre",
+  "start": "2026-04-13",
+  "end": "2026-04-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-85-redhill-food-centre",
+  "start": "2026-07-20",
+  "end": "2026-07-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-85-redhill-food-centre",
+  "start": "2026-10-26",
+  "end": "2026-10-27",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "redhill-lane-blk-85-redhill-food-centre",
+  "start": "2025-10-01",
+  "end": "2025-12-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "sembawang-hills-food-centre-jalan-leban-food-centre",
+  "start": "2026-01-05",
+  "end": "2026-01-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sembawang-hills-food-centre-jalan-leban-food-centre",
+  "start": "2026-04-13",
+  "end": "2026-04-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sembawang-hills-food-centre-jalan-leban-food-centre",
+  "start": "2026-07-13",
+  "end": "2026-07-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sembawang-hills-food-centre-jalan-leban-food-centre",
+  "start": "2026-10-12",
+  "end": "2026-10-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "senja-hawker-centre",
+  "start": "2026-03-02",
+  "end": "2026-03-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "senja-hawker-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "senja-hawker-centre",
+  "start": "2026-08-31",
+  "end": "2026-09-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "senja-hawker-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "serangoon-garden-market",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "serangoon-garden-market",
+  "start": "2026-05-25",
+  "end": "2026-05-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "serangoon-garden-market",
+  "start": "2026-10-05",
+  "end": "2026-10-06",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "shunfu-road-blk-320-shunfu-mart",
+  "start": "2026-03-16",
+  "end": "2026-03-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "shunfu-road-blk-320-shunfu-mart",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "shunfu-road-blk-320-shunfu-mart",
+  "start": "2026-09-07",
+  "end": "2026-09-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "shunfu-road-blk-320-shunfu-mart",
+  "start": "2026-12-14",
+  "end": "2026-12-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sims-place-blk-49-sims-vista-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sims-place-blk-49-sims-vista-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sims-place-blk-49-sims-vista-market-and-food-centre",
+  "start": "2026-10-12",
+  "end": "2026-10-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "sims-place-blk-49-sims-vista-market-and-food-centre",
+  "start": "2025-12-08",
+  "end": "2025-12-10",
+  "kind": "other_works",
+  "remarks": "Cleaning"
+ },
+ {
+  "centre_id": "smith-street-blk-335-chinatown-complex-market",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "smith-street-blk-335-chinatown-complex-market",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "smith-street-blk-335-chinatown-complex-market",
+  "start": "2026-08-31",
+  "end": "2026-09-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "smith-street-blk-335-chinatown-complex-market",
+  "start": "2026-11-16",
+  "end": "2026-11-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "taman-jurong-market-and-food-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "taman-jurong-market-and-food-centre",
+  "start": "2026-06-01",
+  "end": "2026-06-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "taman-jurong-market-and-food-centre",
+  "start": "2026-08-31",
+  "end": "2026-09-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "taman-jurong-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tampines-street-11-blk-137-tampines-round-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tampines-street-11-blk-137-tampines-round-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tampines-street-11-blk-137-tampines-round-market-and-food-centre",
+  "start": "2026-09-28",
+  "end": "2026-10-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tampines-street-11-blk-137-tampines-round-market-and-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanglin-halt-market",
+  "start": "2026-03-02",
+  "end": "2026-03-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanglin-halt-market",
+  "start": "2026-06-01",
+  "end": "2026-06-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanglin-halt-market",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanglin-halt-market",
+  "start": "2026-12-07",
+  "end": "2026-12-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanjong-pagar-plaza-blk-6-blk-6-tanjong-pagar-plaza-market-and-food-centre",
+  "start": "2026-03-14",
+  "end": "2026-03-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanjong-pagar-plaza-blk-6-blk-6-tanjong-pagar-plaza-market-and-food-centre",
+  "start": "2026-06-20",
+  "end": "2026-06-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanjong-pagar-plaza-blk-6-blk-6-tanjong-pagar-plaza-market-and-food-centre",
+  "start": "2026-09-12",
+  "end": "2026-09-12",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanjong-pagar-plaza-blk-6-blk-6-tanjong-pagar-plaza-market-and-food-centre",
+  "start": "2026-12-17",
+  "end": "2026-12-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tanjong-pagar-plaza-blk-6-blk-6-tanjong-pagar-plaza-market-and-food-centre",
+  "start": "2024-10-14",
+  "end": "2024-12-14",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "teban-gardens-road-blk-37a-teban-gardens-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "teban-gardens-road-blk-37a-teban-gardens-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-crescent-blk-11-11-telok-blangah-crescent-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-crescent-blk-11-11-telok-blangah-crescent-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-crescent-blk-11-11-telok-blangah-crescent-market-and-food-centre",
+  "start": "2026-09-28",
+  "end": "2026-09-29",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-crescent-blk-11-11-telok-blangah-crescent-market-and-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-crescent-blk-11-11-telok-blangah-crescent-market-and-food-centre",
+  "start": "2024-05-02",
+  "end": "2024-06-30",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-79-telok-blangah-food-centre",
+  "start": "2026-02-09",
+  "end": "2026-02-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-79-telok-blangah-food-centre",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-79-telok-blangah-food-centre",
+  "start": "2026-08-17",
+  "end": "2026-08-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-79-telok-blangah-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-82-telok-blangah-market",
+  "start": "2026-02-09",
+  "end": "2026-02-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-82-telok-blangah-market",
+  "start": "2026-05-11",
+  "end": "2026-05-11",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-82-telok-blangah-market",
+  "start": "2026-08-17",
+  "end": "2026-08-18",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-drive-blk-82-telok-blangah-market",
+  "start": "2026-11-16",
+  "end": "2026-11-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-rise-blk-36-telok-blangah-rise-market",
+  "start": "2026-01-05",
+  "end": "2026-01-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-rise-blk-36-telok-blangah-rise-market",
+  "start": "2026-04-20",
+  "end": "2026-04-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-rise-blk-36-telok-blangah-rise-market",
+  "start": "2026-07-20",
+  "end": "2026-07-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "telok-blangah-rise-blk-36-telok-blangah-rise-market",
+  "start": "2026-11-01",
+  "end": "2026-12-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "hawker-centre-our-tampines-hub",
+  "start": "2026-02-03",
+  "end": "2026-02-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hawker-centre-our-tampines-hub",
+  "start": "2026-05-05",
+  "end": "2026-05-06",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hawker-centre-our-tampines-hub",
+  "start": "2026-08-04",
+  "end": "2026-08-05",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "hawker-centre-our-tampines-hub",
+  "start": "2026-11-03",
+  "end": "2026-11-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tiong-bahru-market",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tiong-bahru-market",
+  "start": "2026-05-25",
+  "end": "2026-05-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tiong-bahru-market",
+  "start": "2026-07-20",
+  "end": "2026-07-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tiong-bahru-market",
+  "start": "2026-11-16",
+  "end": "2026-11-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "tiong-bahru-market",
+  "start": "2025-04-14",
+  "end": "2025-07-13",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "toa-payoh-lorong-1-blk-127-toa-payoh-west-market-and-food-court",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-1-blk-127-toa-payoh-west-market-and-food-court",
+  "start": "2026-06-22",
+  "end": "2026-06-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-1-blk-127-toa-payoh-west-market-and-food-court",
+  "start": "2026-09-21",
+  "end": "2026-09-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-1-blk-127-toa-payoh-west-market-and-food-court",
+  "start": "2026-12-07",
+  "end": "2026-12-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-1-blk-127-toa-payoh-west-market-and-food-court",
+  "start": "2025-06-02",
+  "end": "2025-07-31",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-74-toa-payoh-vista-market",
+  "start": "2026-01-26",
+  "end": "2026-01-26",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-74-toa-payoh-vista-market",
+  "start": "2026-04-13",
+  "end": "2026-04-13",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-74-toa-payoh-vista-market",
+  "start": "2026-07-20",
+  "end": "2026-07-20",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-74-toa-payoh-vista-market",
+  "start": "2026-11-16",
+  "end": "2026-11-19",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-93",
+  "start": "2026-03-23",
+  "end": "2026-03-25",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-93",
+  "start": "2026-06-01",
+  "end": "2026-06-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-93",
+  "start": "2026-09-28",
+  "end": "2026-09-28",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-4-blk-93",
+  "start": "2026-12-28",
+  "end": "2026-12-28",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-5-blk-75",
+  "start": "2026-03-09",
+  "end": "2026-03-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-5-blk-75",
+  "start": "2026-06-08",
+  "end": "2026-06-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-5-blk-75",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-5-blk-75",
+  "start": "2026-12-07",
+  "end": "2026-12-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-7-blk-22-kim-keat-palm-market-and-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-7-blk-22-kim-keat-palm-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-7-blk-22-kim-keat-palm-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-12-13",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "toa-payoh-lorong-8-blk-210",
+  "start": "2026-01-12",
+  "end": "2026-01-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-8-blk-210",
+  "start": "2026-04-20",
+  "end": "2026-04-21",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-8-blk-210",
+  "start": "2026-07-06",
+  "end": "2026-07-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-8-blk-210",
+  "start": "2026-10-12",
+  "end": "2026-10-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "toa-payoh-lorong-8-blk-210",
+  "start": "2025-09-22",
+  "end": "2025-11-24",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "upper-boon-keng-road-blk-17-blk-17-upper-boon-keng-market-and-food-centre",
+  "start": "2026-03-16",
+  "end": "2026-03-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-boon-keng-road-blk-17-blk-17-upper-boon-keng-market-and-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-boon-keng-road-blk-17-blk-17-upper-boon-keng-market-and-food-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-boon-keng-road-blk-17-blk-17-upper-boon-keng-market-and-food-centre",
+  "start": "2026-11-30",
+  "end": "2026-12-02",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-cross-street-blk-531a-hong-lim-food-centre-and-market",
+  "start": "2026-04-13",
+  "end": "2026-04-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-cross-street-blk-531a-hong-lim-food-centre-and-market",
+  "start": "2026-07-06",
+  "end": "2026-07-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "upper-cross-street-blk-531a-hong-lim-food-centre-and-market",
+  "start": "2026-10-05",
+  "end": "2026-10-07",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-502-ayer-rajah-market",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-502-ayer-rajah-market",
+  "start": "2026-06-08",
+  "end": "2026-06-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-502-ayer-rajah-market",
+  "start": "2026-09-14",
+  "end": "2026-09-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-502-ayer-rajah-market",
+  "start": "2026-12-14",
+  "end": "2026-12-16",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-503-ayer-rajah-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-503-ayer-rajah-food-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-503-ayer-rajah-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "west-coast-drive-blk-503-ayer-rajah-food-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-90-whampoa-drive-makan-place-whampoa-food-centre",
+  "start": "2026-03-24",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-90-whampoa-drive-makan-place-whampoa-food-centre",
+  "start": "2026-06-23",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-90-whampoa-drive-makan-place-whampoa-food-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-90-whampoa-drive-makan-place-whampoa-food-centre",
+  "start": "2026-12-15",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-91-92-whampoa-drive-makan-place-whampoa-market",
+  "start": "2026-03-23",
+  "end": "2026-03-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-91-92-whampoa-drive-makan-place-whampoa-market",
+  "start": "2026-06-22",
+  "end": "2026-06-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-91-92-whampoa-drive-makan-place-whampoa-market",
+  "start": "2026-09-14",
+  "end": "2026-09-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "whampoa-drive-blk-91-92-whampoa-drive-makan-place-whampoa-market",
+  "start": "2026-12-14",
+  "end": "2026-12-14",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "woodleigh-village-hawker-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "woodleigh-village-hawker-centre",
+  "start": "2026-06-02",
+  "end": "2026-06-03",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "woodleigh-village-hawker-centre",
+  "start": "2026-09-07",
+  "end": "2026-09-08",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "woodleigh-village-hawker-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "woodleigh-village-hawker-centre",
+  "start": "2024-09-02",
+  "end": "2024-09-04",
+  "kind": "other_works",
+  "remarks": "This hawker centre will commence its operations on 5 Sep 2024."
+ },
+ {
+  "centre_id": "yishun-park-hawker-centre",
+  "start": "2026-03-09",
+  "end": "2026-03-10",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-park-hawker-centre",
+  "start": "2026-06-08",
+  "end": "2026-06-09",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-park-hawker-centre",
+  "start": "2026-09-21",
+  "end": "2026-09-22",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-park-hawker-centre",
+  "start": "2026-12-14",
+  "end": "2026-12-15",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-park-hawker-centre",
+  "start": "2024-07-29",
+  "end": "2024-10-28",
+  "kind": "other_works",
+  "remarks": "Repairs and Redecoration"
+ },
+ {
+  "centre_id": "yishun-ring-road-blk-104-105-chong-pang-market-and-food-centre",
+  "start": "2026-03-23",
+  "end": "2026-03-24",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-ring-road-blk-104-105-chong-pang-market-and-food-centre",
+  "start": "2026-06-22",
+  "end": "2026-06-23",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-ring-road-blk-104-105-chong-pang-market-and-food-centre",
+  "start": "2026-09-14",
+  "end": "2026-09-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "yishun-ring-road-blk-104-105-chong-pang-market-and-food-centre",
+  "start": "2026-11-16",
+  "end": "2026-11-17",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "zion-riverside-food-centre",
+  "start": "2026-03-30",
+  "end": "2026-03-31",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "zion-riverside-food-centre",
+  "start": "2026-06-03",
+  "end": "2026-06-04",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "zion-riverside-food-centre",
+  "start": "2026-08-30",
+  "end": "2026-09-01",
+  "kind": "cleaning",
+  "remarks": ""
+ },
+ {
+  "centre_id": "zion-riverside-food-centre",
+  "start": "2026-12-02",
+  "end": "2026-12-03",
+  "kind": "cleaning",
+  "remarks": ""
+ }
+]

@@ -2,7 +2,13 @@ import hmac
 import os
 from collections.abc import Callable
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from datetime import date
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+
+from app.data import load_directory
+from app.geo import distance_m
+from app.schemas import CentreOut, DishWithPlace, StallOut
 
 
 def service_token_check(expected: str) -> Callable[..., None]:
@@ -26,5 +32,30 @@ def create_app(token: str | None = None) -> FastAPI:
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    directory = load_directory()
+    guard = [app.state.require_token]
+
+    @app.get("/nearest", dependencies=guard)
+    def nearest(x: float, y: float, date: date, limit: int = Query(3, ge=1, le=10)) -> list[CentreOut]:
+        # `date` is validated now; Task 14 uses it to drop centres closed for cleaning that day.
+        ranked = sorted(directory.centres.values(), key=lambda c: distance_m(x, y, c["x"], c["y"]))
+        return [
+            CentreOut(id=c["id"], name=c["name"], address=c["address"], distance_m=round(distance_m(x, y, c["x"], c["y"])))
+            for c in ranked[:limit]
+        ]
+
+    @app.get("/centres/{centre_id}/stalls", dependencies=guard)
+    def centre_stalls(centre_id: str) -> list[StallOut]:
+        if centre_id not in directory.centres:
+            raise HTTPException(status_code=404, detail="Unknown centre")
+        return [StallOut(**s) for s in directory.stalls.get(centre_id, [])]
+
+    @app.get("/dishes/{dish_id}", dependencies=guard)
+    def dish(dish_id: str) -> DishWithPlace:
+        if dish_id not in directory.dishes:
+            raise HTTPException(status_code=404, detail="Unknown dish")
+        d, stall, centre = directory.dishes[dish_id]
+        return DishWithPlace(dish=d, stall_name=stall["name"], centre_id=centre["id"], centre_name=centre["name"])
 
     return app
