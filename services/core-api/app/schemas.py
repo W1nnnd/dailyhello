@@ -1,0 +1,191 @@
+"""Request and response models of the HTTP API."""
+
+import re
+from datetime import datetime, time
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic.functional_validators import AfterValidator, BeforeValidator
+
+Role = Literal["staff", "volunteer", "senior", "family", "donor"]
+DietFlag = Literal["soft", "less_oil_salt", "no_beef", "no_pork"]
+
+_PHONE = re.compile(r"\+65\d{8}")
+
+
+def _normalise_phone(v):
+    if not isinstance(v, str):
+        return v
+    v = re.sub(r"\s+", "", v)
+    if not _PHONE.fullmatch(v):
+        raise ValueError("Phone must be +65 followed by 8 digits")
+    return v
+
+
+def _lower_email(v):
+    return v.strip().lower() if isinstance(v, str) else v
+
+
+def _strip_name(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("Name is required")
+    return v
+
+
+Phone = Annotated[str, BeforeValidator(_normalise_phone)]
+Pin = Annotated[str, Field(pattern=r"^\d{6}$")]
+Email = Annotated[EmailStr, BeforeValidator(_lower_email)]
+Name = Annotated[str, Field(min_length=1, max_length=100), AfterValidator(_strip_name)]
+Password = Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class UserOut(BaseModel):
+    """What any signed-in person may learn about an account: never the email, phone or secret."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    role: Role
+    centre_id: int
+
+
+class CentreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+class SeniorLoginIn(BaseModel):
+    phone: Phone
+    pin: Pin
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserOut
+
+
+class RegisterDonorIn(BaseModel):
+    name: Name
+    email: Email
+    password: Password
+    centre_id: int
+
+
+class CreateUserIn(BaseModel):
+    role: Literal["volunteer", "family"]
+    name: Name
+    email: Email
+    password: Password
+
+
+class _SeniorFields(BaseModel):
+    address: str = Field(min_length=1, max_length=255)
+    x: float = Field(ge=2000, le=50000)  # SVY21 metres, Singapore's range
+    y: float = Field(ge=21000, le=51000)
+    diet_flags: list[DietFlag] = []
+
+    @field_validator("diet_flags")
+    @classmethod
+    def _unique_flags(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+def _check_window(start: time, end: time) -> None:
+    if start >= end:
+        raise ValueError("The check-in window must end after it starts")
+
+
+class CreateSeniorIn(_SeniorFields):
+    name: Name
+    phone: Phone
+    pin: Pin
+    checkin_start: time = time(7, 0)
+    checkin_end: time = time(10, 0)
+    consent: bool
+
+    @model_validator(mode="after")
+    def _window(self) -> Self:
+        _check_window(self.checkin_start, self.checkin_end)
+        return self
+
+
+class UpdateSeniorIn(BaseModel):
+    """Only the fields sent are changed; `staff_notes` may be sent as null to clear it."""
+
+    checkin_start: time | None = None
+    checkin_end: time | None = None
+    diet_flags: list[DietFlag] | None = None
+    address: str | None = Field(default=None, min_length=1, max_length=255)
+    x: float | None = Field(default=None, ge=2000, le=50000)
+    y: float | None = Field(default=None, ge=21000, le=51000)
+    staff_notes: str | None = None
+
+    @model_validator(mode="after")
+    def _no_nulls(self) -> Self:
+        for field in self.model_fields_set - {"staff_notes"}:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+    @field_validator("diet_flags")
+    @classmethod
+    def _unique_flags(cls, v):
+        return None if v is None else list(dict.fromkeys(v))
+
+
+class ResetPinIn(BaseModel):
+    pin: Pin
+
+
+class ContactIn(BaseModel):
+    family_id: int
+    priority: Literal[1, 2]
+
+
+class ContactOut(BaseModel):
+    family_id: int
+    family_name: str
+    priority: int
+
+
+class SeniorOut(BaseModel):
+    """Staff view of a senior."""
+
+    id: int
+    name: str
+    phone: str
+    address: str
+    x: float
+    y: float
+    checkin_start: time
+    checkin_end: time
+    diet_flags: list[str]
+    weekly_meal_credit_cents: int
+    consent_at: datetime
+    staff_notes: str | None
+
+
+class SeniorDetailOut(SeniorOut):
+    contacts: list[ContactOut]
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: int | None
+    action: str
+    entity_type: str
+    entity_id: str
+    detail: dict
+    at: datetime
