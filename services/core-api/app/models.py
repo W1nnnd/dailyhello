@@ -6,6 +6,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Date,
+    Index,
     DateTime,
     ForeignKey,
     String,
@@ -173,7 +174,7 @@ class Task(Base):
     kind: Mapped[str] = mapped_column(String(8))
     senior_id: Mapped[int | None] = mapped_column(ForeignKey("seniors.user_id"))
     escalation_id: Mapped[int | None] = mapped_column(ForeignKey("escalations.id"))
-    meal_order_id: Mapped[int | None]  # foreign key added with meal orders
+    meal_order_id: Mapped[int | None] = mapped_column(ForeignKey("meal_orders.id"))
     item_request_id: Mapped[int | None]  # foreign key added with item requests
     window_start: Mapped[datetime | None]
     window_end: Mapped[datetime | None]
@@ -182,3 +183,31 @@ class Task(Base):
     seen_well: Mapped[bool | None]
     note: Mapped[str | None] = mapped_column(Text)
     completed_at: Mapped[datetime | None]
+
+
+class MealOrder(Base):
+    """A meal ordered from a hawker stall. The dish details are copied here: the directory is not our record."""
+
+    __tablename__ = "meal_orders"
+    __table_args__ = (
+        CheckConstraint("meal IN ('lunch', 'dinner')", name="ck_meal_orders_meal"),
+        CheckConstraint("status IN ('placed', 'cancelled', 'delivered', 'failed')", name="ck_meal_orders_status"),
+        CheckConstraint("price_cents >= 0", name="ck_meal_orders_price"),
+        # One live order per senior, day and meal; a cancelled one frees the slot.
+        Index("uq_meal_orders_live", "senior_id", "day", "meal", unique=True, postgresql_where=text("status <> 'cancelled'")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"), index=True)
+    day: Mapped[date] = mapped_column(Date)  # Singapore calendar date
+    meal: Mapped[str] = mapped_column(String(8))
+    centre_id: Mapped[str] = mapped_column(String(64))  # the directory's id, not a centres row
+    centre_name: Mapped[str] = mapped_column(String(160))
+    stall_name: Mapped[str] = mapped_column(String(160))
+    dish_id: Mapped[str] = mapped_column(String(64))
+    dish_name: Mapped[str] = mapped_column(String(160))
+    price_cents: Mapped[int]
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
+    status: Mapped[str] = mapped_column(String(16), server_default=text("'placed'"))
+    created_at: Mapped[datetime]
+    cancelled_at: Mapped[datetime | None]

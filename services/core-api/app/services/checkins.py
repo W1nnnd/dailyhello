@@ -75,36 +75,59 @@ def existing_checkin(session: Session, senior_id: int, day: date) -> Checkin | N
     return session.scalars(select(Checkin).where(Checkin.senior_id == senior_id, Checkin.day == day)).first()
 
 
-def check_in(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User, now: datetime) -> Checkin:
-    """Record today's check-in. Idempotent per Singapore day: a second one returns the first, unchanged."""
+def close_escalation_seen_well(session: Session, escalation: Escalation, senior: Senior, actor: User, source: str,
+                               now: datetime) -> None:
+    """Close an open case because the senior has checked in: late themselves, or seen well by a volunteer."""
+    escalation.closed_at = now
+    escalation.outcome = "volunteer_seen_well" if source == "volunteer" else "late_checkin"
+    escalation.closed_by = actor.id
+    record_audit(session, actor_id=actor.id, centre_id=senior.user.centre_id, action="escalation.closed",
+                 entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": escalation.outcome})
+    cancel_visits(session, escalation, senior.user.name, "they have checked in", now)
+
+
+def _record_checkin(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User,
+                    now: datetime) -> tuple[Checkin, bool]:
     day = sgt_day(now)
     # The same per-senior lock the tick takes, so a check-in and an escalation opening cannot both miss each other.
     session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id).with_for_update()).first()
     existing = existing_checkin(session, senior.user_id, day)
     if existing is not None:
-        session.rollback()  # release the lock; nothing changed
-        return existing
+        return existing, False
     checkin = Checkin(senior_id=senior.user_id, day=day, at=now, source=source, mood=mood, recorded_by=actor.id)
-    session.add(checkin)
     try:
-        session.flush()
+        with session.begin_nested():  # a savepoint, so a lost race does not undo the caller's other changes
+            session.add(checkin)
+            session.flush()
     except IntegrityError:  # a concurrent request recorded it first
-        session.rollback()
-        return existing_checkin(session, senior.user_id, day)
-    centre_id = senior.user.centre_id
-    record_audit(session, actor_id=actor.id, centre_id=centre_id, action="checkin.recorded", entity_type="checkin",
-                 entity_id=checkin.id, at=now, detail={"senior_id": senior.user_id, "source": source})
+        return existing_checkin(session, senior.user_id, day), False
+    record_audit(session, actor_id=actor.id, centre_id=senior.user.centre_id, action="checkin.recorded",
+                 entity_type="checkin", entity_id=checkin.id, at=now,
+                 detail={"senior_id": senior.user_id, "source": source})
     escalation = session.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id,
                                                           Escalation.day == day, Escalation.closed_at.is_(None))
                                  .with_for_update()).first()
     if escalation is not None:
-        escalation.closed_at = now
-        escalation.outcome = "volunteer_seen_well" if source == "volunteer" else "late_checkin"
-        escalation.closed_by = actor.id
-        record_audit(session, actor_id=actor.id, centre_id=centre_id, action="escalation.closed",
-                     entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": escalation.outcome})
-        cancel_visits(session, escalation, senior.user.name, "they have checked in", now)
-    session.commit()
+        close_escalation_seen_well(session, escalation, senior, actor, source, now)
+    return checkin, True
+
+
+def record_checkin(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User,
+                   now: datetime) -> Checkin:
+    """Record today's check-in inside the caller's transaction: it neither commits nor rolls back.
+
+    Idempotent per Singapore day: a second one returns the first, unchanged. It takes the senior lock, which the
+    caller's transaction then holds until it commits."""
+    return _record_checkin(session, senior, source=source, mood=mood, actor=actor, now=now)[0]
+
+
+def check_in(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User, now: datetime) -> Checkin:
+    """Record today's check-in and commit. A repeat returns the first one and releases the lock."""
+    checkin, created = _record_checkin(session, senior, source=source, mood=mood, actor=actor, now=now)
+    if created:
+        session.commit()
+    else:
+        session.rollback()  # release the lock; nothing changed
     return checkin
 
 

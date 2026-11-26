@@ -319,6 +319,63 @@ class VolunteerTaskOut(BaseModel):
     status: str
 
 
+MealKind = Literal["lunch", "dinner"]
+
+
+class MealIn(BaseModel):
+    dish_id: str = Field(min_length=1, max_length=64)
+    meal: MealKind
+
+
+class MealCentreOut(BaseModel):
+    id: str
+    name: str
+    address: str
+    distance_m: int
+
+
+class MealOptionsOut(BaseModel):
+    centres: list[MealCentreOut]
+    credit_left_cents: int
+    order_closes_at: datetime
+
+
+class MealOrderOut(BaseModel):
+    """The senior's own order: what they chose and when it comes. No volunteer or other person's details."""
+
+    id: int
+    day: date
+    meal: MealKind
+    centre_id: str
+    centre_name: str
+    stall_name: str
+    dish_id: str
+    dish_name: str
+    price_cents: int
+    tags: list[str]
+    status: Literal["placed", "cancelled", "delivered", "failed"]
+    window_start: datetime
+    window_end: datetime
+
+
+class StaffMealOut(BaseModel):
+    """One order on the staff list, with who is delivering it."""
+
+    id: int
+    senior_id: int
+    senior_name: str
+    day: date
+    meal: MealKind
+    dish_name: str
+    stall_name: str
+    centre_name: str
+    price_cents: int
+    status: str
+    task_id: int | None
+    task_status: str | None
+    volunteer_first_name: str | None
+
+
 class TodayRow(BaseModel):
     senior_id: int
     name: str
@@ -343,11 +400,21 @@ class SeniorVisitOut(BaseModel):
     volunteer_first_name: str
 
 
+class SeniorMealOut(BaseModel):
+    meal: MealKind
+    dish_name: str
+    stall_name: str
+    window_start: datetime
+    window_end: datetime
+    status: str
+
+
 class SeniorTodayOut(BaseModel):
     """The senior's own home screen data: no address, notes or anyone's details beyond a visitor's first name."""
 
     checked_in_at: datetime | None
     visits: list[SeniorVisitOut]
+    meals: list[SeniorMealOut]
 
 
 class DemoClockIn(BaseModel):

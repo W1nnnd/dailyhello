@@ -1,18 +1,21 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, checkins, demo, health, internal, messages, seniors, tasks, today
+from app.api import auth, checkins, demo, health, internal, meals, messages, seniors, tasks, today
 from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.errors import DomainError, domain_error_handler
+from app.hawker_client import HawkerClient, HttpHawkerClient
 
 
-def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, clock: Clock | None = None,
+               hawker_client: HawkerClient | None = None) -> FastAPI:
     settings = settings or Settings()
     app = FastAPI(title="DailyHello core-api")
     app.state.settings = settings
     app.state.clock = clock or SystemClock()
+    app.state.hawker_client = hawker_client or HttpHawkerClient(settings.hawker_directory_url, settings.service_token)
     app.state.engine = make_engine(settings.database_url)
     app.state.sessionmaker = make_sessionmaker(app.state.engine)
     app.add_middleware(
@@ -29,6 +32,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(checkins.router)
     app.include_router(tasks.router)
     app.include_router(today.router)
+    app.include_router(meals.router)
     app.include_router(messages.router)
     app.include_router(demo.router)
     app.include_router(internal.router)

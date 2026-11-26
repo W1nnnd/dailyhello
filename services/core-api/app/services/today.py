@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.checkins import DayState, day_state
-from app.models import Absence, Checkin, Escalation, Senior, SeniorContact, Task, User
-from app.schemas import SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
+from app.domain.meals import delivery_window
+from app.models import Absence, Checkin, Escalation, MealOrder, Senior, SeniorContact, Task, User
+from app.schemas import SeniorMealOut, SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
 from app.services.checkins import make_snapshot
 from app.sgt import sgt_day
 
@@ -22,6 +23,12 @@ def _rank(row: TodayRow) -> tuple[int, str]:
     if row.unclosed_earlier > 0:
         return 1, row.name
     return 2 + _STATE_ORDER.index(row.state), row.name
+
+
+def _meal_row(order: MealOrder) -> dict:
+    start, end = delivery_window(order.day, order.meal)
+    return {"meal": order.meal, "dish_name": order.dish_name, "stall_name": order.stall_name, "window_start": start,
+            "window_end": end, "status": order.status}
 
 
 def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
@@ -40,6 +47,16 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
     for e in session.scalars(select(Escalation).where(Escalation.senior_id.in_(ids), Escalation.day < today,
                                                       Escalation.closed_at.is_(None)).order_by(Escalation.day)):
         earlier.setdefault(e.senior_id, []).append(e)
+    meals_today: dict[int, list[MealOrder]] = {}
+    for m in session.scalars(select(MealOrder).where(MealOrder.senior_id.in_(ids), MealOrder.day == today,
+                                                     MealOrder.status != "cancelled").order_by(MealOrder.id)):
+        meals_today.setdefault(m.senior_id, []).append(m)
+    overdue: dict[int, int] = {}
+    for t in session.scalars(select(Task).where(Task.senior_id.in_(ids), Task.kind == "meal",
+                                                Task.status.notin_(("done", "cancelled")),
+                                                Task.window_end < now)):
+        if sgt_day(t.window_end) == today:
+            overdue[t.senior_id] = overdue.get(t.senior_id, 0) + 1
     rows = []
     for senior in seniors:
         snapshot = make_snapshot(senior, today, checkin=checkins.get(senior.user_id), away=senior.user_id in away,
@@ -52,8 +69,8 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
         stage = {DayState.CENTRE_ALERTED: "centre", DayState.FAMILY_ALERTED: "family"}.get(state)
         rows.append(TodayRow(senior_id=senior.user_id, name=senior.user.name, state=state,
                              checked_in_at=snapshot.checked_in_at, escalation_id=case.id if case else None,
-                             escalation_stage=stage, unclosed_earlier=len(open_earlier), meals=[], goods=[],
-                             overdue_deliveries=0))
+                             escalation_stage=stage, unclosed_earlier=len(open_earlier), meals=[_meal_row(m) for m in meals_today.get(senior.user_id, [])],
+                             goods=[], overdue_deliveries=overdue.get(senior.user_id, 0)))
     return TodayOut(rows=sorted(rows, key=_rank))
 
 
@@ -69,4 +86,7 @@ def senior_today(session: Session, user: User, now: datetime) -> SeniorTodayOut:
         name = session.get(User, task.volunteer_id).name
         visits.append(SeniorVisitOut(kind=task.kind, window_start=task.window_start, window_end=task.window_end,
                                      volunteer_first_name=name.split(" ")[0]))
-    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, visits=visits)
+    orders = session.scalars(select(MealOrder).where(MealOrder.senior_id == user.id, MealOrder.day == today,
+                                                     MealOrder.status != "cancelled").order_by(MealOrder.id))
+    meals = [SeniorMealOut(**_meal_row(o)) for o in orders]
+    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, visits=visits, meals=meals)

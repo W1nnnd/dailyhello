@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.models import Escalation, Senior, Task, User
+from app.models import Escalation, MealOrder, Senior, Task, User
 from app.schemas import VolunteerTaskOut
-from app.services.checkins import check_in, get_escalation_for_staff
+from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, record_checkin
+from app.services.meals import meal_label
 from app.services.notify import send_message
 from app.sgt import SGT
 
@@ -20,10 +21,11 @@ def task_out(session: Session, task: Task) -> VolunteerTaskOut:
     senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
     # The address is only for the volunteer who holds the task, and only while there is something to do.
     show = senior is not None and task.status == "assigned"
+    order = session.get(MealOrder, task.meal_order_id) if task.kind == "meal" and task.meal_order_id else None
     return VolunteerTaskOut(
         id=task.id, kind=task.kind, senior_name=senior.user.name if senior else "",
         address=senior.address if show else None, window_start=task.window_start, window_end=task.window_end,
-        items=[], meal=None, care_note=senior.care_note if show else None, status=task.status)
+        items=[], meal=meal_label(order) if order else None, care_note=senior.care_note if show else None, status=task.status)
 
 
 def my_tasks(session: Session, volunteer: User) -> list[VolunteerTaskOut]:
@@ -84,10 +86,15 @@ def assign_task(session: Session, staff: User, task_id: int, volunteer_id: int, 
 
 
 def _own_assigned_task(session: Session, volunteer: User, task_id: int) -> Task:
-    """Someone else's task, or one reassigned away, does not exist for this volunteer."""
+    """Someone else's task, or one reassigned away, does not exist for this volunteer.
+
+    Locks the senior before the task, the order every check-in uses, so a check-in and a completion cannot wait on
+    each other."""
     task = session.get(Task, task_id)
     if task is None or task.volunteer_id != volunteer.id:
         raise NotFound("not_found", "Not found")
+    if task.senior_id is not None:
+        session.scalars(select(Senior.user_id).where(Senior.user_id == task.senior_id).with_for_update()).first()
     session.refresh(task, with_for_update=True)
     if task.volunteer_id != volunteer.id:
         session.rollback()
@@ -98,21 +105,39 @@ def _own_assigned_task(session: Session, volunteer: User, task_id: int) -> Task:
     return task
 
 
+def _meal_order_of(session: Session, task: Task) -> MealOrder | None:
+    if task.kind != "meal" or task.meal_order_id is None:
+        return None
+    order = session.get(MealOrder, task.meal_order_id)
+    session.refresh(order, with_for_update=True)
+    return order
+
+
 def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bool, note: str | None,
                   now: datetime) -> Task:
+    """One transaction: the task, its meal order, the check-in and the closed case are saved together or not at all."""
     task = _own_assigned_task(session, volunteer, task_id)
     task.status = "done"
     task.seen_well = seen_well
     task.note = note
     task.completed_at = now
+    order = _meal_order_of(session, task)
+    if order is not None:
+        order.status = "delivered"
     record_audit(session, actor_id=volunteer.id, centre_id=task.centre_id, action="task.done", entity_type="task",
                  entity_id=task.id, at=now, detail={"seen_well": seen_well})
-    session.commit()
-    # After the task is saved as done, so the check-in's visit cancelling leaves it alone. A senior seen well counts
-    # as checked in, which also closes the open case.
+    # A senior seen well counts as checked in, which also closes today's open case. The task is already marked done
+    # in this session, so the check-in's visit cancelling leaves it alone.
     if seen_well and task.senior_id is not None:
-        check_in(session, session.get(Senior, task.senior_id), source="volunteer", mood=None, actor=volunteer,
-                 now=now)
+        senior = session.get(Senior, task.senior_id)
+        record_checkin(session, senior, source="volunteer", mood=None, actor=volunteer, now=now)
+        # The case this task was for ends with it, even when it was opened on an earlier day.
+        escalation = session.get(Escalation, task.escalation_id) if task.escalation_id is not None else None
+        if escalation is not None:
+            session.refresh(escalation, with_for_update=True)
+            if escalation.closed_at is None:
+                close_escalation_seen_well(session, escalation, senior, volunteer, "volunteer", now)
+    session.commit()
     return task
 
 
@@ -124,6 +149,9 @@ def fail_task(session: Session, volunteer: User, task_id: int, reason: str | Non
     task.status = "failed"
     task.note = reason
     task.completed_at = now
+    order = _meal_order_of(session, task)
+    if order is not None:
+        order.status = "failed"
     senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
     who = senior.user.name if senior else "unknown"
     for staff_id in session.scalars(select(User.id).where(User.centre_id == task.centre_id, User.role == "staff")

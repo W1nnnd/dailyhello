@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.clock import FixedClock
 from app.config import Settings
+from app.errors import BadGateway, NotFound
 from app.main import create_app
 from app.models import Base
 
@@ -82,9 +83,68 @@ def db(app_engine, clean_db):
     session.close()
 
 
+_CENTRES = {
+    "c1": ("Alpha Hawker Centre", "1 Alpha Road", 120), "c2": ("Beta Hawker Centre", "2 Beta Road", 350),
+    "c3": ("Gamma Hawker Centre", "3 Gamma Road", 800), "c4": ("Far Hawker Centre", "4 Far Road", 5000),
+}
+_DISHES = {  # id: (centre, stall, name, price_cents, tags)
+    "d-porridge": ("c1", "Ah Lim Stall", "Fish porridge", 450, ["soft"]),
+    "d-rice": ("c1", "Ah Lim Stall", "Chicken rice", 500, []),
+    "d-cheap": ("c1", "Ah Lim Stall", "Kopi and toast", 300, []),
+    "d-big": ("c1", "Ah Lim Stall", "Banquet set", 3500, []),
+    "d-noodle": ("c2", "Beta Noodles", "Fishball noodles", 400, ["less_oil_salt"]),
+    "d-far": ("c4", "Far Stall", "Far away rice", 400, []),
+}
+
+
+class FakeHawkerClient:
+    """A small fixed directory. Records every call's arguments, so tests can see exactly what core-api sent."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+        self.down = False
+
+    def _enter(self, **call):
+        self.calls.append(call)
+        if self.down:
+            raise BadGateway("hawker_directory_unavailable", "The hawker directory is not available")
+
+    def _dish(self, dish_id):
+        centre, stall, name, price, tags = _DISHES[dish_id]
+        return {"id": dish_id, "name": name, "price_cents": price, "tags": tags}, stall, centre
+
+    def nearest(self, x, y, day, limit):
+        self._enter(op="nearest", x=x, y=y, day=day, limit=limit)
+        ids = list(_CENTRES)[:limit] if limit < 4 else list(_CENTRES)
+        return [{"id": i, "name": _CENTRES[i][0], "address": _CENTRES[i][1], "distance_m": _CENTRES[i][2]}
+                for i in ids]
+
+    def stalls(self, centre_id):
+        self._enter(op="stalls", centre_id=centre_id)
+        if centre_id not in _CENTRES:
+            raise NotFound("not_found", "Not found")
+        stalls: dict[str, list] = {}
+        for dish_id, (centre, stall, *_rest) in _DISHES.items():
+            if centre == centre_id:
+                stalls.setdefault(stall, []).append(self._dish(dish_id)[0])
+        return [{"id": f"{centre_id}-{n}", "name": n, "dishes": d} for n, d in stalls.items()]
+
+    def dish(self, dish_id):
+        self._enter(op="dish", dish_id=dish_id)
+        if dish_id not in _DISHES:
+            raise NotFound("not_found", "Not found")
+        dish, stall, centre = self._dish(dish_id)
+        return {"dish": dish, "stall_name": stall, "centre_id": centre, "centre_name": _CENTRES[centre][0]}
+
+
 @pytest.fixture
-def client(settings, clock, clean_db):
-    app = create_app(settings, clock=clock)
+def hawker():
+    return FakeHawkerClient()
+
+
+@pytest.fixture
+def client(settings, clock, hawker, clean_db):
+    app = create_app(settings, clock=clock, hawker_client=hawker)
     with TestClient(app) as c:
         yield c
     app.state.engine.dispose()
