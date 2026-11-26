@@ -240,6 +240,35 @@ class EscalationOut(BaseModel):
     note: str | None
 
 
+class EscalationVisitOut(BaseModel):
+    id: int
+    volunteer_name: str | None
+    status: str
+    window_end: datetime | None
+    completed_at: datetime | None
+    seen_well: bool | None
+    note: str | None
+
+
+class EscalationDetailOut(BaseModel):
+    """The follow-up panel: one case with who was asked, when, and the visits sent. Staff of the centre only."""
+
+    id: int
+    senior_id: int
+    senior_name: str
+    day: date
+    opened_at: datetime
+    family_contact_name: str | None  # the priority-1 contact, who receives the family notice
+    family_notified_at: datetime | None
+    family_reply: Literal["reached_ok", "not_reached"] | None
+    family_reply_at: datetime | None
+    centre_alerted_at: datetime | None
+    closed_at: datetime | None
+    outcome: str | None
+    note: str | None
+    visits: list[EscalationVisitOut]
+
+
 class FamilyEscalationOut(BaseModel):
     """What a family member sees of an escalation: no staff note, no closer."""
 
@@ -318,6 +347,34 @@ class VolunteerTaskOut(BaseModel):
     meal: str | None
     care_note: str | None
     status: str
+
+
+class StaffTaskOut(BaseModel):
+    """A task as staff see it on the tasks page. Staff schema: never reused for volunteers."""
+
+    id: int
+    kind: Literal["visit", "meal", "goods"]
+    senior_id: int | None
+    senior_name: str
+    address: str | None
+    window_start: datetime | None
+    window_end: datetime | None
+    status: str
+    volunteer_id: int | None
+    volunteer_name: str | None
+    what: str  # one line: the meal, the items, or "Home visit"
+    escalation_id: int | None
+    seen_well: bool | None
+    note: str | None  # the volunteer's note, or their reason when the task failed
+    completed_at: datetime | None
+    overdue: bool
+
+
+class StaffUserOut(BaseModel):
+    id: int
+    name: str
+    email: str | None
+    role: Role
 
 
 MealKind = Literal["lunch", "dinner"]

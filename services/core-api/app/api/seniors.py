@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
@@ -7,7 +8,7 @@ from app.centre_clock import get_now
 from app.db import get_session
 from app.models import User
 from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, ResetPinIn,
-                         SeniorDetailOut, SeniorOut, UpdateSeniorIn, UserOut)
+                         SeniorDetailOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
 from app.security.deps import require_staff
 from app.services import seniors as service
 
@@ -18,6 +19,12 @@ router = APIRouter(prefix="/api", tags=["seniors"], dependencies=[Depends(requir
 def create_user(data: CreateUserIn, staff: User = Depends(require_staff), session: Session = Depends(get_session),
 now: datetime = Depends(get_now)):
     return service.create_user(session, staff, data, now)
+
+
+@router.get("/users", response_model=list[StaffUserOut])
+def list_users(role: Literal["volunteer", "family"] = Query(), staff: User = Depends(require_staff),
+               session: Session = Depends(get_session)):
+    return service.list_users(session, staff, role)
 
 
 @router.post("/seniors", status_code=201, response_model=SeniorOut)

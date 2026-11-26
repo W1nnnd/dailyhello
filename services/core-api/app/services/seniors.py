@@ -56,6 +56,12 @@ def create_user(session: Session, staff: User, data: CreateUserIn, now: datetime
     return user
 
 
+def list_users(session: Session, staff: User, role: str) -> list[User]:
+    """Volunteers or family members of the staff member's own centre, by name."""
+    return list(session.scalars(select(User).where(User.centre_id == staff.centre_id, User.role == role)
+                                .order_by(User.name, User.id)))
+
+
 def create_senior(session: Session, staff: User, data: CreateSeniorIn, now: datetime) -> Senior:
     if not data.consent:
         raise Invalid("consent_required", "The senior's consent must be recorded before enrolment")

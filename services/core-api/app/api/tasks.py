@@ -1,17 +1,32 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
 from app.models import User
-from app.schemas import AssignIn, TaskDoneIn, TaskFailedIn, VolunteerTaskOut
+from app.schemas import (AssignIn, EscalationDetailOut, StaffTaskOut, TaskDoneIn, TaskFailedIn,
+                         VolunteerTaskOut)
 from app.security.deps import require_role, require_staff
 from app.services import tasks as service
 
 router = APIRouter(prefix="/api", tags=["tasks"])
 require_volunteer = require_role("volunteer")
+
+
+@router.get("/tasks", response_model=list[StaffTaskOut])
+def staff_tasks(scope: Literal["todo", "today"] = Query("todo"), staff: User = Depends(require_staff),
+                session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return service.staff_tasks(session, staff, scope, now)
+
+
+@router.get("/escalations/{escalation_id}", response_model=EscalationDetailOut)
+def escalation_detail(escalation_id: int, staff: User = Depends(require_staff),
+                      session: Session = Depends(get_session)):
+    return service.escalation_detail(session, staff, escalation_id)
 
 
 @router.post("/escalations/{escalation_id}/visit", status_code=201, response_model=VolunteerTaskOut)

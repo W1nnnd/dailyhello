@@ -4,7 +4,8 @@ from sqlalchemy import select
 
 from app.models import AuditEntry, Centre, Checkin, Escalation, Message, User
 from app.security.tokens import create_access_token
-from tests.factories import (TEST_PASSWORD, link, make_centre, make_family, make_senior, make_staff, scene)
+from tests.factories import (TEST_PASSWORD, link, make_centre, make_family, make_senior, make_staff, messages,
+                             scene)
 
 TICK = {"X-Service-Token": "test-token"}
 
@@ -44,31 +45,59 @@ def test_only_staff_can_set_the_demo_clock(client, db, clock):
     assert client.post("/api/demo-clock", json={"set_to": iso(clock.now())}).status_code == 401
 
 
-def test_setting_demo_time_to_10am_lets_the_tick_escalate(client, db, clock):
+def test_moving_the_demo_clock_runs_the_tick_for_that_centre(client, db, clock):
+    """Mr Lim's morning: the family notice and the centre alert appear the moment staff move the clock."""
     centre, staff, staff_h, senior, _, family, _ = demo_scene(db)
     clock.advance(hours=-2)  # real time is 08:00 SGT, inside the check-in window
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0}
+    assert set_clock(client, staff_h, clock.now()).status_code == 200
+    db.expire_all()
+    assert db.scalars(select(Escalation)).all() == []
 
-    ten = clock.now() + timedelta(hours=2)
-    r = set_clock(client, staff_h, ten)
-    assert r.status_code == 200 and r.json()["offset_minutes"] == 120 and r.json()["is_demo"] is True
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 1, "centre_alerted": 0}
-
-    r = set_clock(client, staff_h, ten + timedelta(hours=1))  # 11:00 SGT
-    assert r.json()["offset_minutes"] == 180
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 1}
+    r = set_clock(client, staff_h, clock.now() + timedelta(hours=2, minutes=1))  # 10:01 SGT
+    assert r.status_code == 200 and r.json()["offset_minutes"] == 121 and r.json()["is_demo"] is True
     db.expire_all()
     escalation = db.scalars(select(Escalation)).one()
-    assert escalation.centre_alerted_at is not None
-    assert escalation.centre_alerted_at - clock.now() == timedelta(hours=3)
+    assert escalation.family_notified_at - clock.now() == timedelta(hours=2, minutes=1)
+    assert escalation.centre_alerted_at is None
+    [sms] = messages(db, family, "sms")
+    assert "Mdm Tan has not checked in today" in sms.body
+
+    set_clock(client, staff_h, clock.now() + timedelta(hours=3, minutes=1))  # 11:01 SGT, no reply
+    db.expire_all()
+    escalation = db.scalars(select(Escalation)).one()
+    assert escalation.centre_alerted_at - clock.now() == timedelta(hours=3, minutes=1)
+    assert [m.body for m in messages(db, staff, "in_app")][-1].startswith("Mdm Tan has not checked in today")
+    # Nothing is left for the scheduled tick, and it never sends a second notice.
+    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0}
+    assert len(messages(db, family, "sms")) == 1
+
+
+def test_resetting_the_demo_clock_also_runs_the_tick(client, db, clock):
+    centre, staff, staff_h, senior, _, family, _ = demo_scene(db)
+    centre.demo_offset_minutes = -120  # 08:00 SGT on the demo clock; real time is 10:00
+    db.commit()
+    assert client.delete("/api/demo-clock", headers=staff_h).status_code == 200
+    db.expire_all()
+    assert db.scalars(select(Escalation)).one().family_notified_at == clock.now()
+
+
+def test_moving_the_demo_clock_leaves_a_real_centre_alone(client, db, clock):
+    _, _, staff_h, demo_senior, *_ = demo_scene(db)
+    real_centre, real_staff, _, real_senior, _, real_family, _, _ = scene(db)
+    clock.advance(hours=1)  # 11:00 SGT real time: the real centre's senior is past the window too
+    set_clock(client, staff_h, clock.now())
+    db.expire_all()
+    escalation = db.scalars(select(Escalation)).one()  # only the demo centre's senior escalated
+    assert escalation.senior_id == demo_senior.user_id
+    assert messages(db, real_family) == [] and messages(db, real_staff) == []
 
 
 def test_tick_uses_real_time_for_a_real_centre_beside_a_demo_one(client, db, clock):
     _, _, staff_h, demo_senior, *_ = demo_scene(db)
     scene(db)
     clock.advance(hours=-2)
-    set_clock(client, staff_h, clock.now() + timedelta(hours=2))
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 1, "centre_alerted": 0}
+    set_clock(client, staff_h, clock.now() + timedelta(hours=2))  # the demo centre ticks here
+    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0}
     db.expire_all()
     escalation = db.scalars(select(Escalation)).one()  # only the demo centre's senior escalated
     assert escalation.senior_id == demo_senior.user_id
