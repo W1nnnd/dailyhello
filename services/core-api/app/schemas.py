@@ -348,3 +348,13 @@ class SeniorTodayOut(BaseModel):
 
     checked_in_at: datetime | None
     visits: list[SeniorVisitOut]
+
+
+class DemoClockIn(BaseModel):
+    set_to: datetime
+
+
+class DemoClockOut(BaseModel):
+    now: datetime
+    offset_minutes: int
+    is_demo: bool

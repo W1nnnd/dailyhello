@@ -9,6 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
+from app.centre_clock import centre_now
+from app.clock import Clock
 from app.domain.checkins import DaySnapshot, TickAction, day_state, tick_actions
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
@@ -218,10 +220,11 @@ def run_tick(session: Session, centre: Centre, now: datetime) -> TickReport:
     return report
 
 
-def run_tick_all(session: Session, now: datetime) -> TickReport:
+def run_tick_all(session: Session, clock: Clock) -> TickReport:
+    """Each centre is evaluated at its own time: a demo centre may be running ahead of the real clock."""
     report = TickReport()
     for centre in list(session.scalars(select(Centre).order_by(Centre.id))):
-        report.add(run_tick(session, centre, now))
+        report.add(run_tick(session, centre, centre_now(centre, clock)))
     return report
 
 

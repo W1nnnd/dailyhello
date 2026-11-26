@@ -21,4 +21,4 @@ def tick(x_service_token: str | None = Header(default=None), settings: Settings 
     given = (x_service_token or "").encode()
     if not expected or not given or not hmac.compare_digest(given, expected):
         raise Unauthorized("invalid_service_token", "Invalid service token")
-    return service.run_tick_all(session, clock.now())
+    return service.run_tick_all(session, clock)

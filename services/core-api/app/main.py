@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, checkins, health, internal, messages, seniors, tasks, today
+from app.api import auth, checkins, demo, health, internal, messages, seniors, tasks, today
 from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
@@ -30,5 +30,6 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.include_router(tasks.router)
     app.include_router(today.router)
     app.include_router(messages.router)
+    app.include_router(demo.router)
     app.include_router(internal.router)
     return app
