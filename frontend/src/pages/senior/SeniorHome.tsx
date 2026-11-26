@@ -52,7 +52,6 @@ export default function SeniorHome() {
   const [day, setDay] = useState<SeniorTodayOut | null>(null);
   const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [mood, setMood] = useState<Mood | null>(null); // only known when the senior checked in on this screen
   const [sending, setSending] = useState<Mood | null>(null);
   const [checkinFailed, setCheckinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<number | null>(null);
@@ -74,8 +73,7 @@ export default function SeniorHome() {
     setSending(chosen);
     setCheckinFailed(false);
     try {
-      const out = await postJson<CheckinOut>("/api/me/checkin", { mood: chosen });
-      setMood(out.mood);
+      await postJson<CheckinOut>("/api/me/checkin", { mood: chosen });
       await loadDay();
     } catch {
       setCheckinFailed(true);
@@ -168,8 +166,9 @@ export default function SeniorHome() {
     );
   }
 
-  const now = clock ? clock.now() : Date.now();
-  const isOpen = (meal: MealKind) => now < cutoffs[meal];
+  // Without the centre's clock nothing is shown as closed: the browser's clock may be hours off the demo clock,
+  // so the meal action stays and the server refuses a late order with its own message.
+  const isOpen = (meal: MealKind) => !clock || clock.now() < cutoffs[meal];
   const ordered = (meal: MealKind) => day.meals.some((m) => m.meal === meal);
   const nextMeal = MEALS.find((meal) => isOpen(meal) && !ordered(meal));
   const anyOpen = MEALS.some(isOpen);
@@ -186,8 +185,12 @@ export default function SeniorHome() {
           <IconCheck />
         </span>
         <div className="checked-in-text">
-          <p className="checked-in-title">You checked in at {formatSgtTime(day.checked_in_at)}</p>
-          {mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
+          <p className="checked-in-title">
+            {/* a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
+            You checked in at{"\u00A0"}
+            {formatSgtTime(day.checked_in_at)}
+          </p>
+          {day.mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
         </div>
       </div>
 

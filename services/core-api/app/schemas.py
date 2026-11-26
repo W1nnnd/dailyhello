@@ -420,6 +420,7 @@ class SeniorTodayOut(BaseModel):
     """The senior's own home screen data: no address, notes or anyone's details beyond a visitor's first name."""
 
     checked_in_at: datetime | None
+    mood: Mood | None  # the senior's own answer this morning
     visits: list[SeniorVisitOut]
     meals: list[SeniorMealOut]
     goods: list[SeniorGoodsOut]

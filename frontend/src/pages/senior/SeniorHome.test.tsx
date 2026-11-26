@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { CheckinOut, Mood, SeniorTodayOut } from "../../api/types";
@@ -6,6 +6,7 @@ import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
@@ -17,10 +18,12 @@ function checkin(mood: Mood, at = "08:31"): CheckinOut {
 /** A day that turns checked-in once the senior has pressed a check-in button. */
 function dayThatChecksIn(rest: Partial<SeniorTodayOut> = {}) {
   let checkedInAt: string | null = null;
+  let mood: Mood | null = null;
   return {
-    "GET /api/me/today": () => ({ ...EMPTY_DAY, ...rest, checked_in_at: checkedInAt }),
+    "GET /api/me/today": () => ({ ...EMPTY_DAY, ...rest, checked_in_at: checkedInAt, mood }),
     "POST /api/me/checkin": (body: { mood: Mood }) => {
       checkedInAt = sgt("08:31");
+      mood = body.mood;
       return reply(201, checkin(body.mood));
     },
   };
@@ -178,4 +181,40 @@ test("a day that cannot be loaded shows a message and a way to try again", async
   renderAt("/senior");
   expect(await screen.findByRole("alert")).toHaveTextContent("We cannot load your day right now");
   expect(main().getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("the unwell note shows after a reload, from today's mood on the server", async () => {
+  signedInAsSenior("09:10", { "GET /api/me/today": { ...CHECKED_IN, mood: "not_good" } });
+  renderAt("/senior");
+  expect(await screen.findByText("Thank you for telling us. The centre will call you today")).toBeInTheDocument();
+});
+
+test("no unwell note when today's mood is good", async () => {
+  signedInAsSenior("09:10", { "GET /api/me/today": { ...CHECKED_IN, mood: "good" } });
+  renderAt("/senior");
+  await screen.findByText("You checked in at 08:31");
+  expect(screen.queryByText(/The centre will call you today/)).not.toBeInTheDocument();
+});
+
+test("a double tap on 'I'm OK' checks in once", async () => {
+  const fetchMock = signedInAsSenior("08:30", dayThatChecksIn());
+  renderAt("/senior");
+  const ok = await screen.findByRole("button", { name: "I'm OK" });
+  fireEvent.click(ok);
+  fireEvent.click(ok);
+  await screen.findByText("You checked in at 08:31");
+  expect(requestsTo(fetchMock, "POST /api/me/checkin")).toHaveLength(1);
+});
+
+test("without the centre's clock, the browser clock never closes a meal: the server decides", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(sgt("16:00"))); // the browser thinks it is late afternoon
+  signedInAsSenior("08:30", {
+    "GET /api/demo-clock": reply(500, { error: "server_error", message: "boom" }),
+    "GET /api/me/today": { ...CHECKED_IN, meals: [LUNCH_ORDER] },
+  });
+  renderAt("/senior");
+  expect(await screen.findByRole("heading", { name: "Hello, Tan Ah Mei" })).toBeInTheDocument();
+  expect(main().getByRole("link", { name: "Order dinner" })).toBeInTheDocument();
+  expect(screen.queryByText("Meal orders are closed for today")).not.toBeInTheDocument();
+  expect(main().getByRole("button", { name: "Cancel order" })).toBeInTheDocument();
 });

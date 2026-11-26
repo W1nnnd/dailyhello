@@ -33,7 +33,7 @@ export function mealOptions(meal: "lunch" | "dinner", creditCents = 2150): MealO
   };
 }
 
-export const EMPTY_DAY: SeniorTodayOut = { checked_in_at: null, visits: [], meals: [], goods: [] };
+export const EMPTY_DAY: SeniorTodayOut = { checked_in_at: null, mood: null, visits: [], meals: [], goods: [] };
 
 /** Signs a senior in and answers the shell's and the centre clock's calls; `routes` add or override the rest. */
 export function signedInAsSenior(time: string, routes: Record<string, unknown> = {}) {

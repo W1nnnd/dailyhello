@@ -93,6 +93,7 @@ export interface SeniorGoodsOut {
 
 export interface SeniorTodayOut {
   checked_in_at: string | null;
+  mood: Mood | null; // the senior's own answer at check-in
   visits: SeniorVisitOut[];
   meals: SeniorMealOut[];
   goods: SeniorGoodsOut[];

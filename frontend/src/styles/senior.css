@@ -207,7 +207,7 @@
   width: 100%;
   min-height: 88px;
   padding: var(--space-md) var(--space-xl);
-  border: 1px solid var(--color-hairline-strong);
+  border: 1px solid var(--color-control-line); /* a tappable edge needs 3:1, like buttons and inputs */
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
   color: var(--color-ink);
@@ -370,10 +370,13 @@
   .senior-page {
     gap: var(--space-xl);
   }
-  .senior-step h2,
+  /* Phone hierarchy, one step apart on the type scale: page title 36, step heading 28, rows and the confirm title 22 */
+  .senior-page h1 {
+    font-size: var(--font-size-heading-2);
+  }
   .confirm-title,
   .confirm-price {
-    font-size: var(--font-size-heading-4); /* under the 28px page title on a phone */
+    font-size: var(--font-size-heading-4);
   }
   .btn-hero {
     min-height: 112px;

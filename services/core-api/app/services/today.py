@@ -91,5 +91,6 @@ def senior_today(session: Session, user: User, now: datetime) -> SeniorTodayOut:
     orders = session.scalars(select(MealOrder).where(MealOrder.senior_id == user.id, MealOrder.day == today,
                                                      MealOrder.status != "cancelled").order_by(MealOrder.id))
     meals = [SeniorMealOut(id=o.id, **_meal_row(o)) for o in orders]
-    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, visits=visits, meals=meals,
+    return SeniorTodayOut(checked_in_at=checkin.at if checkin else None, mood=checkin.mood if checkin else None,
+                          visits=visits, meals=meals,
                           goods=[SeniorGoodsOut(**g) for g in senior_goods(session, user.id)])

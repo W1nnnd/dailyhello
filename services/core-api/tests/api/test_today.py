@@ -76,11 +76,14 @@ def test_seniors_own_today_lists_visitors_by_first_name_only(client, db, clock):
     assert r.status_code == 200
     body = r.json()
     assert body["checked_in_at"] is None
+    assert body["mood"] is None
     assert [(v["kind"], v["volunteer_first_name"]) for v in body["visits"]] == [("visit", "Vera")]
-    assert keys(body) == {"checked_in_at", "visits", "meals", "goods", "kind", "window_start", "window_end",
+    assert keys(body) == {"checked_in_at", "mood", "visits", "meals", "goods", "kind", "window_start", "window_end",
                          "volunteer_first_name"}
     for secret in ("private", "Ring twice", "Lim", "Volunteer", senior.address):
         assert secret not in r.text
-    client.post("/api/me/checkin", json={}, headers=senior_h)
-    assert client.get("/api/me/today", headers=senior_h).json()["checked_in_at"] is not None
+    client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
+    after = client.get("/api/me/today", headers=senior_h).json()
+    assert after["checked_in_at"] is not None
+    assert after["mood"] == "not_good"  # the senior's own mood, so the home page can say the centre will call
     assert client.get("/api/me/today", headers=staff_h).status_code == 403

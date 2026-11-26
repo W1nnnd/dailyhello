@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { StallOut } from "../../api/types";
+import type { DishTag, StallOut } from "../../api/types";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -18,6 +18,7 @@ const STALLS: StallOut[] = [
       { id: "redhill-85-s1-d1", name: "Fishball noodle soup", price_cents: 400, tags: ["less_oil_salt", "soft"] },
       { id: "redhill-85-s1-d2", name: "Beef ball kway teow soup", price_cents: 500, tags: ["beef", "soft"] },
       { id: "redhill-85-s1-d3", name: "Minced pork mee pok", price_cents: 420, tags: ["pork"] },
+      { id: "redhill-85-s1-d4", name: "Halal fish soup", price_cents: 450, tags: ["soft", "halal" as DishTag] },
     ],
   },
   { id: "redhill-85-s2", name: "Auntie Mei Kueh", dishes: [] },
@@ -90,7 +91,7 @@ test("step 2 lists the stalls and step 3 the dishes with price and tags in words
 
   await pick(/Redhill Fishball Noodles/);
   const dishes = within(await main().findByRole("list", { name: "Dishes" })).getAllByRole("button");
-  expect(dishes).toHaveLength(3);
+  expect(dishes).toHaveLength(4);
   expect(dishes[0]).toHaveTextContent("Fishball noodle soup");
   expect(dishes[0]).toHaveTextContent("$4.00");
   expect(dishes[0]).toHaveTextContent("Less oil and salt");
@@ -191,4 +192,38 @@ test("the food stalls cannot be reached when the page opens", async () => {
     "We cannot reach the food stalls right now. Please try again in a few minutes",
   );
   expect(main().getByRole("button", { name: "Back" })).toBeInTheDocument();
+});
+
+test("an unknown dish tag is left out rather than shown as a code", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await pick(/Redhill Food Centre/);
+  await pick(/Redhill Fishball Noodles/);
+  const row = (await main().findByRole("button", { name: /Halal fish soup/ })) as HTMLElement;
+  expect(row).toHaveTextContent("Soft");
+  expect(row).not.toHaveTextContent("halal");
+});
+
+test("each new step takes the focus to its heading", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await pick(/Redhill Food Centre/);
+  await waitFor(() => expect(main().getByRole("heading", { name: "Choose a stall" })).toHaveFocus());
+  await pick(/Redhill Fishball Noodles/);
+  await waitFor(() => expect(main().getByRole("heading", { name: "Choose your lunch" })).toHaveFocus());
+  await pick(/Fishball noodle soup/);
+  await waitFor(() => expect(main().getByRole("heading", { name: "Check your order" })).toHaveFocus());
+  await userEvent.click(main().getByRole("button", { name: "Back" }));
+  await waitFor(() => expect(main().getByRole("heading", { name: "Choose your lunch" })).toHaveFocus());
+});
+
+test("a double tap on 'Order this lunch' orders once", async () => {
+  const fetchMock = signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": reply(201, ORDER) }));
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+  const order = await main().findByRole("button", { name: "Order this lunch" });
+  fireEvent.click(order);
+  fireEvent.click(order);
+  await waitFor(() => expect(window.location.pathname).toBe("/senior"));
+  expect(requestsTo(fetchMock, "POST /api/me/meals")).toHaveLength(1);
 });

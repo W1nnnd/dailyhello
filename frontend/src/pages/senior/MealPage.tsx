@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { DishTag, MealIn, MealKind, MealOptionsOut, MealOrderOut, StallOut } from "../../api/types";
 import { formatSgtTime } from "../../utils/time";
-import { IconBack, IconNext, isMealKind, MEAL_WORD, money, SeniorPage } from "./shared";
+import { IconBack, IconNext, isMealKind, MEAL_WORD, money, SeniorPage, useStepFocus } from "./shared";
 
 const TAG_WORD: Record<DishTag, string> = {
   soft: "Soft",
@@ -33,12 +33,13 @@ function orderText(err: unknown, meal: MealKind, options: MealOptionsOut): strin
 }
 
 function Tags({ tags }: { tags: DishTag[] }) {
-  if (tags.length === 0) return null;
+  const known = tags.filter((t) => t in TAG_WORD); // a tag we have no words for is left out, never shown as a code
+  if (known.length === 0) return null;
   return (
     <span className="tags">
-      {tags.map((t) => (
+      {known.map((t) => (
         <span key={t} className="tag">
-          {TAG_WORD[t] ?? t}
+          {TAG_WORD[t]}
         </span>
       ))}
     </span>
@@ -90,7 +91,19 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   const stall = centre && stallList ? (stallList.find((s) => s.id === params.get("stall")) ?? null) : null;
   const dish = stall ? (stall.dishes.find((d) => d.id === params.get("dish")) ?? null) : null;
 
+  const stepKey = !centre
+    ? "centres"
+    : !stallList
+      ? "stalls-loading"
+      : !stall
+        ? "stalls"
+        : !dish
+          ? "dishes"
+          : "confirm";
+  const acted = useStepFocus(stepKey, "step-title");
+
   function go(next: Record<string, string | null>) {
+    acted();
     const p = new URLSearchParams({ meal });
     for (const key of ["centre", "stall", "dish"]) {
       const value = key in next ? next[key] : params.get(key);
@@ -101,6 +114,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   }
 
   function back() {
+    acted();
     if (dish) go({ dish: null });
     else if (stall) go({ stall: null, dish: null });
     else if (centre) go({ centre: null, stall: null, dish: null });
@@ -137,7 +151,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   } else if (!centre) {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
-        <h2 id="step-title">Choose a food centre</h2>
+        <h2 id="step-title" tabIndex={-1}>
+          Choose a food centre
+        </h2>
         {options.centres.length === 0 ? (
           <p className="empty">No food centres are listed near you yet</p>
         ) : (
@@ -177,7 +193,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
         <div className="step-head">
-          <h2 id="step-title">Choose a stall</h2>
+          <h2 id="step-title" tabIndex={-1}>
+            Choose a stall
+          </h2>
           <p className="step-context">At {centre.name}</p>
         </div>
         {stallList.length === 0 ? (
@@ -203,7 +221,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
         <div className="step-head">
-          <h2 id="step-title">Choose your {words.lower}</h2>
+          <h2 id="step-title" tabIndex={-1}>
+            Choose your {words.lower}
+          </h2>
           <p className="step-context">At {stall.name}</p>
         </div>
         {stall.dishes.length === 0 ? (
@@ -228,7 +248,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   } else {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
-        <h2 id="step-title">Check your order</h2>
+        <h2 id="step-title" tabIndex={-1}>
+          Check your order
+        </h2>
         <div className="card confirm-card">
           <div className="confirm-line">
             <p className="confirm-title">{dish.name}</p>

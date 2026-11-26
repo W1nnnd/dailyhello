@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { Delivery, ItemOut, ItemRequestIn, ItemRequestOut } from "../../api/types";
-import { IconBack, IconCheck, IconClock, IconMinus, IconNext, IconPlus, SeniorPage } from "./shared";
+import { IconBack, IconCheck, IconClock, IconMinus, IconNext, IconPlus, SeniorPage, useStepFocus } from "./shared";
 
 /** In stock first; within each, the ones the senior can still ask for before the used-up ones. */
 function ordered(items: ItemOut[]): ItemOut[] {
@@ -51,7 +51,11 @@ export default function ItemsPage() {
 
   const chosen = items?.find((i) => i.category === params.get("item") && i.allowance_left > 0) ?? null;
 
+  const stepKey = outcome ? "outcome" : chosen ? "confirm" : items ? "list" : "loading";
+  const acted = useStepFocus(stepKey, stepKey === "outcome" ? "outcome" : "step-title");
+
   function choose(item: ItemOut | null) {
+    acted();
     setQty(1);
     setDelivery("deliver");
     setError(null);
@@ -65,6 +69,7 @@ export default function ItemsPage() {
 
   async function ask() {
     if (!chosen) return;
+    acted();
     setSending(true);
     setError(null);
     try {
@@ -85,7 +90,12 @@ export default function ItemsPage() {
           <h1>Ask for items</h1>
         </header>
         <div className="senior-stack">
-          <div className={`checked-in ${allocated ? "state-ok" : "state-waiting"}`} role="status">
+          <div
+            id="outcome"
+            className={`checked-in ${allocated ? "state-ok" : "state-waiting"}`}
+            role="status"
+            tabIndex={-1}
+          >
             <span className="checked-in-icon">{allocated ? <IconCheck /> : <IconClock />}</span>
             <div className="checked-in-text">
               <p className="checked-in-title">
@@ -126,7 +136,9 @@ export default function ItemsPage() {
         <p className="empty">No items are listed yet</p>
       ) : (
         <section className="senior-step" aria-labelledby="step-title">
-          <h2 id="step-title">What would you like?</h2>
+          <h2 id="step-title" tabIndex={-1}>
+            What would you like?
+          </h2>
           <ul className="pick-list" aria-label="Items">
             {ordered(items).map((item) => {
               const used = item.allowance_left <= 0;
@@ -149,7 +161,9 @@ export default function ItemsPage() {
     const max = chosen.allowance_left;
     body = (
       <section className="senior-step" aria-labelledby="step-title">
-        <h2 id="step-title">Check your request</h2>
+        <h2 id="step-title" tabIndex={-1}>
+          Check your request
+        </h2>
         <div className="card confirm-card confirm-request">
           <div className="step-head">
             <p className="confirm-title">{chosen.name}</p>

@@ -1,5 +1,5 @@
 // Pieces the three senior pages share: the centre's clock, money and meal words, the icons and the page frame.
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { DemoClockOut, MealKind } from "../../api/types";
@@ -49,6 +49,21 @@ export function greetingFor(clock: CentreClock | null): string {
   if (hour < 12) return "Good morning";
   if (hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+/**
+ * Moves the focus to the element with `targetId` (a step heading, or an outcome) whenever `stepKey` changes after
+ * the senior has acted. A chosen row unmounts with its step, so without this the focus would fall to <body>.
+ * Returns the function to call when the senior acts; the first render keeps the focus where the browser put it.
+ */
+export function useStepFocus(stepKey: string, targetId: string): () => void {
+  const acted = useRef(false);
+  useEffect(() => {
+    if (acted.current) document.getElementById(targetId)?.focus();
+  }, [stepKey, targetId]);
+  return useCallback(() => {
+    acted.current = true;
+  }, []);
 }
 
 /** The page frame: a narrow, single column that every senior page shares. */
@@ -114,11 +129,6 @@ export const IconClock = () => (
   <Svg>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7v5l3 2" />
-  </Svg>
-);
-export const IconHeart = () => (
-  <Svg>
-    <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z" />
   </Svg>
 );
 export const IconMinus = () => (

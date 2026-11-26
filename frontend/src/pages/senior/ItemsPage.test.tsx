@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ItemOut } from "../../api/types";
@@ -139,4 +139,28 @@ test("items that cannot be loaded show a message and the way back", async () => 
   renderAt("/senior/items");
   expect(await screen.findByRole("alert")).toHaveTextContent("We cannot load the items right now");
   expect(main().getByRole("button", { name: "Back" })).toBeInTheDocument();
+});
+
+test("choosing an item focuses the confirm heading, and asking focuses the outcome", async () => {
+  signedInAsSenior("08:40", itemRoutes({ "POST /api/me/item-requests": request("oil", 1, "deliver", "allocated") }));
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[1]);
+  await waitFor(() => expect(main().getByRole("heading", { name: "Check your request" })).toHaveFocus());
+  await userEvent.click(main().getByRole("button", { name: "Ask for this" }));
+  await main().findByText("A volunteer will bring it");
+  await waitFor(() => expect(main().getByRole("status")).toHaveFocus());
+});
+
+test("a double tap on 'Ask for this' asks once", async () => {
+  const fetchMock = signedInAsSenior(
+    "08:40",
+    itemRoutes({ "POST /api/me/item-requests": request("oil", 1, "deliver", "allocated") }),
+  );
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[1]);
+  const ask = await main().findByRole("button", { name: "Ask for this" });
+  fireEvent.click(ask);
+  fireEvent.click(ask);
+  await main().findByText("A volunteer will bring it");
+  expect(requestsTo(fetchMock, "POST /api/me/item-requests")).toHaveLength(1);
 });
