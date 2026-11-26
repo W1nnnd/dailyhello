@@ -76,8 +76,11 @@ def existing_checkin(session: Session, senior_id: int, day: date) -> Checkin | N
 def check_in(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User, now: datetime) -> Checkin:
     """Record today's check-in. Idempotent per Singapore day: a second one returns the first, unchanged."""
     day = sgt_day(now)
+    # The same per-senior lock the tick takes, so a check-in and an escalation opening cannot both miss each other.
+    session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id).with_for_update()).first()
     existing = existing_checkin(session, senior.user_id, day)
     if existing is not None:
+        session.rollback()  # release the lock; nothing changed
         return existing
     checkin = Checkin(senior_id=senior.user_id, day=day, at=now, source=source, mood=mood, recorded_by=actor.id)
     session.add(checkin)
@@ -126,6 +129,7 @@ def family_reply(session: Session, escalation: Escalation, family_user: User, re
         escalation.closed_at = now
         escalation.outcome = "family_confirmed_ok"
         escalation.closed_by = family_user.id
+        cancel_visits(session, escalation, senior.user.name, "the family has confirmed they are safe", now)
     else:
         alert_centre(session, escalation, senior, now)
     session.commit()
@@ -166,6 +170,11 @@ def _tick_senior(session: Session, senior: Senior, now: datetime) -> TickReport:
     day = sgt_day(now)
     snapshot, _ = _load_snapshot(session, senior, day)
     if not tick_actions(snapshot, now):
+        session.rollback()
+        return report
+    # The per-senior lock, shared with check_in. If a check-in holds it, leave this senior to the next tick.
+    if session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id)
+                       .with_for_update(skip_locked=True)).first() is None:
         session.rollback()
         return report
     # One escalation per senior and day: create it if missing, then lock it. A concurrent tick either waits on the

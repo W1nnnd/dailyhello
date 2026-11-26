@@ -211,3 +211,22 @@ def test_closing_a_case_cancels_its_visits(client, db, clock):
     db.expire_all()
     assert sorted(t.status for t in db.scalars(select(Task))) == ["cancelled", "cancelled", "done"]
     assert [m.body for m in messages(db, volunteer)] == ["Visit to Mdm Tan is cancelled: the case is closed."]
+
+
+def test_family_ok_cancels_the_visits(client, db, clock):
+    centre, staff, _, senior, _, first, first_h, _ = scene(db)
+    volunteer, _ = make_volunteer(db, centre)
+    escalation = open_escalation(db, centre, clock)
+    db.add_all([
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, escalation_id=escalation.id,
+             volunteer_id=volunteer.id, status="assigned"),
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, escalation_id=escalation.id,
+             volunteer_id=volunteer.id, status="done"),
+    ])
+    db.commit()
+    r = client.post(f"/api/escalations/{escalation.id}/family-reply", json={"reply": "reached_ok"}, headers=first_h)
+    assert r.status_code == 200
+    db.expire_all()
+    assert sorted(t.status for t in db.scalars(select(Task))) == ["cancelled", "done"]
+    assert [m.body for m in messages(db, volunteer)] == [
+        "Visit to Mdm Tan is cancelled: the family has confirmed they are safe."]

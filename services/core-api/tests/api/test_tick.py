@@ -150,3 +150,39 @@ def test_concurrent_ticks_send_one_notice(db, clock, app_engine):
     assert sum(r.family_notified for r in reports) == 1
     assert len(list(db.scalars(select(Message).where(Message.channel == "sms")))) == 1
     assert len(list(db.scalars(select(Escalation)))) == 1
+
+
+def test_late_checkin_racing_the_tick_never_leaves_a_case_open(db, clock, app_engine, monkeypatch):
+    """The tick has opened the case (uncommitted) when the senior's check-in arrives on another connection."""
+    import threading
+    import time
+
+    from app.models import Checkin, Senior
+    from app.services import checkins as service
+
+    centre, _, _, senior, _, first, _, _ = scene(db)
+    real_notify = service.notify_family
+    results = {}
+
+    def check_in_meanwhile():
+        with Session(app_engine, expire_on_commit=False) as s:
+            seniors_row = s.get(Senior, senior.user_id)
+            service.check_in(s, seniors_row, source="self", mood=None, actor=seniors_row.user, now=clock.now())
+        results["done"] = True
+
+    def notify_after_a_checkin_attempt(*args, **kwargs):
+        worker = threading.Thread(target=check_in_meanwhile)
+        worker.start()
+        time.sleep(0.5)  # long enough for an unguarded check-in to commit first
+        results["worker"] = worker
+        return real_notify(*args, **kwargs)
+
+    monkeypatch.setattr(service, "notify_family", notify_after_a_checkin_attempt)
+    run_tick(db, centre, clock.now())
+    results["worker"].join(10)
+    assert results.get("done")
+
+    db.expire_all()
+    assert len(list(db.scalars(select(Checkin)))) == 1
+    escalations = list(db.scalars(select(Escalation)))
+    assert all(e.closed_at is not None and e.outcome == "late_checkin" for e in escalations)
