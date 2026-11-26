@@ -1,0 +1,240 @@
+"""Check-ins, escalations and the tick. Day states come from app.domain.checkins; this module loads the data."""
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.audit import record_audit
+from app.domain.checkins import DaySnapshot, TickAction, day_state, tick_actions
+from app.errors import Conflict, Invalid, NotFound
+from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
+from app.schemas import FamilyDayOut, FamilySeniorOut
+from app.security.access import family_senior_ids
+from app.services.notify import alert_centre, notify_family, send_message
+from app.sgt import sgt_datetime, sgt_day
+
+STAFF_OUTCOMES = ("ok_forgot", "volunteer_seen_well", "unwell_referred", "away_unannounced",
+                  "unreachable_emergency")
+FAMILY_VIEW_DAYS = 14
+
+
+@dataclass
+class TickReport:
+    family_notified: int = 0
+    centre_alerted: int = 0
+
+    def add(self, other: "TickReport") -> None:
+        self.family_notified += other.family_notified
+        self.centre_alerted += other.centre_alerted
+
+
+def make_snapshot(senior: Senior, day: date, *, checkin: Checkin | None, away: bool, has_family: bool,
+                  escalation: Escalation | None) -> DaySnapshot:
+    return DaySnapshot(
+        window_start=sgt_datetime(day, senior.checkin_start), window_end=sgt_datetime(day, senior.checkin_end),
+        checked_in_at=checkin.at if checkin else None, away=away, has_family=has_family,
+        family_notified_at=escalation.family_notified_at if escalation else None,
+        family_reply=escalation.family_reply if escalation else None,
+        family_reply_at=escalation.family_reply_at if escalation else None,
+        closed_at=escalation.closed_at if escalation else None,
+        centre_alerted_at=escalation.centre_alerted_at if escalation else None)
+
+
+def _load_snapshot(session: Session, senior: Senior, day: date) -> tuple[DaySnapshot, Escalation | None]:
+    checkin = session.scalars(select(Checkin).where(Checkin.senior_id == senior.user_id, Checkin.day == day)).first()
+    away = session.scalars(select(Absence.id).where(Absence.senior_id == senior.user_id, Absence.start_day <= day,
+                                                    Absence.end_day >= day)).first() is not None
+    has_family = session.scalars(select(SeniorContact.id).where(SeniorContact.senior_id == senior.user_id)
+                                 .limit(1)).first() is not None
+    # populate_existing: a locked re-read must see what other transactions committed, not the cached row.
+    escalation = session.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id,
+                                                          Escalation.day == day)
+                                 .execution_options(populate_existing=True)).first()
+    return make_snapshot(senior, day, checkin=checkin, away=away, has_family=has_family,
+                         escalation=escalation), escalation
+
+
+# --- check-in ---------------------------------------------------------------------------------------------------
+
+def existing_checkin(session: Session, senior_id: int, day: date) -> Checkin | None:
+    return session.scalars(select(Checkin).where(Checkin.senior_id == senior_id, Checkin.day == day)).first()
+
+
+def check_in(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User, now: datetime) -> Checkin:
+    """Record today's check-in. Idempotent per Singapore day: a second one returns the first, unchanged."""
+    day = sgt_day(now)
+    existing = existing_checkin(session, senior.user_id, day)
+    if existing is not None:
+        return existing
+    checkin = Checkin(senior_id=senior.user_id, day=day, at=now, source=source, mood=mood, recorded_by=actor.id)
+    session.add(checkin)
+    try:
+        session.flush()
+    except IntegrityError:  # a concurrent request recorded it first
+        session.rollback()
+        return existing_checkin(session, senior.user_id, day)
+    centre_id = senior.user.centre_id
+    record_audit(session, actor_id=actor.id, centre_id=centre_id, action="checkin.recorded", entity_type="checkin",
+                 entity_id=checkin.id, at=now, detail={"senior_id": senior.user_id, "source": source})
+    escalation = session.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id,
+                                                          Escalation.day == day, Escalation.closed_at.is_(None))
+                                 .with_for_update()).first()
+    if escalation is not None:
+        escalation.closed_at = now
+        escalation.outcome = "volunteer_seen_well" if source == "volunteer" else "late_checkin"
+        escalation.closed_by = actor.id
+        record_audit(session, actor_id=actor.id, centre_id=centre_id, action="escalation.closed",
+                     entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": escalation.outcome})
+        name = senior.user.name
+        for task in session.scalars(select(Task).where(Task.escalation_id == escalation.id, Task.kind == "visit",
+                                                       Task.status.in_(("open", "assigned")))):
+            if task.status == "assigned" and task.volunteer_id is not None:
+                send_message(session, task.volunteer_id, "in_app",
+                             f"Visit to {name} is cancelled: they have checked in.", now)
+            task.status = "cancelled"
+    session.commit()
+    return checkin
+
+
+# --- family reply and closing -------------------------------------------------------------------------------------
+
+def get_escalation_for_family(session: Session, escalation_id: int, family: User) -> Escalation:
+    escalation = session.get(Escalation, escalation_id)
+    if family.role != "family" or escalation is None or escalation.senior_id not in family_senior_ids(session, family):
+        raise NotFound("not_found", "Not found")
+    return escalation
+
+
+def family_reply(session: Session, escalation: Escalation, family_user: User, reply: str, now: datetime) -> Escalation:
+    session.refresh(escalation, with_for_update=True)
+    if escalation.closed_at is not None:
+        raise Conflict("escalation_closed", "This case is already closed")
+    senior = session.get(Senior, escalation.senior_id)
+    escalation.family_reply = reply
+    escalation.family_reply_at = now
+    centre_id = senior.user.centre_id
+    record_audit(session, actor_id=family_user.id, centre_id=centre_id, action="escalation.family_reply",
+                 entity_type="escalation", entity_id=escalation.id, at=now, detail={"reply": reply})
+    if reply == "reached_ok":
+        escalation.closed_at = now
+        escalation.outcome = "family_confirmed_ok"
+        escalation.closed_by = family_user.id
+    else:
+        alert_centre(session, escalation, senior, now)
+    session.commit()
+    return escalation
+
+
+def get_escalation_for_staff(session: Session, escalation_id: int, staff: User) -> Escalation:
+    escalation = session.get(Escalation, escalation_id)
+    senior = session.get(Senior, escalation.senior_id) if escalation else None
+    if staff.role != "staff" or senior is None or senior.user.centre_id != staff.centre_id:
+        raise NotFound("not_found", "Not found")
+    return escalation
+
+
+def close_escalation(session: Session, escalation: Escalation, staff: User, outcome: str | None, note: str | None,
+                     now: datetime) -> Escalation:
+    if outcome not in STAFF_OUTCOMES:
+        raise Invalid("outcome_required", "Choose how this case ended: " + ", ".join(STAFF_OUTCOMES))
+    session.refresh(escalation, with_for_update=True)
+    if escalation.closed_at is not None:
+        raise Conflict("escalation_closed", "This case is already closed")
+    escalation.closed_at = now
+    escalation.outcome = outcome
+    escalation.closed_by = staff.id
+    escalation.note = note
+    record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="escalation.closed",
+                 entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": outcome})
+    session.commit()
+    return escalation
+
+
+# --- tick ---------------------------------------------------------------------------------------------------------
+
+def _tick_senior(session: Session, senior: Senior, now: datetime) -> TickReport:
+    report = TickReport()
+    day = sgt_day(now)
+    snapshot, _ = _load_snapshot(session, senior, day)
+    if not tick_actions(snapshot, now):
+        session.rollback()
+        return report
+    # One escalation per senior and day: create it if missing, then lock it. A concurrent tick either waits on the
+    # unique index and finds the row already handled, or skips the locked row.
+    session.execute(insert(Escalation).values(senior_id=senior.user_id, day=day, opened_at=now)
+                    .on_conflict_do_nothing(constraint="uq_escalations_senior_day"))
+    locked = session.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id, Escalation.day == day)
+                             .with_for_update(skip_locked=True).execution_options(populate_existing=True)).first()
+    if locked is None:
+        session.rollback()
+        return report
+    snapshot, escalation = _load_snapshot(session, senior, day)
+    centre_id = senior.user.centre_id
+    for action in tick_actions(snapshot, now):
+        if action is TickAction.OPEN_NOTIFY_FAMILY and notify_family(session, escalation, senior, now):
+            report.family_notified += 1
+        elif action in (TickAction.OPEN_ALERT_CENTRE, TickAction.ALERT_CENTRE) and \
+                alert_centre(session, escalation, senior, now):
+            report.centre_alerted += 1
+    if not (report.family_notified or report.centre_alerted):
+        if escalation.opened_at == now:  # we created it just now but a check-in or reply got there first
+            session.delete(escalation)
+        session.commit()
+        return report
+    if escalation.opened_at == now:
+        record_audit(session, actor_id=None, centre_id=centre_id, action="escalation.opened",
+                     entity_type="escalation", entity_id=escalation.id, at=now,
+                     detail={"senior_id": senior.user_id, "day": day.isoformat()})
+    session.commit()
+    return report
+
+
+def run_tick(session: Session, centre: Centre, now: datetime) -> TickReport:
+    """Evaluate today for every senior of the centre and send the notices that are due. Safe to run twice."""
+    report = TickReport()
+    seniors = list(session.scalars(select(Senior).join(User, User.id == Senior.user_id)
+                                   .where(User.centre_id == centre.id).order_by(Senior.user_id)))
+    for senior in seniors:
+        report.add(_tick_senior(session, senior, now))
+    return report
+
+
+def run_tick_all(session: Session, now: datetime) -> TickReport:
+    report = TickReport()
+    for centre in list(session.scalars(select(Centre).order_by(Centre.id))):
+        report.add(run_tick(session, centre, now))
+    return report
+
+
+# --- family view ----------------------------------------------------------------------------------------------------
+
+def family_view(session: Session, family: User, now: datetime) -> list[FamilySeniorOut]:
+    today = sgt_day(now)
+    days = [today - timedelta(days=n) for n in range(FAMILY_VIEW_DAYS - 1, -1, -1)]
+    out = []
+    for senior_id in sorted(family_senior_ids(session, family)):
+        senior = session.get(Senior, senior_id)
+        checkins = {c.day: c for c in session.scalars(select(Checkin).where(
+            Checkin.senior_id == senior_id, Checkin.day >= days[0], Checkin.day <= today))}
+        escalations = {e.day: e for e in session.scalars(select(Escalation).where(
+            Escalation.senior_id == senior_id, Escalation.day >= days[0], Escalation.day <= today))}
+        absences = list(session.scalars(select(Absence).where(
+            Absence.senior_id == senior_id, Absence.start_day <= today, Absence.end_day >= days[0])))
+        has_family = session.scalar(select(func.count(SeniorContact.id)).where(
+            SeniorContact.senior_id == senior_id)) > 0
+        rows = []
+        for day in days:
+            snapshot = make_snapshot(senior, day, checkin=checkins.get(day),
+                                     away=any(a.start_day <= day <= a.end_day for a in absences),
+                                     has_family=has_family, escalation=escalations.get(day))
+            rows.append(FamilyDayOut(day=day, state=day_state(snapshot, now).value,
+                                     checked_in_at=snapshot.checked_in_at))
+        open_escalation = session.scalars(select(Escalation.id).where(
+            Escalation.senior_id == senior_id, Escalation.closed_at.is_(None)).order_by(Escalation.day.desc())).first()
+        out.append(FamilySeniorOut(senior_id=senior_id, name=senior.user.name, days=rows,
+                                   open_escalation_id=open_escalation))
+    return out

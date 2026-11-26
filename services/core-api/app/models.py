@@ -1,10 +1,11 @@
 """Database tables. Times are stored as timestamptz in UTC; all timestamps are set by services from the Clock."""
 
-from datetime import datetime, time
+from datetime import date, datetime, time
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     String,
@@ -94,3 +95,89 @@ class AuditEntry(Base):
     entity_id: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
     at: Mapped[datetime]
+
+
+class Checkin(Base):
+    __tablename__ = "checkins"
+    __table_args__ = (
+        CheckConstraint("source IN ('self', 'staff', 'volunteer')", name="ck_checkins_source"),
+        CheckConstraint("mood IS NULL OR mood IN ('good', 'okay', 'not_good')", name="ck_checkins_mood"),
+        UniqueConstraint("senior_id", "day", name="uq_checkins_senior_day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"))
+    day: Mapped[date] = mapped_column(Date)  # Singapore calendar date
+    at: Mapped[datetime]
+    source: Mapped[str] = mapped_column(String(16))
+    mood: Mapped[str | None] = mapped_column(String(16))
+    recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Absence(Base):
+    __tablename__ = "absences"
+    __table_args__ = (CheckConstraint("end_day >= start_day", name="ck_absences_range"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"))
+    start_day: Mapped[date] = mapped_column(Date)
+    end_day: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str | None] = mapped_column(String(255))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class Escalation(Base):
+    __tablename__ = "escalations"
+    __table_args__ = (
+        CheckConstraint("family_reply IS NULL OR family_reply IN ('reached_ok', 'not_reached')",
+                        name="ck_escalations_family_reply"),
+        UniqueConstraint("senior_id", "day", name="uq_escalations_senior_day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"))
+    day: Mapped[date] = mapped_column(Date)
+    opened_at: Mapped[datetime]
+    family_notified_at: Mapped[datetime | None]
+    family_reply: Mapped[str | None] = mapped_column(String(16))
+    family_reply_at: Mapped[datetime | None]
+    centre_alerted_at: Mapped[datetime | None]
+    closed_at: Mapped[datetime | None]
+    outcome: Mapped[str | None] = mapped_column(String(32))
+    closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (CheckConstraint("channel IN ('sms', 'in_app')", name="ck_messages_channel"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    channel: Mapped[str] = mapped_column(String(8))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime]
+    read_at: Mapped[datetime | None]
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        CheckConstraint("kind IN ('visit', 'meal', 'goods')", name="ck_tasks_kind"),
+        CheckConstraint("status IN ('open', 'assigned', 'done', 'failed', 'cancelled')", name="ck_tasks_status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"))
+    kind: Mapped[str] = mapped_column(String(8))
+    senior_id: Mapped[int | None] = mapped_column(ForeignKey("seniors.user_id"))
+    escalation_id: Mapped[int | None] = mapped_column(ForeignKey("escalations.id"))
+    meal_order_id: Mapped[int | None]  # foreign key added with meal orders
+    item_request_id: Mapped[int | None]  # foreign key added with item requests
+    window_start: Mapped[datetime | None]
+    window_end: Mapped[datetime | None]
+    volunteer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(16), server_default=text("'open'"))
+    seen_well: Mapped[bool | None]
+    note: Mapped[str | None] = mapped_column(Text)
+    completed_at: Mapped[datetime | None]

@@ -1,7 +1,7 @@
 """Request and response models of the HTTP API."""
 
 import re
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -189,3 +189,97 @@ class AuditOut(BaseModel):
     entity_id: str
     detail: dict
     at: datetime
+
+
+# --- check-ins, escalations, messages -------------------------------------------------------------------------
+
+Mood = Literal["good", "okay", "not_good"]
+
+
+class CheckinIn(BaseModel):
+    mood: Mood | None = None
+
+
+class CheckinOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    senior_id: int
+    day: date
+    at: datetime
+    source: Literal["self", "staff", "volunteer"]
+    mood: Mood | None
+
+
+class FamilyReplyIn(BaseModel):
+    reply: Literal["reached_ok", "not_reached"]
+
+
+class CloseEscalationIn(BaseModel):
+    outcome: str | None = None  # validated in the service so a missing value gives `outcome_required`
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class EscalationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    senior_id: int
+    day: date
+    opened_at: datetime
+    family_notified_at: datetime | None
+    family_reply: Literal["reached_ok", "not_reached"] | None
+    family_reply_at: datetime | None
+    centre_alerted_at: datetime | None
+    closed_at: datetime | None
+    outcome: str | None
+    note: str | None
+
+
+class FamilyEscalationOut(BaseModel):
+    """What a family member sees of an escalation: no staff note, no closer."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    senior_id: int
+    day: date
+    family_reply: Literal["reached_ok", "not_reached"] | None
+    closed_at: datetime | None
+
+
+class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    channel: Literal["sms", "in_app"]
+    body: str
+    created_at: datetime
+    read_at: datetime | None
+
+
+class OutboxOut(BaseModel):
+    id: int
+    recipient_name: str
+    body: str
+    created_at: datetime
+
+
+class TickReportOut(BaseModel):
+    family_notified: int
+    centre_alerted: int
+
+
+class FamilyDayOut(BaseModel):
+    day: date
+    state: str
+    checked_in_at: datetime | None
+
+
+class FamilySeniorOut(BaseModel):
+    """The family view of one senior: first name-level facts only. No mood, notes, address, phone or contacts."""
+
+    senior_id: int
+    name: str
+    days: list[FamilyDayOut]
+    open_escalation_id: int | None
