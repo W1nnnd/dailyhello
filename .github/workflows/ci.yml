@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read # the jobs only check the code out
+
 jobs:
   test:
     runs-on: ubuntu-latest
