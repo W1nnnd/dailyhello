@@ -217,6 +217,33 @@ def test_core_api_sends_only_coordinates_to_the_directory(client, db, hawker):
     assert {c.get("centre_id") for c in hawker.calls if c["op"] == "stalls"} == {"c1"}
 
 
+@pytest.mark.parametrize("dish_id", ["../health", "a/b", "x?y=1", "a\x00b", "..", "d rice", "d%2Frice", "x" * 129, ""])
+def test_a_dish_id_with_path_characters_is_refused(client, db, hawker, dish_id):
+    """The id goes into the directory's URL, with the service token: only letters, digits, "-" and "_" pass."""
+    centre, staff, staff_h, senior, senior_h, *_ = scene(db)
+    r = order(client, senior_h, dish_id)
+    assert r.status_code == 422, r.text
+    assert hawker.calls == []  # refused before any call to the directory
+    assert db.scalars(select(MealOrder)).all() == []
+
+
+@pytest.mark.parametrize("centre_id", ["%2E%2E", "c1%3Fx%3D1", "a.b", "c%201", "x" * 129])
+def test_a_centre_id_with_path_characters_is_refused(client, db, hawker, centre_id):
+    centre, staff, staff_h, senior, senior_h, *_ = scene(db)
+    r = client.get(f"/api/me/meal-options/{centre_id}/stalls", headers=senior_h)
+    assert r.status_code == 422, r.text
+    assert hawker.calls == []
+
+
+def test_real_looking_ids_still_pass(client, db, hawker):
+    centre, staff, staff_h, senior, senior_h, *_ = scene(db)
+    assert client.get("/api/me/meal-options/c1/stalls", headers=senior_h).status_code == 200
+    # An id in the directory's own style that it does not know: asked for, and not found there
+    r = order(client, senior_h, "redhill-lane-blk-85-redhill-food-centre-s1-d1")
+    assert r.status_code == 404
+    assert hawker.calls[-1] == dict(op="dish", dish_id="redhill-lane-blk-85-redhill-food-centre-s1-d1")
+
+
 def test_directory_down_returns_502(client, db, hawker):
     centre, staff, staff_h, senior, senior_h, *_ = scene(db)
     hawker.down = True

@@ -1,13 +1,13 @@
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
 from app.hawker_client import HawkerClient
 from app.models import User
-from app.schemas import MealIn, MealKind, MealOptionsOut, MealOrderOut, StaffMealOut
+from app.schemas import DIRECTORY_ID_PATTERN, MealIn, MealKind, MealOptionsOut, MealOrderOut, StaffMealOut
 from app.security.deps import require_role, require_staff
 from app.services import meals as service
 from app.sgt import sgt_day
@@ -27,8 +27,9 @@ def meal_options(meal: MealKind, senior: User = Depends(require_senior), session
 
 
 @router.get("/me/meal-options/{centre_id}/stalls")
-def meal_stalls(centre_id: str, senior: User = Depends(require_senior), session: Session = Depends(get_session),
-                hawker: HawkerClient = Depends(get_hawker), now: datetime = Depends(get_now)):
+def meal_stalls(centre_id: str = Path(pattern=DIRECTORY_ID_PATTERN), senior: User = Depends(require_senior),
+                session: Session = Depends(get_session), hawker: HawkerClient = Depends(get_hawker),
+                now: datetime = Depends(get_now)):
     return service.stalls(session, hawker, senior, centre_id, now)
 
 

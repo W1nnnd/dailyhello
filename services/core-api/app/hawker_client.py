@@ -1,8 +1,12 @@
 """The client for hawker-directory. It sends only coordinates, a date, a limit and centre or dish ids: never a name,
-a phone number or a user id."""
+a phone number or a user id.
+
+An id is sent as one percent-encoded path segment, so whatever it contains it cannot choose another route of the
+directory. An answer that is not in the expected shape is treated like no answer (502)."""
 
 from datetime import date
 from typing import Protocol
+from urllib.parse import quote
 
 import httpx
 
@@ -26,6 +30,16 @@ def _unavailable() -> BadGateway:
     return BadGateway("hawker_directory_unavailable", "The hawker directory is not available right now")
 
 
+_DISH_KEYS = ("id", "name", "price_cents", "tags")
+
+
+def _records(value, *keys: str) -> list[dict]:
+    """`value` as a list of objects that each have `keys`; anything else means the directory cannot be relied on."""
+    if not isinstance(value, list) or not all(isinstance(v, dict) and all(k in v for k in keys) for v in value):
+        raise _unavailable()
+    return value
+
+
 class HttpHawkerClient:
     def __init__(self, url: str, token: str, transport: httpx.BaseTransport | None = None):
         self._http = httpx.Client(base_url=url.rstrip("/"), headers={"X-Service-Token": token},
@@ -34,7 +48,7 @@ class HttpHawkerClient:
     def _get(self, path: str, params: dict | None = None):
         try:
             response = self._http.get(path, params=params)
-        except httpx.HTTPError as exc:  # connection errors and timeouts
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:  # connection errors, timeouts, a URL httpx will not send
             raise _unavailable() from exc
         if response.status_code == 404:
             raise NotFound("not_found", "Not found")
@@ -46,10 +60,17 @@ class HttpHawkerClient:
             raise _unavailable() from exc
 
     def nearest(self, x: float, y: float, day: date, limit: int) -> list[dict]:
-        return self._get("/nearest", {"x": x, "y": y, "date": day.isoformat(), "limit": limit})
+        return _records(self._get("/nearest", {"x": x, "y": y, "date": day.isoformat(), "limit": limit}),
+                        "id", "name", "address", "distance_m")
 
     def stalls(self, centre_id: str) -> list[dict]:
-        return self._get(f"/centres/{centre_id}/stalls")
+        stalls = _records(self._get(f"/centres/{quote(centre_id, safe='')}/stalls"), "id", "name", "dishes")
+        for stall in stalls:
+            _records(stall["dishes"], *_DISH_KEYS)
+        return stalls
 
     def dish(self, dish_id: str) -> dict:
-        return self._get(f"/dishes/{dish_id}")
+        found = self._get(f"/dishes/{quote(dish_id, safe='')}")
+        _records([found], "dish", "stall_name", "centre_id", "centre_name")
+        _records([found["dish"]], *_DISH_KEYS)
+        return found

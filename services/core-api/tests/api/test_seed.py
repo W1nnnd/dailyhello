@@ -273,3 +273,14 @@ def test_meal_request_accepts_the_longest_real_dish_id():
     stalls = json.loads((HAWKER_DATA / "stalls.json").read_text())
     longest = max((d["id"] for v in stalls.values() for st in v for d in st["dishes"]), key=len)
     assert MealIn(dish_id=longest, meal="lunch").dish_id == longest
+
+
+def test_every_real_directory_id_passes_the_id_pattern():
+    """The pattern that keeps path characters out of the directory's URL must not refuse a real centre or dish."""
+    import re
+
+    from app.schemas import DIRECTORY_ID_PATTERN
+    centres = json.loads((HAWKER_DATA / "hawker_centres.json").read_text())
+    stalls = json.loads((HAWKER_DATA / "stalls.json").read_text())
+    ids = [c["id"] for c in centres] + [d["id"] for v in stalls.values() for st in v for d in st["dishes"]]
+    assert len(ids) > 100 and all(re.fullmatch(DIRECTORY_ID_PATTERN, i) for i in ids)

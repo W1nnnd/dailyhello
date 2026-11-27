@@ -414,10 +414,13 @@ class StaffUserOut(BaseModel):
 
 
 MealKind = Literal["lunch", "dinner"]
+# A hawker centre's or a dish's id in the directory. It becomes a segment of the directory's URL, so only letters,
+# digits, "-" and "_" pass (every real id does; the longest is 78 characters).
+DIRECTORY_ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
 
 
 class MealIn(BaseModel):
-    dish_id: str = Field(min_length=1, max_length=128)
+    dish_id: str = Field(pattern=DIRECTORY_ID_PATTERN)
     meal: MealKind
 
 
