@@ -401,6 +401,123 @@
   outline: none; /* the ring is drawn round the whole choice */
 }
 
+/* Away dates on the home: the period in progress in the away tint, one still to come in a plain card. Each card's
+   own buttons sit under its words; "I am back" and "Remove" ask first, in words, in the same place. */
+.away-card {
+  scroll-margin-top: var(--space-xl);
+}
+.away-card:focus {
+  outline: none;
+}
+.away-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.away-card .checked-in-text {
+  flex: 1;
+  min-width: 0;
+}
+.state-away .checked-in-title,
+.state-away .checked-in-icon {
+  color: var(--color-ink); /* the away ink (slate) is 5.9:1 on the gray tint, under the 7:1 senior floor */
+}
+.away-later {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+}
+.away-later .checked-in-icon {
+  color: var(--color-slate);
+}
+.away-ask {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+.away-confirm {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-family-bg);
+  color: var(--color-ink); /* 15:1 on peach */
+  font-weight: 600;
+}
+.away-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.away-ask .away-actions {
+  margin-top: 0;
+}
+.checked-in-text > .away-actions {
+  margin-top: var(--space-sm);
+}
+.away-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--button-height);
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--state-ok-bg);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.away-done .icon {
+  color: var(--state-ok-ink);
+}
+.away-done:focus {
+  outline: none;
+}
+.away-done:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* The away step: two dates, label above each (8px), then the reasons; 16px between fields, 24px before the reasons */
+.away-form {
+  display: grid;
+  gap: var(--space-md);
+}
+.away-field {
+  display: grid;
+  gap: var(--space-xs);
+}
+.away-field input {
+  font-size: var(--font-size-senior-input);
+}
+.away-error {
+  color: var(--error-ink-senior);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: var(--lh-small);
+}
+.away-field input[aria-invalid="true"] {
+  border-color: var(--error-ink-senior);
+}
+.away-reasons {
+  display: grid;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs); /* separate questions sit further apart than two dates: 24 */
+}
+/* A reason chosen: the primary edge and the lavender ground, with a tick; the same look as a chosen delivery */
+.pick-row[aria-pressed] {
+  border-width: 2px; /* on every reason, so choosing one changes its colour, not its size */
+}
+.pick-row[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-tint-lavender);
+}
+.pick-row[aria-pressed="true"] > .icon {
+  width: 28px;
+  height: 28px;
+  color: var(--color-primary);
+}
+
 @media (max-width: 640px) {
   .senior-page {
     gap: var(--space-xl);
@@ -416,7 +533,8 @@
   .btn-hero {
     min-height: 112px;
   }
-  .checked-in {
+  .checked-in,
+  .away-later {
     padding: var(--space-lg);
   }
   .today-row {

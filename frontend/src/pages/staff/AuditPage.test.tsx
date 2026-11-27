@@ -54,6 +54,22 @@ test("action codes become plain sentences", () => {
   );
 });
 
+test("away periods read in plain words, with their days and reason", () => {
+  const days = { start_day: "2026-11-26", end_day: "2026-12-03" };
+  expect(auditSentence(entry("absence.added", { subject: "Chen Mei Hua", detail: { ...days, reason: "In hospital" } }))).toBe(
+    "Marked Chen Mei Hua as away, 26 Nov to 3 Dec: In hospital",
+  );
+  expect(auditSentence(entry("absence.added", { subject: "Chen Mei Hua", detail: { ...days, reason: null } }))).toBe(
+    "Marked Chen Mei Hua as away, 26 Nov to 3 Dec",
+  );
+  expect(auditSentence(entry("absence.ended", { subject: "Chen Mei Hua", detail: { ...days, reason: null } }))).toBe(
+    "Ended Chen Mei Hua's away period",
+  );
+  expect(auditSentence(entry("absence.removed", { subject: "Chen Mei Hua", detail: { ...days, reason: null } }))).toBe(
+    "Removed Chen Mei Hua's away dates, 26 Nov to 3 Dec",
+  );
+});
+
 test("an unknown action shows its code, so nothing is hidden", () => {
   expect(auditSentence(entry("report.exported"))).toBe("report.exported");
 });

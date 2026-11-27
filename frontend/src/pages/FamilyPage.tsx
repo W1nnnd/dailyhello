@@ -1,13 +1,16 @@
 // Family updates: for each linked senior, "Are they all right today?" in words, the last 14 days, and, while the
 // family is being asked, the one question with its two answers. Phone first.
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DayState, FamilyDayOut, FamilyEscalationOut, FamilyReply, FamilySeniorOut } from "../api/types";
-import { IconAlert, IconAway, IconCheck, IconClock, IconPerson, IconPhone, IconSettled } from "../components/icons";
+import { IconAlert, IconAway, IconCheck, IconClock, IconPerson, IconPhone, IconPlus, IconSettled } from "../components/icons";
+import { AwayForm, AwayList, useAbsences } from "../components/AwayDates";
 import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
 import { dayParts, formatSgtTime } from "../utils/time";
+import { todayOn } from "./awayDates";
+import { useCentreClock } from "./senior/shared";
 
 interface StateLook {
   word: string; // the short word on a day cell and in the legend
@@ -57,6 +60,7 @@ export default function FamilyPage() {
   const [sending, setSending] = useState<{ id: number; reply: FamilyReply } | null>(null);
   const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({});
   const [noticesKey, setNoticesKey] = useState(0);
+  const clock = useCentreClock();
 
   const load = useCallback(async () => {
     setLoadFailed(false);
@@ -111,6 +115,7 @@ export default function FamilyPage() {
         outcome={outcomes[s.senior_id]}
         sending={sending?.id === s.senior_id ? sending.reply : null}
         onAnswer={(id, reply) => answer(s, id, reply)}
+        centreDay={clock === undefined ? null : todayOn(clock)}
       />
     ));
   }
@@ -129,11 +134,13 @@ function SeniorCard({
   outcome,
   sending,
   onAnswer,
+  centreDay,
 }: {
   senior: FamilySeniorOut;
   outcome: Outcome | undefined;
   sending: FamilyReply | null;
   onAnswer: (escalationId: number, reply: FamilyReply) => void;
+  centreDay: string | null; // the centre's date, once its clock is known
 }) {
   const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
   const openId = senior.open_escalation_id;
@@ -243,6 +250,88 @@ function SeniorCard({
           </div>
         )}
       </section>
+      {centreDay !== null && <FamilyAway seniorId={senior.senior_id} name={senior.name} today={centreDay} />}
     </div>
+  );
+}
+
+/** "Away dates": the periods that have not ended, and adding one, in the card. */
+function FamilyAway({ seniorId, name, today }: { seniorId: number; name: string; today: string }) {
+  const { absences, loadError, load } = useAbsences(seniorId);
+  const [adding, setAdding] = useState(false);
+  const [asking, setAsking] = useState<number | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [focusAdd, setFocusAdd] = useState(false);
+
+  useEffect(() => {
+    if (focusAdd) addRef.current?.focus();
+    setFocusAdd(false);
+  }, [focusAdd]);
+
+  function close() {
+    setAdding(false);
+    setFocusAdd(true);
+  }
+
+  let body: ReactNode;
+  if (loadError != null) {
+    body = <LoadFailed text="We cannot load the away dates right now. Please try again in a minute" onRetry={load} />;
+  } else if (absences === null) {
+    body = (
+      <p className="loading" role="status">
+        Loading the away dates…
+      </p>
+    );
+  } else {
+    body = (
+      <>
+        <AwayList
+          seniorId={seniorId}
+          absences={absences}
+          today={today}
+          asking={asking}
+          onAsk={(id) => {
+            setAsking(id);
+            setAdding(false);
+          }}
+          onChanged={load}
+        />
+        {adding ? (
+          <AwayForm
+            seniorId={seniorId}
+            today={today}
+            onCancel={close}
+            onSaved={async () => {
+              await load();
+              close();
+            }}
+          />
+        ) : (
+          <div className="form-buttons">
+            <button
+              ref={addRef}
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setAdding(true);
+                setAsking(null);
+              }}
+            >
+              <IconPlus />
+              Add away dates
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <section className="card away-dates-card" aria-label={`Away dates for ${name}`}>
+      <h2 className="away-dates-title">
+        Away dates
+      </h2>
+      {body}
+    </section>
   );
 }

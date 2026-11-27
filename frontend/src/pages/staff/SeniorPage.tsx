@@ -36,9 +36,11 @@ import {
   SeniorDraft,
   WindowFields,
 } from "./seniorFields";
+import AwayCard from "./AwayCard";
+import { Card } from "./RecordCard";
 import { Badge, CHECKIN_LOOK, checkinWindow, clockOf, dietWord, formatPhone, LoadFailed } from "./shared";
 
-type Section = "contact" | "care" | "notes" | "contacts" | "pin";
+type Section = "contact" | "care" | "notes" | "contacts" | "away" | "pin";
 
 export default function SeniorPage() {
   const { id } = useParams();
@@ -254,6 +256,7 @@ function SeniorRecord({ id }: { id: number }) {
               setEditing(null);
             }}
           />
+          <AwayCard seniorId={senior.id} open={editing === "away"} onOpen={edit("away")} onClose={done} />
           <PinCard seniorId={senior.id} open={editing === "pin"} onOpen={edit("pin")} onClose={done} />
         </div>
       </div>
@@ -267,37 +270,6 @@ function BackLink() {
       <IconBack />
       Back to seniors
     </Link>
-  );
-}
-
-/** A card with one job: its title, and "Edit" where editing applies. */
-function Card({
-  title,
-  editing,
-  onEdit,
-  className,
-  children,
-}: {
-  title: string;
-  editing?: boolean;
-  onEdit?: () => void;
-  className?: string;
-  children: ReactNode;
-}) {
-  const id = useId();
-  const classes = ["card record-card", editing ? "is-editing" : "", className ?? ""].filter(Boolean).join(" ");
-  return (
-    <section className={classes} aria-labelledby={id}>
-      <div className="record-card-head">
-        <h2 id={id}>{title}</h2>
-        {onEdit && !editing && (
-          <button type="button" className="btn btn-ghost btn-small edit-button" onClick={onEdit}>
-            Edit
-          </button>
-        )}
-      </div>
-      {children}
-    </section>
   );
 }
 

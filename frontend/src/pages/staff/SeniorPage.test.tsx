@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
+import type { AbsenceOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { renderAt, signedInAs } from "../../test/app";
 import { reply, requestsTo } from "../../test/mockApi";
@@ -65,6 +65,7 @@ function recordApi(routes: Record<string, unknown> = {}) {
     "GET /api/today": () => ({ rows: [today] }),
     "GET /api/demo-clock": { now: sgt("09:15"), offset_minutes: 0, is_demo: false },
     "GET /api/users?role=family": FAMILY,
+    "GET /api/seniors/739/absences": [],
     ...routes,
   });
   return { api, setToday: (row: TodayRow) => (today = row) };
@@ -284,4 +285,79 @@ test("a record that is not there says so", async () => {
   recordApi({ "GET /api/seniors/739": reply(404, { error: "not_found", message: "Not found" }) });
   renderAt("/staff/seniors/739");
   expect(await main().findByRole("alert")).toHaveTextContent("We cannot load this record");
+});
+
+/** An away period's dates as shown, whole, though each date sits in its own span. */
+const days = (text: string) => (_: string, el: Element | null) => el?.className === "away-days" && el.textContent === text;
+
+// --- away dates ---------------------------------------------------------------------------------------------------
+
+const AWAY_NOW: AbsenceOut = { id: 61, start_day: "2026-11-30", end_day: "2026-12-03", reason: "In hospital", in_progress: true };
+const AWAY_LATER: AbsenceOut = { id: 62, start_day: "2026-12-10", end_day: "2026-12-12", reason: "Travelling", in_progress: false };
+
+test("away dates: a card in the record, empty, with Add in its header", async () => {
+  recordApi();
+  await open();
+  const away = section("Away dates");
+  expect(await away.findByText("No away dates")).toBeInTheDocument();
+  expect(away.getByRole("button", { name: "Add" })).toBeInTheDocument();
+});
+
+test("away dates: adding saves through the absences routes only, never asking for the record again", async () => {
+  let rows: AbsenceOut[] = [AWAY_NOW];
+  const { api } = recordApi({
+    "GET /api/seniors/739/absences": () => rows,
+    "POST /api/seniors/739/absences": (body: { start_day: string; end_day: string; reason: string | null }) => {
+      const out = { id: 63, ...body, in_progress: false };
+      rows = [AWAY_NOW, out];
+      return reply(201, out);
+    },
+  });
+  await open();
+  const away = section("Away dates");
+  await userEvent.click(await away.findByRole("button", { name: "Add" }));
+  expect(away.getByLabelText("First day away")).toHaveValue("2026-12-01");
+  await userEvent.clear(away.getByLabelText("First day away"));
+  await userEvent.type(away.getByLabelText("First day away"), "2026-12-10");
+  await userEvent.type(away.getByLabelText("Last day away"), "2026-12-12");
+  await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
+
+  expect(await away.findByText(days("10 Dec to 12 Dec"))).toBeInTheDocument();
+  expect(away.getByText(days("30 Nov to 3 Dec"))).toBeInTheDocument();
+  expect(requestsTo(api, "POST /api/seniors/739/absences")).toEqual([
+    { start_day: "2026-12-10", end_day: "2026-12-12", reason: null },
+  ]);
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
+});
+
+test("away dates: one section in edit mode at a time", async () => {
+  recordApi();
+  await open();
+  const away = section("Away dates");
+  await userEvent.click(await away.findByRole("button", { name: "Add" }));
+  expect(away.getByLabelText("First day away")).toBeInTheDocument();
+  await userEvent.click(section("Contact and address").getByRole("button", { name: "Edit" }));
+  expect(away.queryByLabelText("First day away")).not.toBeInTheDocument();
+  await userEvent.click(away.getByRole("button", { name: "Add" }));
+  expect(section("Contact and address").queryByLabelText("Address")).not.toBeInTheDocument();
+  expect(main().getByRole("button", { name: "Record check-in" })).toHaveClass("btn-secondary"); // Save is the primary
+});
+
+test("away dates: removing one that has not started asks first, then it is gone", async () => {
+  let rows = [AWAY_NOW, AWAY_LATER];
+  const { api } = recordApi({
+    "GET /api/seniors/739/absences": () => rows,
+    "DELETE /api/seniors/739/absences/62": () => {
+      rows = [AWAY_NOW];
+      return reply(204);
+    },
+  });
+  await open();
+  const away = section("Away dates");
+  await userEvent.click(await away.findByRole("button", { name: "Remove: 10 Dec to 12 Dec" }));
+  expect(away.getByText("Check-ins will be asked for on these days")).toBeInTheDocument();
+  await userEvent.click(away.getByRole("button", { name: "Yes, remove" }));
+  await waitFor(() => expect(away.queryByText(days("10 Dec to 12 Dec"))).not.toBeInTheDocument());
+  expect(requestsTo(api, "DELETE /api/seniors/739/absences/62")).toHaveLength(1);
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
 });

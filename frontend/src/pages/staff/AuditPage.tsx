@@ -5,7 +5,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { AuditOut, Outcome } from "../../api/types";
-import { formatSgt, formatSgtTime } from "../../utils/time";
+import { awayDays, formatSgt, formatSgtTime, sgtDate } from "../../utils/time";
 import { EmptyState, LoadFailed, outcomeWords } from "./shared";
 
 const PAGE = 50;
@@ -33,6 +33,12 @@ function changedWhat(detail: Record<string, unknown>): string {
   return words.length ? listWords(words) : "details";
 }
 
+/** An away entry's days, with the year where it is not the year the entry was made. */
+function awayFor(e: AuditOut): string {
+  const { start_day: start, end_day: end } = e.detail;
+  return typeof start === "string" && typeof end === "string" ? awayDays(start, end, sgtDate(e.at)) : "";
+}
+
 const KIND_WORDS: Record<string, string> = { visit: "a home visit", meal: "a meal delivery", goods: "a goods delivery" };
 
 /** One entry as a sentence. The subject (a name, or goods and their count) is written in where it reads naturally. */
@@ -46,7 +52,15 @@ export function auditSentence(e: AuditOut): string {
     case "senior.created":
       return `Enrolled ${who}`;
     case "senior.updated":
-      return text("absence") ? `Marked ${who} as away: ${text("absence")}` : `Changed ${who}'s ${changedWhat(d)}`;
+      return `Changed ${who}'s ${changedWhat(d)}`;
+    case "absence.added": {
+      const reason = text("reason");
+      return `Marked ${who} as away, ${awayFor(e)}${reason ? `: ${reason}` : ""}`;
+    }
+    case "absence.ended":
+      return `Ended ${who}'s away period`;
+    case "absence.removed":
+      return `Removed ${who}'s away dates, ${awayFor(e)}`;
     case "senior.pin_reset":
       return `Reset ${who}'s PIN`;
     case "senior.contact_added":

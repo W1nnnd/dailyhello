@@ -31,6 +31,7 @@ export function mealOptions(meal: "lunch" | "dinner", creditCents = 2150): MealO
 }
 
 export const EMPTY_DAY: SeniorTodayOut = { checked_in_at: null, mood: null, visits: [], meals: [], goods: [] };
+export const CHECKED_IN_DAY: SeniorTodayOut = { ...EMPTY_DAY, checked_in_at: sgt("08:31") };
 
 /** Signs a senior in and answers the shell's and the centre clock's calls; `routes` add or override the rest. */
 export function signedInAsSenior(time: string, routes: Record<string, unknown> = {}) {
@@ -40,6 +41,7 @@ export function signedInAsSenior(time: string, routes: Record<string, unknown> =
     "GET /api/demo-clock": clockAt(time),
     "GET /api/me/meal-options?meal=lunch": mealOptions("lunch"),
     "GET /api/me/meal-options?meal=dinner": mealOptions("dinner"),
+    "GET /api/seniors/114/absences": [],
     ...routes,
   });
 }

@@ -601,3 +601,86 @@
     color: var(--color-slate);
   }
 }
+
+/* ---------- away dates: the family card, and the same list and form in the staff record ---------- */
+.away-dates-card {
+  display: grid;
+  gap: var(--space-md);
+}
+.away-dates-title {
+  font-size: var(--font-size-heading-5);
+}
+/* Periods in one bordered list: each row its dates and reason, then the state and its one action */
+.away-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+.away-row {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+}
+.away-row + .away-row {
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.away-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  min-height: calc(var(--row-min-height) - 2 * var(--space-sm)); /* the row is 60px with its padding */
+}
+.away-row-text {
+  display: grid;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.away-days {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.away-reason {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+}
+.away-now .icon {
+  width: 16px;
+  height: 16px;
+}
+.away-row-action {
+  margin-left: auto;
+}
+.away-row-ask {
+  display: grid;
+  gap: var(--space-sm);
+}
+.away-empty {
+  display: grid;
+  gap: var(--space-xxs);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.away-empty-title {
+  font-weight: 600;
+}
+/* The form: label to input 8, input to its error 8, field to field 16, last field to the buttons 16 */
+.away-form-std,
+.away-dates {
+  display: grid;
+  gap: var(--space-md);
+}
+.away-form-std .field-error {
+  color: var(--state-centre-ink);
+  font-size: var(--font-size-body-sm);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.away-form-std input[aria-invalid="true"] {
+  border-color: var(--state-centre-ink);
+}

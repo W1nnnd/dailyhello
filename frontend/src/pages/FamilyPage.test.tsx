@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
+import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
 import { reply, requestsTo } from "../test/mockApi";
 
@@ -44,12 +44,21 @@ function senior(
 const ALL_WELL = senior("CHECKED_IN", null, "2026-11-30T23:42:00Z");
 const ALERTED = senior("FAMILY_ALERTED", 77);
 
+/** The family signed in; the centre's clock and the senior's away dates answer unless a test says otherwise. */
+function familyApi(routes: Record<string, unknown>) {
+  return signedInAs(FAMILY, {
+    "GET /api/demo-clock": { now: "2026-12-01T01:15:00Z", offset_minutes: 0, is_demo: true },
+    "GET /api/seniors/211/absences": [],
+    ...routes,
+  });
+}
+
 function main() {
   return within(screen.getByRole("main"));
 }
 
 test("the card says in words that they checked in today, then the last 14 days oldest first, with a legend", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
   renderAt("/family");
 
   expect(await main().findByRole("heading", { name: "Family updates" })).toBeInTheDocument();
@@ -78,14 +87,14 @@ test.each([
   ["CENTRE_ALERTED", "The centre is following up"],
   ["CLOSED", "Settled today"],
 ] as [DayState, string][])("today's %s reads %s", async (state, words) => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [senior(state)], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [senior(state)], "GET /api/me/messages": [] });
   renderAt("/family");
   const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
   expect(card.getByText(words)).toBeInTheDocument();
 });
 
 test("the alert banner shows only while the family is being asked, with exactly two answers", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [ALERTED], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [ALERTED], "GET /api/me/messages": [] });
   renderAt("/family");
 
   const banner = within(await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" }));
@@ -97,7 +106,7 @@ test("the alert banner shows only while the family is being asked, with exactly 
 });
 
 test("the question still shows after the hour passes and the centre has the case, if the family has not answered", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [senior("CENTRE_ALERTED", 77)], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [senior("CENTRE_ALERTED", 77)], "GET /api/me/messages": [] });
   renderAt("/family");
   const banner = within(await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" }));
   expect(banner.getAllByRole("button").map((b) => b.textContent)).toEqual([
@@ -111,7 +120,7 @@ test("the banner is decided by today, not by an alert earlier in the fortnight",
   // An older case still open (not yet closed by staff) while today is fine: no question about today.
   const earlier = senior("CHECKED_IN", 70, "2026-11-30T23:42:00Z");
   earlier.days[10] = { ...earlier.days[10], state: "FAMILY_ALERTED" };
-  signedInAs(FAMILY, { "GET /api/family/seniors": [earlier], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [earlier], "GET /api/me/messages": [] });
   renderAt("/family");
   await main().findByText("Checked in at 07:42");
   expect(main().queryByRole("button", { name: "I can't reach them" })).not.toBeInTheDocument();
@@ -119,7 +128,7 @@ test("the banner is decided by today, not by an alert earlier in the fortnight",
 
 test("after “I can't reach them” the banner says so and offers one way to say they are OK after all", async () => {
   let now = senior("CENTRE_ALERTED", 77, null, "not_reached");
-  const fetchMock = signedInAs(FAMILY, {
+  const fetchMock = familyApi({
     "GET /api/family/seniors": () => [now],
     "POST /api/escalations/77/family-reply": () => {
       now = senior("CLOSED");
@@ -142,7 +151,7 @@ test("after “I can't reach them” the banner says so and offers one way to sa
 });
 
 test("a senior with no days yet shows that, with no strip", async () => {
-  signedInAs(FAMILY, {
+  familyApi({
     "GET /api/family/seniors": [{ senior_id: 211, name: "Lim Boon Huat", days: [], open_escalation_id: null, family_reply: null }],
     "GET /api/me/messages": [],
   });
@@ -154,7 +163,7 @@ test("a senior with no days yet shows that, with no strip", async () => {
 
 test("“I reached them” posts reached_ok and thanks the family", async () => {
   let now = ALERTED;
-  const fetchMock = signedInAs(FAMILY, {
+  const fetchMock = familyApi({
     "GET /api/family/seniors": () => [now],
     "POST /api/escalations/77/family-reply": () => {
       now = senior("CLOSED");
@@ -173,7 +182,7 @@ test("“I reached them” posts reached_ok and thanks the family", async () => 
 
 test("“I can't reach them” posts not_reached and says the centre will follow up", async () => {
   let now = ALERTED;
-  const fetchMock = signedInAs(FAMILY, {
+  const fetchMock = familyApi({
     "GET /api/family/seniors": () => [now],
     "POST /api/escalations/77/family-reply": () => {
       now = senior("CENTRE_ALERTED", 77, null, "not_reached");
@@ -191,7 +200,7 @@ test("“I can't reach them” posts not_reached and says the centre will follow
 
 test("a case already closed says so and reloads the card", async () => {
   let now = ALERTED;
-  const fetchMock = signedInAs(FAMILY, {
+  const fetchMock = familyApi({
     "GET /api/family/seniors": () => [now],
     "POST /api/escalations/77/family-reply": () => {
       now = senior("CHECKED_IN", null, "2026-12-01T02:03:00Z");
@@ -221,7 +230,7 @@ const NOTICES: MessageOut[] = [
 ];
 
 test("notices: newest first, at most five, each with its Singapore time, a text sent twice shown once", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": NOTICES });
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": NOTICES });
   renderAt("/family");
   const list = within(await main().findByRole("list", { name: "Notices" }));
   const rows = list.getAllByRole("listitem");
@@ -237,13 +246,13 @@ test("notices: newest first, at most five, each with its Singapore time, a text 
 });
 
 test("no notices yet", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
   renderAt("/family");
   expect(await main().findByText("No notices yet")).toBeInTheDocument();
 });
 
 test("no one linked yet", async () => {
-  signedInAs(FAMILY, { "GET /api/family/seniors": [], "GET /api/me/messages": [] });
+  familyApi({ "GET /api/family/seniors": [], "GET /api/me/messages": [] });
   renderAt("/family");
   expect(await main().findByText("No one is linked to your account yet")).toBeInTheDocument();
   expect(main().getByText("The centre will add your relative once they agree")).toBeInTheDocument();
@@ -251,7 +260,7 @@ test("no one linked yet", async () => {
 
 test("a failed load says so and can be tried again", async () => {
   let fail = true;
-  signedInAs(FAMILY, {
+  familyApi({
     "GET /api/family/seniors": () => (fail ? reply(500, { error: "boom", message: "boom" }) : [ALL_WELL]),
     "GET /api/me/messages": [],
   });
@@ -260,4 +269,122 @@ test("a failed load says so and can be tried again", async () => {
   fail = false;
   await userEvent.click(main().getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(main().getByText("Checked in at 07:42")).toBeInTheDocument());
+});
+
+/** An away period's dates as shown, whole, though each date sits in its own span. */
+const awayDays = (text: string) => (_: string, el: Element | null) => el?.className === "away-days" && el.textContent === text;
+
+// --- away dates ---------------------------------------------------------------------------------------------------
+
+// The centre's clock reads 09:15 SGT on 1 Dec.
+const IN_PROGRESS: AbsenceOut = { id: 51, start_day: "2026-11-30", end_day: "2026-12-03", reason: "In hospital", in_progress: true };
+const LATER: AbsenceOut = { id: 52, start_day: "2026-12-20", end_day: "2027-01-02", reason: null, in_progress: false };
+
+function awayApi(routes: Record<string, unknown> = {}) {
+  return familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [], ...routes });
+}
+
+async function awayCard() {
+  renderAt("/family");
+  return within(await main().findByRole("region", { name: "Away dates for Lim Boon Huat" }));
+}
+
+test("away dates: an empty card with a way to add them", async () => {
+  awayApi();
+  const card = await awayCard();
+  expect(await card.findByText("No away dates")).toBeInTheDocument();
+  expect(card.getByRole("heading", { name: "Away dates" })).toBeInTheDocument();
+  expect(card.getByRole("button", { name: "Add away dates" })).toHaveClass("btn-secondary");
+});
+
+test("away dates: the list shows the days, the reason, and Remove or End today", async () => {
+  awayApi({ "GET /api/seniors/211/absences": [IN_PROGRESS, LATER] });
+  const card = await awayCard();
+  const rows = within(await card.findByRole("list")).getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("30 Nov to 3 Dec");
+  expect(rows[0]).toHaveTextContent("In hospital");
+  expect(rows[0]).toHaveTextContent("Away now");
+  expect(within(rows[0]).getByRole("button", { name: "End today: 30 Nov to 3 Dec" })).toBeInTheDocument();
+  expect(rows[1]).toHaveTextContent("20 Dec to 2 Jan 2027");
+  expect(within(rows[1]).getByRole("button", { name: "Remove: 20 Dec to 2 Jan 2027" })).toBeInTheDocument();
+});
+
+test("away dates: adding opens the fields in the card and saves them with the chosen reason", async () => {
+  let rows: AbsenceOut[] = [];
+  const saved: AbsenceOut = { id: 53, start_day: "2026-12-01", end_day: "2026-12-04", reason: "Travelling", in_progress: true };
+  const api = awayApi({
+    "GET /api/seniors/211/absences": () => rows,
+    "POST /api/seniors/211/absences": () => {
+      rows = [saved];
+      return reply(201, saved);
+    },
+  });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  const first = card.getByLabelText("First day away");
+  expect(first).toHaveValue("2026-12-01");
+  expect(first).toHaveFocus();
+  await userEvent.type(card.getByLabelText("Last day away"), "2026-12-04");
+  await userEvent.selectOptions(card.getByLabelText("Reason (optional)"), "Travelling");
+  expect(card.getByRole("button", { name: "Save away dates" })).toHaveClass("btn-primary");
+  await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
+
+  expect(await card.findByText(awayDays("1 Dec to 4 Dec"))).toBeInTheDocument();
+  expect(requestsTo(api, "POST /api/seniors/211/absences")).toEqual([
+    { start_day: "2026-12-01", end_day: "2026-12-04", reason: "Travelling" },
+  ]);
+  expect(card.queryByLabelText("First day away")).not.toBeInTheDocument();
+  await waitFor(() => expect(card.getByRole("button", { name: "Add away dates" })).toHaveFocus());
+});
+
+test("away dates: a refused range is said beside the last day, and Cancel closes the form", async () => {
+  const api = awayApi({ "POST /api/seniors/211/absences": reply(422, { error: "too_long", message: "refused" }) });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  await userEvent.type(card.getByLabelText("Last day away"), "2027-03-01");
+  await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
+  const last = card.getByLabelText("Last day away");
+  await waitFor(() => expect(last).toHaveAccessibleDescription("Choose 60 days or fewer"));
+  expect(last).toHaveFocus();
+  await userEvent.click(card.getByRole("button", { name: "Cancel" }));
+  expect(card.queryByLabelText("Last day away")).not.toBeInTheDocument();
+  expect(requestsTo(api, "POST /api/seniors/211/absences")).toHaveLength(1);
+});
+
+test("away dates: End today asks first in words, then ends the period", async () => {
+  let rows = [IN_PROGRESS];
+  const api = awayApi({
+    "GET /api/seniors/211/absences": () => rows,
+    "DELETE /api/seniors/211/absences/51": () => {
+      rows = [{ ...IN_PROGRESS, end_day: "2026-12-01" }];
+      return reply(204);
+    },
+  });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "End today: 30 Nov to 3 Dec" }));
+  expect(card.getByText("Check-ins start again tomorrow")).toBeInTheDocument();
+  expect(requestsTo(api, "DELETE /api/seniors/211/absences/51")).toHaveLength(0);
+  await userEvent.click(card.getByRole("button", { name: "Yes, end today" }));
+
+  expect(await card.findByText(awayDays("30 Nov to 1 Dec"))).toBeInTheDocument();
+  expect(card.getByText("Away, ends today")).toBeInTheDocument();
+  expect(card.queryByRole("button", { name: /End today/ })).not.toBeInTheDocument();
+  expect(requestsTo(api, "DELETE /api/seniors/211/absences/51")).toHaveLength(1);
+});
+
+test("away dates: Remove asks first, and Keep leaves the period", async () => {
+  const api = awayApi({ "GET /api/seniors/211/absences": [LATER] });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Remove: 20 Dec to 2 Jan 2027" }));
+  expect(card.getByText("Check-ins will be asked for on these days")).toBeInTheDocument();
+  await userEvent.click(card.getByRole("button", { name: "Keep" }));
+  expect(card.getByRole("button", { name: "Remove: 20 Dec to 2 Jan 2027" })).toBeInTheDocument();
+  expect(requestsTo(api, "DELETE /api/seniors/211/absences/52")).toHaveLength(0);
+});
+
+test("away dates that cannot be loaded say so", async () => {
+  awayApi({ "GET /api/seniors/211/absences": reply(500, { error: "server_error", message: "boom" }) });
+  const card = await awayCard();
+  expect(await card.findByRole("alert")).toHaveTextContent("We cannot load the away dates right now");
+  expect(card.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

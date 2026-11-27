@@ -76,3 +76,11 @@ export function dayParts(day: string): { weekday: string; date: string; short: s
   const short = dateNoYear.format(d);
   return { weekday, date: String(d.getUTCDate()), short, full: `${weekday} ${short}` };
 }
+
+/** "26 Nov to 3 Dec", or "26 Nov" for one day: an away period's calendar dates. A date carries its year only when it
+ *  is not the year of `today` ("2026-11-27"). */
+export function awayDays(start: string, end: string, today: string): string {
+  const year = today.slice(0, 4);
+  const one = (day: string) => (day.startsWith(year) ? dateNoYear : dateOnly).format(calendarDay(day));
+  return start === end ? one(start) : `${one(start)} to ${one(end)}`;
+}

@@ -92,6 +92,21 @@ export interface SeniorGoodsOut {
   delivery: Delivery; // brought by a volunteer, or collected at the centre
 }
 
+/** An away period: the senior, their family and staff all see the same, with no names. Days are "YYYY-MM-DD". */
+export interface AbsenceOut {
+  id: number;
+  start_day: string;
+  end_day: string;
+  reason: string | null;
+  in_progress: boolean; // it has started: removing it now ends it today
+}
+
+export interface AbsenceIn {
+  start_day: string;
+  end_day: string;
+  reason: string | null;
+}
+
 export interface SeniorTodayOut {
   checked_in_at: string | null;
   mood: Mood | null; // the senior's own answer at check-in

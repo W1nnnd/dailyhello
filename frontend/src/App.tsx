@@ -10,6 +10,7 @@ import FamilyPage from "./pages/FamilyPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterDonorPage from "./pages/RegisterDonorPage";
 import VolunteerPage from "./pages/VolunteerPage";
+import AwayPage from "./pages/senior/AwayPage";
 import ItemsPage from "./pages/senior/ItemsPage";
 import MealPage from "./pages/senior/MealPage";
 import SeniorHome from "./pages/senior/SeniorHome";
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/senior" element={only(["senior"], <SeniorHome />)} />
             <Route path="/senior/meal" element={only(["senior"], <MealPage />)} />
             <Route path="/senior/items" element={only(["senior"], <ItemsPage />)} />
+            <Route path="/senior/away" element={only(["senior"], <AwayPage />)} />
             <Route path="/family" element={only(["family"], <FamilyPage />)} />
             <Route path="/volunteer" element={only(["volunteer"], <VolunteerPage />)} />
             <Route path="/donor" element={only(["donor"], <DonorPage />)} />

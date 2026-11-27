@@ -59,6 +59,7 @@
   --state-family-ink: var(--color-brand-orange-deep); /* 7.70:1 */
   --state-centre-bg: var(--color-tint-rose); /* centre alerted, overdue, failed, expired */
   --state-centre-ink: #b02525; /* error darkened: 5.43:1 on rose */
+  --error-ink-senior: #9b1c1c; /* a field's error on a senior page: 8.1:1 on white, over the 7:1 senior floor */
   --state-away-bg: var(--color-tint-gray); /* away, cancelled, closed */
   --state-away-ink: var(--color-slate); /* 5.87:1 */
   --state-urgent-bg: var(--color-tint-yellow-bold); /* the one most urgent banner on a screen */

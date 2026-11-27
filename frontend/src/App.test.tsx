@@ -149,13 +149,13 @@ test("the demo clock shows only for staff of the demo centre", async () => {
   vi.unstubAllGlobals();
 
   // Every other role, even in the demo centre: no clock. The shell never asks for it; only the senior home reads
-  // the centre's time, for the greeting and for which meal is still open.
+  // the centre's time, for the greeting and for which meal is still open, and the family page, for the away dates.
   for (const role of ["senior", "family", "volunteer", "donor"] as Role[]) {
     const roleFetch = signedInAs(role, { "GET /api/demo-clock": DEMO_0830 });
     view = renderAt("/");
     await screen.findByRole("heading", { name: HOMES[role].title });
     expect(screen.queryByRole("group", { name: "Demo clock" })).not.toBeInTheDocument();
-    expect(requestsTo(roleFetch, "GET /api/demo-clock")).toHaveLength(role === "senior" ? 1 : 0);
+    expect(requestsTo(roleFetch, "GET /api/demo-clock")).toHaveLength(role === "senior" || role === "family" ? 1 : 0);
     view.unmount();
     vi.unstubAllGlobals();
   }

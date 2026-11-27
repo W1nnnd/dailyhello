@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
-import type { CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
+import type { AbsenceOut, CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
+import { absencesPath, todayOn } from "../awayDates";
+import { AWAY_DONE_ID, awayCardId, AwayStatus } from "./AwayStatus";
 import {
   CentreClock,
   greetingFor,
@@ -55,8 +57,15 @@ function goodsLine(g: SeniorGoodsOut): string {
 
 export default function SeniorHome() {
   const { user } = useAuth();
+  const location = useLocation();
   const clock = useCentreClock();
   const [day, setDay] = useState<SeniorTodayOut | null>(null);
+  const [absences, setAbsences] = useState<AbsenceOut[] | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [removed, setRemoved] = useState(false);
+  // Where the focus goes once the page has drawn: the period just saved on the away step, or the card just changed.
+  const saved = (location.state as { awaySaved?: number } | null)?.awaySaved;
+  const [focusTo, setFocusTo] = useState<string | null>(saved ? awayCardId(saved) : null);
   const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [sending, setSending] = useState<Mood | null>(null);
@@ -68,13 +77,38 @@ export default function SeniorHome() {
     setDay(await apiFetch<SeniorTodayOut>("/api/me/today"));
   }, []);
 
+  const seniorId = user?.id;
+  const loadAbsences = useCallback(async () => {
+    if (seniorId !== undefined) setAbsences(await apiFetch<AbsenceOut[]>(absencesPath(seniorId)));
+  }, [seniorId]);
+
   const loadAll = useCallback(() => {
     if (clock === undefined) return;
     setLoadFailed(false);
-    Promise.all([loadDay(), loadCutoffs(clock).then(setCutoffs)]).catch(() => setLoadFailed(true));
-  }, [clock, loadDay]);
+    Promise.all([loadDay(), loadCutoffs(clock).then(setCutoffs), loadAbsences()]).catch(() => setLoadFailed(true));
+  }, [clock, loadDay, loadAbsences]);
 
   useEffect(loadAll, [loadAll]);
+
+  const ready = clock !== undefined && day !== null && cutoffs !== null && absences !== null;
+  useEffect(() => {
+    if (!ready || focusTo === null) return;
+    document.getElementById(focusTo)?.focus();
+    setFocusTo(null);
+  }, [ready, focusTo, absences, confirming, removed]);
+
+  function confirm(id: number | null, focusAfter?: string) {
+    setConfirming(id);
+    setRemoved(false);
+    if (focusAfter) setFocusTo(focusAfter);
+  }
+
+  async function awayChanged(focusAfter: string) {
+    await loadAbsences();
+    setConfirming(null);
+    setRemoved(focusAfter === AWAY_DONE_ID);
+    setFocusTo(focusAfter);
+  }
 
   async function checkIn(chosen: Mood) {
     setSending(chosen);
@@ -106,7 +140,6 @@ export default function SeniorHome() {
     }
   }
 
-  const ready = clock !== undefined && day !== null && cutoffs !== null;
   const name = user?.name ?? "";
 
   if (loadFailed) {
@@ -138,8 +171,29 @@ export default function SeniorHome() {
   }
 
   const greeting = `${greetingFor(clock)}, ${name}`;
+  const today = todayOn(clock);
+  const awayToday = absences.some((a) => a.in_progress);
+  // While a removal or "I am back" is being asked about, its "Yes" is the screen's one primary button.
+  const primary = confirming === null ? "btn-primary" : "btn-secondary";
+  const awayLink = (
+    <Link to="/senior/away" className="btn btn-secondary btn-block">
+      I will be away
+    </Link>
+  );
+  // The period in progress is today's status, at the top; the ones still to come follow the actions.
+  const awayCards = (now: boolean) => (
+    <AwayStatus
+      seniorId={user?.id ?? 0}
+      absences={absences.filter((a) => a.in_progress === now)}
+      today={today}
+      confirming={confirming}
+      onConfirm={confirm}
+      onChanged={awayChanged}
+      removed={!now && removed}
+    />
+  );
 
-  if (!day.checked_in_at) {
+  if (!day.checked_in_at && !awayToday) {
     return (
       <SeniorPage>
         <header className="senior-head">
@@ -154,7 +208,7 @@ export default function SeniorHome() {
           )}
           <button
             type="button"
-            className="btn btn-primary btn-block btn-hero"
+            className={`btn ${primary} btn-block btn-hero`}
             disabled={sending !== null}
             onClick={() => checkIn("good")}
           >
@@ -168,7 +222,9 @@ export default function SeniorHome() {
           >
             {sending === "not_good" ? "Checking you in…" : "I don't feel well"}
           </button>
+          {awayLink}
         </div>
+        {awayCards(false)}
       </SeniorPage>
     );
   }
@@ -187,23 +243,26 @@ export default function SeniorHome() {
         <h1 className="hello">{greeting}</h1>
       </header>
 
-      <div className="checked-in state-ok" role="status">
-        <span className="checked-in-icon">
-          <IconCheck />
-        </span>
-        <div className="checked-in-text">
-          <p className="checked-in-title">
-            {/* a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
-            You checked in at{"\u00A0"}
-            {formatSgtTime(day.checked_in_at)}
-          </p>
-          {day.mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
+      {day.checked_in_at && (
+        <div className="checked-in state-ok" role="status">
+          <span className="checked-in-icon">
+            <IconCheck />
+          </span>
+          <div className="checked-in-text">
+            <p className="checked-in-title">
+              {/* a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
+              You checked in at{"\u00A0"}
+              {formatSgtTime(day.checked_in_at)}
+            </p>
+            {day.mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
+          </div>
         </div>
-      </div>
+      )}
+      {awayCards(true)}
 
       <div className="senior-stack">
         {nextMeal ? (
-          <Link to={`/senior/meal?meal=${nextMeal}`} className="btn btn-primary btn-block">
+          <Link to={`/senior/meal?meal=${nextMeal}`} className={`btn ${primary} btn-block`}>
             Order {MEAL_WORD[nextMeal].lower}
           </Link>
         ) : (
@@ -215,7 +274,9 @@ export default function SeniorHome() {
         <Link to="/senior/items" className="btn btn-secondary btn-block">
           Ask for items
         </Link>
+        {!awayToday && awayLink}
       </div>
+      {awayCards(false)}
 
       <section className="today" aria-labelledby="today-title">
         <h2 id="today-title">Today</h2>

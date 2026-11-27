@@ -1,7 +1,7 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { CheckinOut, Mood, SeniorTodayOut } from "../../api/types";
+import type { AbsenceOut, CheckinOut, Mood, SeniorTodayOut } from "../../api/types";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -223,4 +223,112 @@ test("without the centre's clock, the browser clock never closes a meal: the ser
   expect(main().getByRole("link", { name: "Order dinner" })).toBeInTheDocument();
   expect(screen.queryByText("Meal orders are closed for today")).not.toBeInTheDocument();
   expect(main().getByRole("button", { name: "Cancel order" })).toBeInTheDocument();
+});
+
+// --- away dates ---------------------------------------------------------------------------------------------------
+
+const AWAY_NOW: AbsenceOut = { id: 31, start_day: "2026-11-30", end_day: "2026-12-03", reason: "In hospital", in_progress: true };
+const AWAY_LATER: AbsenceOut = { id: 32, start_day: "2026-12-05", end_day: "2026-12-08", reason: null, in_progress: false };
+
+test("the home offers 'I will be away' below the check-in choices and below the day's actions", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY });
+  const { unmount } = renderAt("/senior");
+  const away = await main().findByRole("link", { name: "I will be away" });
+  expect(away).toHaveAttribute("href", "/senior/away");
+  expect(away).toHaveClass("btn-secondary");
+  unmount();
+
+  signedInAsSenior("08:40", { "GET /api/me/today": CHECKED_IN });
+  renderAt("/senior");
+  expect(await main().findByRole("link", { name: "I will be away" })).toHaveAttribute("href", "/senior/away");
+});
+
+test("while away today the home does not ask for a check-in, and says why", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY, "GET /api/seniors/114/absences": [AWAY_NOW] });
+  renderAt("/senior");
+  const card = await screen.findByRole("region", { name: "You are marked away until 3 Dec" });
+  expect(card).toHaveTextContent("Check-ins start again the day after");
+  expect(main().queryByRole("button", { name: "I'm OK" })).not.toBeInTheDocument();
+  expect(main().queryByRole("button", { name: "I don't feel well" })).not.toBeInTheDocument();
+  expect(main().getByRole("link", { name: "Order lunch" })).toBeInTheDocument();
+  expect(within(card).getByRole("button", { name: "I am back" })).toBeInTheDocument();
+});
+
+test("'I am back' asks first in words, then ends the period today", async () => {
+  let rows = [AWAY_NOW];
+  const fetchMock = signedInAsSenior("15:00", {
+    "GET /api/me/today": EMPTY_DAY,
+    "GET /api/seniors/114/absences": () => rows,
+    "DELETE /api/seniors/114/absences/31": () => {
+      rows = [{ ...AWAY_NOW, end_day: "2026-12-01" }];
+      return reply(204);
+    },
+  });
+  renderAt("/senior");
+  await userEvent.click(await main().findByRole("button", { name: "I am back" }));
+  expect(requestsTo(fetchMock, "DELETE /api/seniors/114/absences/31")).toHaveLength(0);
+  expect(main().getByText("Check-ins start again tomorrow")).toBeInTheDocument();
+  const yes = main().getByRole("button", { name: "Yes, I am back" });
+  expect(yes).toHaveClass("btn-primary");
+  expect(main().getByRole("link", { name: "Order dinner" })).not.toHaveClass("btn-primary"); // one primary
+  await userEvent.click(yes);
+
+  const card = await screen.findByRole("region", { name: "You are marked away today" });
+  expect(card).toHaveTextContent("Check-ins start again tomorrow");
+  expect(requestsTo(fetchMock, "DELETE /api/seniors/114/absences/31")).toHaveLength(1);
+  expect(main().queryByRole("button", { name: "I am back" })).not.toBeInTheDocument();
+  await waitFor(() => expect(card).toHaveFocus());
+});
+
+test("'Not yet' keeps the period and puts the focus back on 'I am back'", async () => {
+  signedInAsSenior("15:00", { "GET /api/me/today": EMPTY_DAY, "GET /api/seniors/114/absences": [AWAY_NOW] });
+  renderAt("/senior");
+  await userEvent.click(await main().findByRole("button", { name: "I am back" }));
+  await userEvent.click(main().getByRole("button", { name: "Not yet" }));
+  await waitFor(() => expect(main().getByRole("button", { name: "I am back" })).toHaveFocus());
+});
+
+test("a period that has not started shows its dates and can be removed after asking", async () => {
+  let rows = [AWAY_LATER];
+  const fetchMock = signedInAsSenior("08:40", {
+    "GET /api/me/today": CHECKED_IN,
+    "GET /api/seniors/114/absences": () => rows,
+    "DELETE /api/seniors/114/absences/32": () => {
+      rows = [];
+      return reply(204);
+    },
+  });
+  renderAt("/senior");
+  const card = await screen.findByRole("region", { name: "Away 5 Dec to 8 Dec" });
+  await userEvent.click(within(card).getByRole("button", { name: "Remove" }));
+  expect(card).toHaveTextContent("We will ask you to check in on these days again");
+  await userEvent.click(within(card).getByRole("button", { name: "Yes, remove" }));
+
+  const done = await main().findByText("Your away dates are removed");
+  expect(done).toHaveAttribute("role", "status");
+  expect(requestsTo(fetchMock, "DELETE /api/seniors/114/absences/32")).toHaveLength(1);
+  expect(screen.queryByRole("region", { name: "Away 5 Dec to 8 Dec" })).not.toBeInTheDocument();
+  await waitFor(() => expect(done).toHaveFocus());
+});
+
+test("a removal that fails says so and keeps the dates", async () => {
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": CHECKED_IN,
+    "GET /api/seniors/114/absences": [AWAY_LATER],
+    "DELETE /api/seniors/114/absences/32": reply(500, { error: "server_error", message: "boom" }),
+  });
+  renderAt("/senior");
+  const card = await screen.findByRole("region", { name: "Away 5 Dec to 8 Dec" });
+  await userEvent.click(within(card).getByRole("button", { name: "Remove" }));
+  await userEvent.click(within(card).getByRole("button", { name: "Yes, remove" }));
+  expect(await within(card).findByRole("alert")).toHaveTextContent("We could not change your away dates. Please try again");
+});
+
+test("away dates that cannot be loaded show the load message", async () => {
+  signedInAsSenior("08:30", {
+    "GET /api/me/today": EMPTY_DAY,
+    "GET /api/seniors/114/absences": reply(500, { error: "server_error", message: "boom" }),
+  });
+  renderAt("/senior");
+  expect(await screen.findByRole("alert")).toHaveTextContent("We cannot load your day right now");
 });

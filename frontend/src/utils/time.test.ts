@@ -1,4 +1,4 @@
-import { dayParts, formatDay, formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
+import { awayDays, dayParts, formatDay, formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
 
 test("formatSgt shows Singapore time", () => {
   expect(formatSgt("2026-12-01T11:00:00Z")).toBe("1 Dec 2026, 19:00");
@@ -39,4 +39,11 @@ test("sgtHour is the hour of the day in Singapore", () => {
 test("formatDay and dayParts read a calendar date as it is, in any time zone", () => {
   expect(formatDay("2026-12-01")).toBe("1 Dec 2026");
   expect(dayParts("2026-12-01")).toEqual({ weekday: "Tue", date: "1", short: "1 Dec", full: "Tue 1 Dec" });
+});
+
+test("awayDays: a span or one day, with the year only when it is not this year", () => {
+  expect(awayDays("2026-11-26", "2026-12-03", "2026-11-27")).toBe("26 Nov to 3 Dec");
+  expect(awayDays("2026-11-26", "2026-11-26", "2026-11-27")).toBe("26 Nov");
+  expect(awayDays("2026-12-28", "2027-01-02", "2026-12-01")).toBe("28 Dec to 2 Jan 2027");
+  expect(awayDays("2027-01-05", "2027-01-05", "2026-12-01")).toBe("5 Jan 2027");
 });
