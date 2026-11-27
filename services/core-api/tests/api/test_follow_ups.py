@@ -39,8 +39,15 @@ def test_the_follow_up_counts_for_the_singapore_day(client, db, clock):
     centre, _, staff_h, senior, senior_h, _, _, _ = scene(db)
     clock.advance(hours=-2, minutes=-30)  # 23:30 UTC on 30 Nov is 07:30 SGT on 1 Dec
     client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
-    assert db.scalars(select(FollowUp)).one().day == date(2026, 12, 1)
-    clock.advance(days=1, hours=2, minutes=30)  # the next morning: yesterday's item is not today's
+    item = db.scalars(select(FollowUp)).one()
+    assert item.day == date(2026, 12, 1)
+    clock.advance(days=1, hours=2, minutes=30)  # 10:00 the next morning: nobody has called, so it is still there
+    assert board_row(client, staff_h, "Mdm Tan")["follow_up"] == {
+        "id": item.id, "reason": "mood_not_good", "created_at": "2026-11-30T23:30:00Z", "done_at": None, "note": None,
+        "detail": None}
+    assert client.post(f"/api/follow-ups/{item.id}/done", json={}, headers=staff_h).status_code == 200
+    assert board_row(client, staff_h, "Mdm Tan")["follow_up"]["done_at"] == "2026-12-02T02:00:00Z"  # called today
+    clock.advance(days=1)  # the day after the call it has left the board
     assert board_row(client, staff_h, "Mdm Tan")["follow_up"] is None
 
 

@@ -13,7 +13,7 @@ import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
 import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
 import CallBackForm from "./CallBackForm";
-import { Badge, CHECKIN_LOOK, plural } from "./shared";
+import { Badge, CHECKIN_LOOK, plural, timeOn } from "./shared";
 
 const REFRESH_MS = 15_000;
 
@@ -27,6 +27,14 @@ function hasOpenCase(r: TodayRow): boolean {
 }
 
 const notYet = (r: TodayRow) => r.state === "WAITING" || r.state === "NOT_YET";
+
+/** "Check in" is the row's action while the window is open, and also past it for as long as the row has no case:
+ *  between the window's end and the scheduled check that opens the case, staff who reach the senior can still
+ *  record it. Once there is a case, "Follow up" is the action (its panel records the check-in). */
+function canCheckIn(r: TodayRow): boolean {
+  if (r.state === "WAITING") return true;
+  return r.escalation_id === null && (r.state === "FAMILY_ALERTED" || r.state === "CENTRE_ALERTED");
+}
 
 /** The call-back the row's "Mark called" acts on: the row's open item (the server puts a mood item before a
  *  concern). A mood call-back can always be made; a volunteer's concern waits while a case is open, when the case's
@@ -44,9 +52,10 @@ const toCallBack = (r: TodayRow) => actionableCall(r) !== null;
 const CALL_THEM = "Call\u00a0them";
 
 /** "Concern from Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. The
- *  line says what it is, so it explains itself wherever it shows: under a wide row, beside the panel, in a card. */
-function concernWords(c: ConcernOut): string {
-  return `Concern from ${c.volunteer_name ?? "a volunteer"}, ${formatSgtTime(c.at)}: “${c.words ?? ""}”`;
+ *  line says what it is, so it explains itself wherever it shows: under a wide row, beside the panel, in a card.
+ *  A concern raised on an earlier day (it stays until staff have called) carries its day: "26 Nov 18:30". */
+function concernWords(c: ConcernOut, today: string | null): string {
+  return `Concern from ${c.volunteer_name ?? "a volunteer"}, ${timeOn(c.at, today)}: “${c.words ?? ""}”`;
 }
 
 /** The title row's answer, from the rows: the lead clause for the heading, the rest for the line under it.
@@ -96,7 +105,7 @@ function hasDeliveries(r: TodayRow): boolean {
   return r.meals.length + r.goods.length + r.overdue_deliveries > 0;
 }
 
-/** The case cell: the case's stage, and under it today's call-back when there is one. */
+/** The case cell: the case's stage, and under it the row's call-back when there is one. */
 function stageCell(r: TodayRow): ReactNode {
   const call = r.follow_up;
   if (call === null) return stage(r);
@@ -244,8 +253,9 @@ export default function TodayPage() {
   const beside = usePanelBeside() && open !== null;
   const followButtons = useRef(new Map<number, HTMLButtonElement>());
   const callButtons = useRef(new Map<number, HTMLButtonElement>());
-  const focusCalled = useRef<number | null>(null);
-  const returnCallFocus = useRef<number | null>(null); // Cancel: the row's "Mark called" once it shows again // a saved call-back's line takes focus once the board shows it
+  const focusCalled = useRef<number | null>(null); // a saved call-back's line takes focus once the board shows it
+  // Cancel: the row's "Mark called" takes focus once it shows again
+  const returnCallFocus = useRef<number | null>(null);
   const returnFocusTo = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -416,7 +426,7 @@ export default function TodayPage() {
                   const isOpen = open?.seniorId === r.senior_id;
                   const call = actionableCall(r);
                   const isCalling = call !== null && calling === r.senior_id;
-                  const hasAction = hasOpenCase(r) || r.state === "WAITING" || call !== null;
+                  const hasAction = hasOpenCase(r) || canCheckIn(r) || call !== null;
                   // The senior's row and the lines under it are one block: they share the row's tint and its form
                   const tint = [
                     r.state === "CENTRE_ALERTED" ? "row-centre" : "",
@@ -426,7 +436,7 @@ export default function TodayPage() {
                   const rowClass = (...own: string[]) => [...own, ...tint].filter(Boolean).join(" ");
                   return (
                     <Fragment key={r.senior_id}>
-                      <tr className={rowClass(r.concern ? "has-concern" : "") || undefined}>
+                      <tr className={rowClass(r.concerns.length > 0 ? "has-concern" : "") || undefined}>
                         <th scope="row" className="col-name">
                           {r.name}
                         </th>
@@ -463,7 +473,7 @@ export default function TodayPage() {
                                 Follow up
                               </button>
                             )}
-                            {r.state === "WAITING" && (
+                            {canCheckIn(r) && (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-small"
@@ -491,13 +501,15 @@ export default function TodayPage() {
                           </div>
                         </td>
                       </tr>
-                      {r.concern && (
-                        <tr className={rowClass("row-concern")}>
+                      {/* One line per open concern, oldest first. A line with another under it is "has-concern"
+                          too, so the row and all its words lines read as one block */}
+                      {r.concerns.map((c, i) => (
+                        <tr key={c.id} className={rowClass("row-concern", i < r.concerns.length - 1 ? "has-concern" : "")}>
                           <td colSpan={beside ? COLUMNS - 1 : COLUMNS /* "Meals and goods" is folded away */}>
-                            <p className="concern-words">{concernWords(r.concern)}</p>
+                            <p className="concern-words">{concernWords(c, today)}</p>
                           </td>
                         </tr>
-                      )}
+                      ))}
                       {isCalling && call !== null && (
                         <tr className="row-form">
                           <td colSpan={COLUMNS}>

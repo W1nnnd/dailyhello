@@ -6,7 +6,7 @@ from datetime import time
 
 ROW_KEYS = {"senior_id", "name", "state", "checked_in_at", "escalation_id", "escalation_stage", "unclosed_earlier",
             "meals", "goods", "overdue_deliveries", "family_asked_at", "centre_alerted_at", "follow_up",
-            "concern"}
+            "concerns"}
 
 
 def test_today_board_puts_centre_alerts_first_and_carries_unclosed_days(client, db, clock):

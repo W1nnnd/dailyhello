@@ -42,7 +42,7 @@ function row(name: string, id: number, fields: Partial<TodayRow> = {}): TodayRow
     family_asked_at: null,
     centre_alerted_at: null,
     follow_up: null,
-    concern: null,
+    concerns: [],
     ...fields,
   };
 }
@@ -676,11 +676,11 @@ function concernLine() {
 }
 
 test("a volunteer's concern with no case open: the phrase, the attributed words under the row, and Mark called", async () => {
-  let rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, GOH];
+  let rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }, GOH];
   const api = board(() => rows, {
     "POST /api/follow-ups/78/done": () => {
       const done = { ...CONCERN, done_at: sgt("12:40"), note: "She was at the clinic" };
-      rows = [{ ...WONG_UNWELL, follow_up: done, concern: null }, GOH];
+      rows = [{ ...WONG_UNWELL, follow_up: done, concerns: [] }, GOH];
       return done;
     },
   });
@@ -709,7 +709,7 @@ test("a volunteer's concern with no case open: the phrase, the attributed words 
 test("with a case open the concern's words show and the row keeps Follow up; once the case closes, Mark called", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   let rows: TodayRow[] = [
-    { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79, words: "No answer at the door" } },
+    { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concerns: [{ ...CONCERN_WORDS, id: 79, words: "No answer at the door" }] },
   ];
   board(() => rows);
   renderAt("/staff");
@@ -730,10 +730,10 @@ test("with a case open the concern's words show and the row keeps Follow up; onc
 
 test("a mood call-back and a concern both open: Mark called takes the mood first, then the concern", async () => {
   const MOOD: FollowUpOut = { ...OPEN_CALL };
-  let rows: TodayRow[] = [{ ...WONG_UNWELL, follow_up: MOOD, concern: CONCERN_WORDS }];
+  let rows: TodayRow[] = [{ ...WONG_UNWELL, follow_up: MOOD, concerns: [CONCERN_WORDS] }];
   const api = board(() => rows, {
     "POST /api/follow-ups/77/done": () => {
-      rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }];
+      rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }];
       return { ...MOOD, done_at: sgt("12:30") };
     },
   });
@@ -776,7 +776,7 @@ test("the panel's timeline gives a visit recorded as 'No' with the volunteer's w
 // --- Fix round 3 ---------------------------------------------------------------------------------------------------
 
 test("the concern's words line spans the visible columns: five, and four while the panel is open", async () => {
-  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }, ...ELEVEN.slice(1)]);
   renderAt("/staff");
   await rowOf("Wong Siew Lan");
   expect(concernLine().closest("td")).toHaveAttribute("colspan", "5");
@@ -785,7 +785,7 @@ test("the concern's words line spans the visible columns: five, and four while t
 });
 
 test("a row with a concern is marked has-concern, not has-form, until its form opens", async () => {
-  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }]);
   renderAt("/staff");
   const wong = await rowOf("Wong Siew Lan");
   expect(wong).toHaveClass("has-concern");
@@ -800,13 +800,13 @@ test("a concern waiting on an earlier case: the mood item is offered, the strip 
     escalation_id: 90,
     unclosed_earlier: 1,
     follow_up: { ...OPEN_CALL, id: 80 },
-    concern: { ...CONCERN_WORDS, id: 81, words: "No answer at the door" },
+    concerns: [{ ...CONCERN_WORDS, id: 81, words: "No answer at the door" }],
   });
   const onlyConcern = row("Goh Kim Seng", 360, {
     escalation_id: 91,
     unclosed_earlier: 1,
     follow_up: { ...CONCERN, id: 82 },
-    concern: { ...CONCERN_WORDS, id: 82 },
+    concerns: [{ ...CONCERN_WORDS, id: 82 }],
   });
   board(() => [waiting, onlyConcern]);
   renderAt("/staff");
@@ -841,8 +841,8 @@ function wordsRowOf(seniorRow: HTMLElement): HTMLElement {
 }
 
 test("the words line names itself in every state: 'Concern from' the volunteer, or 'a volunteer' when unnamed", async () => {
-  const waiting = { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79, words: "No answer at the door" } };
-  const unnamed = { ...WONG_UNWELL, follow_up: CONCERN, concern: { ...CONCERN_WORDS, volunteer_name: null, words: "Curtains drawn" } };
+  const waiting = { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concerns: [{ ...CONCERN_WORDS, id: 79, words: "No answer at the door" }] };
+  const unnamed = { ...WONG_UNWELL, follow_up: CONCERN, concerns: [{ ...CONCERN_WORDS, volunteer_name: null, words: "Curtains drawn" }] };
   board(() => [waiting, unnamed, RAJAN]);
   renderAt("/staff");
   const lim = await rowOf("Lim Boon Huat");
@@ -854,8 +854,8 @@ test("the words line names itself in every state: 'Concern from' the volunteer, 
 });
 
 test("the words line is tinted with its senior's row: selected with the panel or the form, and centre alerted", async () => {
-  const alerted = { ...LIM_CENTRE, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79 } };
-  const callable = { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS };
+  const alerted = { ...LIM_CENTRE, follow_up: { ...CONCERN, id: 79 }, concerns: [{ ...CONCERN_WORDS, id: 79 }] };
+  const callable = { ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] };
   board(() => [alerted, callable, RAJAN]);
   renderAt("/staff");
   let lim = await rowOf("Lim Boon Huat");
@@ -890,7 +890,7 @@ test("under the full-screen sheet the board is not folded: no has-panel, and the
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }, ...ELEVEN.slice(1)]);
   renderAt("/staff");
   const lim = await rowOf("Lim Boon Huat");
   await userEvent.click(within(lim).getByRole("button", { name: "Follow up" }));
@@ -909,7 +909,7 @@ test("beside the panel the board is folded: has-panel, and the words line spans 
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }, ...ELEVEN.slice(1)]);
   renderAt("/staff");
   await rowOf("Wong Siew Lan");
   const layout = document.querySelector(".board-layout") as HTMLElement;
@@ -920,7 +920,7 @@ test("beside the panel the board is folded: has-panel, and the words line spans 
 });
 
 test("a concern to call: the full phrase is read once, and the short one for the folded board breaks before 'Call them'", async () => {
-  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS] }]);
   renderAt("/staff");
   const wong = await rowOf("Wong Siew Lan");
   const full = wong.querySelector(".phrase-long") as HTMLElement;
@@ -936,7 +936,7 @@ test("a concern to call: the full phrase is read once, and the short one for the
 });
 
 test("a case closed today with a concern to call: 'Closed today' is marked, so the folded board can give its line away", async () => {
-  const closed = { ...LIM_FAMILY, state: "CLOSED" as const, escalation_stage: null, follow_up: CONCERN, concern: CONCERN_WORDS };
+  const closed = { ...LIM_FAMILY, state: "CLOSED" as const, escalation_stage: null, follow_up: CONCERN, concerns: [CONCERN_WORDS] };
   board(() => [closed, { ...HAL_CLOSED }]);
   renderAt("/staff");
   const lim = await rowOf("Lim Boon Huat");
@@ -953,7 +953,7 @@ test("a case closed today with a concern to call: 'Closed today' is marked, so t
 // --- Fix round 4, part 2 -------------------------------------------------------------------------------------------
 
 test("'Call them' never splits: a no-break space holds it in the full concern phrase and in the mood phrase", async () => {
-  board(() => [WONG_UNWELL, { ...GOH, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  board(() => [WONG_UNWELL, { ...GOH, follow_up: CONCERN, concerns: [CONCERN_WORDS] }]);
   renderAt("/staff");
   const mood = (await rowOf("Wong Siew Lan")).querySelector(".stage-call") as HTMLElement;
   const concern = (await rowOf("Goh Kim Seng")).querySelector(".phrase-long") as HTMLElement;
@@ -963,4 +963,98 @@ test("'Call them' never splits: a no-break space holds it in the full concern ph
   // Read and matched as the plain words: a no-break space is still a space
   expect(mood).toHaveTextContent("Not feeling well. Call them");
   expect(concern).toHaveTextContent("Volunteer has a concern. Call them");
+});
+
+// --- Final fix wave: every "No" is its own call-back, and it stays until it is called ------------------------------
+
+test("two open concerns on one senior: a words line each, oldest first, one block with the row", async () => {
+  const SECOND = { id: 83, words: "Still no answer", volunteer_name: "Siti Rahman", at: sgt("12:50") };
+  const NEXT = { ...CONCERN, id: 83, created_at: sgt("12:50"), detail: "Still no answer" };
+  let rows: TodayRow[] = [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS, SECOND] }, GOH];
+  const api = board(() => rows, {
+    "POST /api/follow-ups/78/done": () => {
+      rows = [{ ...WONG_UNWELL, follow_up: NEXT, concerns: [SECOND] }, GOH]; // the first is called: the second is next
+      return { ...CONCERN, done_at: sgt("13:00") };
+    },
+  });
+  renderAt("/staff");
+  let wong = await rowOf("Wong Siew Lan");
+  const first = wordsRowOf(wong);
+  const second = wordsRowOf(first);
+  expect(first.textContent).toBe(`Concern from Ahmad Ismail, 12:20: “${CONCERN.detail}”`);
+  expect(second.textContent).toBe("Concern from Siti Rahman, 12:50: “Still no answer”");
+  expect(second.nextElementSibling).toBe(await rowOf("Goh Kim Seng"));
+  // The row, and a words line with another under it, drop the rule under them: the three read as one block
+  expect(wong).toHaveClass("has-concern");
+  expect(first).toHaveClass("has-concern");
+  expect(second).not.toHaveClass("has-concern");
+  // One senior to call, one button
+  expect(within(wong).getAllByRole("button").map((b) => b.textContent)).toEqual(["Mark called"]);
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
+
+  // The form opens under the last words line, and both lines are selected with the row
+  await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  const form = main().getByLabelText("What they said (optional)").closest("tr");
+  expect(form?.previousElementSibling).toBe(second);
+  expect(first).toHaveClass("row-selected");
+  expect(second).toHaveClass("row-selected");
+  await userEvent.click(main().getByRole("button", { name: "Save call" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/78/done")).toHaveLength(1));
+
+  // Marking the first called reveals the second: one words line left, and "Mark called" again
+  await waitFor(() => expect(main().getAllByText((_, el) => el?.classList.contains("concern-words") ?? false)).toHaveLength(1));
+  wong = await rowOf("Wong Siew Lan");
+  expect(wordsRowOf(wong).textContent).toBe("Concern from Siti Rahman, 12:50: “Still no answer”");
+  expect(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toBeInTheDocument();
+});
+
+test("a concern from an earlier day carries its day in the label; today's carries the time alone", async () => {
+  // The board's clock reads 11:01 on 1 Dec. Ahmad's dinner delivery was at 18:30 on 30 Nov
+  const YESTERDAY = { id: 84, words: "Nobody came to the door", volunteer_name: "Ahmad Ismail", at: sgt("18:30", 0) };
+  const THIS_MORNING = { id: 85, words: "Looked pale", volunteer_name: "Siti Rahman", at: sgt("09:10") };
+  const open = { ...CONCERN, id: 84, created_at: sgt("18:30", 0), detail: "Nobody came to the door" };
+  board(() => [{ ...WONG_UNWELL, follow_up: open, concerns: [YESTERDAY, THIS_MORNING] }]);
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  const first = wordsRowOf(wong);
+  expect(first).toHaveTextContent("Concern from Ahmad Ismail, 30 Nov 18:30: “Nobody came to the door”");
+  // The date and its time are held together by no-break spaces
+  expect(first.textContent).toBe("Concern from Ahmad Ismail, 30\u00a0Nov\u00a018:30: “Nobody came to the door”");
+  expect(wordsRowOf(first).textContent).toBe("Concern from Siti Rahman, 09:10: “Looked pale”");
+  // It is still the row's call-back to make
+  expect(wong).toHaveTextContent("Volunteer has a concern. Call them");
+  expect(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toBeInTheDocument();
+});
+
+test("an alerted row that has no case yet offers Check in; with its case it offers Follow up", async () => {
+  // Past the window, before the scheduled check has opened the case: the state is already "alerted", with no case id
+  const noCaseYet = { ...LIM_CENTRE, escalation_id: null, family_asked_at: null, centre_alerted_at: null };
+  const familyNoCase = row("Tan Ah Mei", 354, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_stage: "family" });
+  let rows: TodayRow[] = [noCaseYet, familyNoCase];
+  const api = board(() => rows, {
+    "POST /api/seniors/355/checkins": () => {
+      rows = [row("Lim Boon Huat", 355, { checked_in_at: sgt("11:05") }), familyNoCase];
+      return reply(201, {});
+    },
+  });
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  const tan = await rowOf("Tan Ah Mei");
+  expect(within(lim).getAllByRole("button").map((b) => b.textContent)).toEqual(["Check in"]);
+  expect(within(tan).getAllByRole("button").map((b) => b.textContent)).toEqual(["Check in"]);
+  expect(lim.querySelector(".col-action")).not.toHaveClass("is-empty");
+  await userEvent.click(within(lim).getByRole("button", { name: "Record check-in for Lim Boon Huat" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/seniors/355/checkins")).toEqual([{}]));
+  expect(await within(await rowOf("Lim Boon Huat")).findByText("Checked in 11:05")).toBeInTheDocument();
+
+  // Once the case exists the row's action is the case, as before
+  rows = [LIM_CENTRE, LIM_FAMILY].map((r, i) => (i === 0 ? r : { ...r, senior_id: 354, name: "Tan Ah Mei", escalation_id: 98 }));
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(async () =>
+    expect(within(await rowOf("Lim Boon Huat")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]),
+  );
+  expect(within(await rowOf("Tan Ah Mei")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]);
 });

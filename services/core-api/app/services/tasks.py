@@ -214,8 +214,8 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
     # A senior seen well counts as checked in, which also closes today's open case. The task is already marked done
     # in this session, so the check-in's visit cancelling leaves it alone.
     if not seen_well and task.senior_id is not None:
-        # A volunteer's "No" is never lost: staff always get a call-back with the words (one per senior and day),
-        # whether or not a case is open; the case, if any, stays open as well.
+        # A volunteer's "No" is never lost: every one gives staff its own call-back with the words, whether or not
+        # a case is open; the case, if any, stays open as well.
         open_for_volunteer(session, session.get(Senior, task.senior_id), volunteer, note, now, sgt_day(now))
     if seen_well and task.senior_id is not None:
         senior = session.get(Senior, task.senior_id)

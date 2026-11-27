@@ -347,11 +347,12 @@ export interface TodayRow {
   overdue_deliveries: number;
   family_asked_at: string | null; // of the row's case
   centre_alerted_at: string | null;
-  follow_up: FollowUpOut | null; // today's call-back, open or done
-  concern: ConcernOut | null; // today's open volunteer concern, shown whatever the main line says
+  follow_up: FollowUpOut | null; // the row's call-back: an open one of any day first, else one done today
+  concerns: ConcernOut[]; // every open volunteer concern, oldest first, shown whatever the main line says
 }
 
-/** A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only. */
+/** A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only.
+ *  `at` is when it was raised, which may be on an earlier day. */
 export interface ConcernOut {
   id: number;
   words: string | null;

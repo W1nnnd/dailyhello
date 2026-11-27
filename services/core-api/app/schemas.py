@@ -484,7 +484,8 @@ class FollowUpOut(BaseModel):
 
 
 class ConcernOut(BaseModel):
-    """A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only."""
+    """A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only.
+    `at` is when it was raised, which may be on an earlier day."""
 
     id: int
     words: str | None
@@ -509,8 +510,8 @@ class TodayRow(BaseModel):
     overdue_deliveries: int
     family_asked_at: datetime | None  # of the row's case
     centre_alerted_at: datetime | None
-    follow_up: FollowUpOut | None  # today's call-back, open or done
-    concern: ConcernOut | None  # today's open volunteer_concern, shown whatever the main line says
+    follow_up: FollowUpOut | None  # the row's call-back: an open one of any day first, else one done today
+    concerns: list[ConcernOut]  # every open volunteer_concern, oldest first, shown whatever the main line says
 
 
 class TodayOut(BaseModel):

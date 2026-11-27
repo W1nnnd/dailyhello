@@ -151,18 +151,21 @@ class Escalation(Base):
 
 
 class FollowUp(Base):
-    """A call-back staff owe a senior that day. Staff only: never assigned to a volunteer, never shown to others."""
+    """A call-back staff owe a senior, from the day it was raised until it is marked called. Staff only: never
+    assigned to a volunteer, never shown to others."""
 
     __tablename__ = "follow_ups"
     __table_args__ = (
         CheckConstraint("reason IN ('mood_not_good', 'volunteer_concern')", name="ck_follow_ups_reason"),
-        UniqueConstraint("senior_id", "day", "reason", name="uq_follow_ups_senior_day_reason"),
+        # One mood call-back per senior and day. Every volunteer "No" is its own row, so none is ever dropped.
+        Index("uq_follow_ups_mood_senior_day", "senior_id", "day", unique=True,
+              postgresql_where=text("reason = 'mood_not_good'")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"), index=True)
     senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"))
-    day: Mapped[date] = mapped_column(Date)  # Singapore calendar date
+    day: Mapped[date] = mapped_column(Date)  # the Singapore calendar date it was raised on
     reason: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime]
     done_at: Mapped[datetime | None]
