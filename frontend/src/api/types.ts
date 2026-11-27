@@ -325,6 +325,7 @@ export interface FollowUpOut {
   reason: "mood_not_good";
   created_at: string;
   done_at: string | null;
+  note: string | null; // what they said, as staff wrote it
 }
 
 export interface FollowUpDoneIn {

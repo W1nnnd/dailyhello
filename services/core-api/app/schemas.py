@@ -478,6 +478,7 @@ class FollowUpOut(BaseModel):
     reason: Literal["mood_not_good"]
     created_at: datetime
     done_at: datetime | None
+    note: str | None  # what the senior said on the call, as staff wrote it
 
 
 class FollowUpDoneIn(BaseModel):

@@ -119,7 +119,7 @@ test("a plain item posts condition new and no expiry; then thanks, clears the fo
   ]);
   expect(f.getByLabelText("Item")).toHaveValue("");
   expect(f.getByLabelText("Quantity")).toHaveValue(1);
-  expect(f.getByLabelText("Drop-off date")).toHaveValue("");
+  expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-01"); // back to today
   const rows = await waitFor(() => {
     const r = within(main().getByRole("table", { name: "My donations" })).getAllByRole("row").slice(1);
     expect(r).toHaveLength(5);
@@ -183,6 +183,7 @@ test("nothing is posted until an item and a drop-off date are chosen", async () 
   await userEvent.click(f.getByRole("button", { name: "Pledge these items" }));
   expect(await f.findByRole("alert")).toHaveTextContent("Please choose an item");
   await choose("Adult diapers (pack)");
+  setDate(f, "Drop-off date", ""); // the donor cleared the prefilled date
   await userEvent.click(f.getByRole("button", { name: "Pledge these items" }));
   expect(await f.findByRole("alert")).toHaveTextContent("Please choose a drop-off date");
   expect(requestsTo(fetchMock, "POST /api/pledges")).toEqual([]);
@@ -244,4 +245,32 @@ test("a failed load of the list says so and can be tried again", async () => {
   fail = false;
   await userEvent.click(main().getByRole("button", { name: "Try again" }));
   expect(await main().findByRole("table", { name: "My donations" })).toBeInTheDocument();
+});
+
+test("the drop-off date starts at today on the centre's clock; the expiry date starts empty", async () => {
+  // The demo centre's clock is a day ahead of the browser: 1 Dec 23:30 in Singapore reads 2 Dec.
+  donorRoutes({ "GET /api/demo-clock": { now: "2026-12-02T01:00:00Z", offset_minutes: 1380, is_demo: true } });
+  renderAt("/donor");
+  const f = await choose("Rice (5 kg bag)");
+  await waitFor(() => expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-02"));
+  expect(f.getByLabelText("Expiry date")).toHaveValue("");
+});
+
+test("without the centre's clock the drop-off date starts at the browser's Singapore date", async () => {
+  donorRoutes({ "GET /api/demo-clock": reply(500, { error: "boom", message: "boom" }) });
+  renderAt("/donor");
+  const f = await form();
+  await waitFor(() => expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-01"));
+});
+
+test("a date the donor chose is kept when the centre's clock arrives", async () => {
+  let release: (v: unknown) => void = () => {};
+  const late = new Promise((r) => (release = r));
+  donorRoutes({ "GET /api/demo-clock": async () => (await late, { now: "2026-12-02T01:00:00Z", offset_minutes: 1380, is_demo: true }) });
+  renderAt("/donor");
+  const f = await form();
+  setDate(f, "Drop-off date", "2026-12-09");
+  release(null);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-09");
 });

@@ -135,7 +135,7 @@ test("the confirm step shows dish, stall, price and arrival, and ordering return
   expect(confirm.getByText("From Redhill Fishball Noodles, Redhill Food Centre")).toBeInTheDocument();
   expect(confirm.getByText("$4.00")).toBeInTheDocument();
   expect(confirm.getByText("Arrives between 12:00 and 13:00")).toBeInTheDocument();
-  expect(main().getByRole("button", { name: "Choose something else" })).not.toHaveClass("btn-primary");
+  expect(main().getByRole("button", { name: "Choose another" })).not.toHaveClass("btn-primary");
 
   await userEvent.click(main().getByRole("button", { name: "Order this lunch" }));
   expect(requestsTo(fetchMock, "POST /api/me/meals")).toEqual([{ dish_id: "redhill-85-s1-d1", meal: "lunch" }]);
@@ -169,11 +169,11 @@ test("Back goes one step back on every step, and home from the first", async () 
   expect(window.location.pathname).toBe("/senior");
 });
 
-test("'Choose something else' starts again from the centres", async () => {
+test("'Choose another' starts again from the centres", async () => {
   signedInAsSenior("08:40", mealRoutes());
   renderAt("/senior/meal?meal=lunch");
   await chooseFishballSoup();
-  await userEvent.click(await main().findByRole("button", { name: "Choose something else" }));
+  await userEvent.click(await main().findByRole("button", { name: "Choose another" }));
   expect(await main().findByRole("list", { name: "Food centres" })).toBeInTheDocument();
 });
 
@@ -328,4 +328,20 @@ test("the confirm step of a dish without a warning has no diet note", async () =
   await main().findByRole("button", { name: "Order this lunch" });
   expect(main().queryByRole("group", { name: "About your diet notes" })).not.toBeInTheDocument();
   expect(main().queryByText("You can still order it")).not.toBeInTheDocument();
+});
+
+test("tags show in one fixed order on the dish list and the confirm step", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  const dishes = await toDishes();
+  const words = (row: HTMLElement) => [...row.querySelectorAll(".tag")].map((t) => t.textContent);
+  // The server sends ["less_oil_salt", "soft"] and ["beef", "soft"]; both read Soft first.
+  expect(words(dishes.getByRole("button", { name: /Fishball noodle soup/ }))).toEqual(["Soft", "Less oil and salt"]);
+  expect(words(dishes.getByRole("button", { name: /Beef ball kway teow soup/ }))).toEqual(["Soft", "Has beef"]);
+  await pick(/Fishball noodle soup/);
+  await main().findByRole("button", { name: "Order this lunch" });
+  expect(words(main().getByRole("heading", { name: "Check your order" }).closest("section")!)).toEqual([
+    "Soft",
+    "Less oil and salt",
+  ]);
 });

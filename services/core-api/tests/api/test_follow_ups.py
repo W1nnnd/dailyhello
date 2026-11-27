@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.models import AuditEntry, Escalation, FollowUp
 from tests.factories import keys, link, make_centre, make_family, make_senior, make_staff, make_volunteer, scene
 
-FOLLOW_UP_KEYS = {"id", "reason", "created_at", "done_at"}
+FOLLOW_UP_KEYS = {"id", "reason", "created_at", "done_at", "note"}
 
 
 def board_row(client, staff_h, name):
@@ -25,8 +25,9 @@ def test_not_good_mood_creates_a_follow_up(client, db, clock):
                                                                        "mood_not_good")
     assert item.done_at is None and item.done_by is None and item.note is None
     row = board_row(client, staff_h, "Mdm Tan")
+    assert set(row["follow_up"]) == FOLLOW_UP_KEYS
     assert row["follow_up"] == {"id": item.id, "reason": "mood_not_good", "created_at": "2026-12-01T02:00:00Z",
-                                "done_at": None}
+                                "done_at": None, "note": None}
     audit = db.scalars(select(AuditEntry).where(AuditEntry.action == "follow_up.created")).one()
     assert (audit.actor_id, audit.centre_id, audit.entity_type, audit.entity_id) == (
         senior.user_id, centre.id, "follow_up", str(item.id))
@@ -87,10 +88,11 @@ def test_staff_mark_the_call_back_done_once(client, db, clock):
     r = client.post(f"/api/follow-ups/{item.id}/done", json={"note": "  Has a cold, resting  "}, headers=staff_h)
     assert r.status_code == 200, r.text
     assert r.json() == {"id": item.id, "reason": "mood_not_good", "created_at": "2026-12-01T02:00:00Z",
-                        "done_at": "2026-12-01T02:40:00Z"}
+                        "done_at": "2026-12-01T02:40:00Z", "note": "Has a cold, resting"}
     db.refresh(item)
     assert item.done_by == staff.id and item.note == "Has a cold, resting"
-    assert board_row(client, staff_h, "Mdm Tan")["follow_up"]["done_at"] == "2026-12-01T02:40:00Z"
+    done = board_row(client, staff_h, "Mdm Tan")["follow_up"]
+    assert (done["done_at"], done["note"]) == ("2026-12-01T02:40:00Z", "Has a cold, resting")
     audit = db.scalars(select(AuditEntry).where(AuditEntry.action == "follow_up.done")).one()
     assert (audit.actor_id, audit.entity_id) == (staff.id, str(item.id))
 

@@ -6,7 +6,9 @@ import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
 import { IconCheck, IconClock, IconInbox, IconInfo, IconMinus } from "../components/icons";
 import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
-import { formatDay, sgtDate } from "../utils/time";
+import { formatDay } from "../utils/time";
+import { todayOn } from "./awayDates";
+import { useCentreClock } from "./senior/shared";
 
 const FOOD_RULE = "Food needs at least 30 days left before it expires on the day you drop it off";
 const APPLIANCE_RULE = "We can only accept new appliances";
@@ -149,12 +151,14 @@ function PledgeTable({ pledges, nameOf }: { pledges: DonorPledgeOut[]; nameOf: (
 interface Draft {
   category: string;
   qty: string;
-  dropOff: string;
+  dropOff: string | null; // null: today, on the centre's clock, until the donor picks a date
   expiry: string;
   condition: PledgeCondition;
 }
 
-const EMPTY: Draft = { category: "", qty: "1", dropOff: "", expiry: "", condition: "new" };
+// The drop-off date starts at today, so no browser shows its own date placeholder; the expiry date starts empty, so a
+// made-up expiry is never sent by accident.
+const EMPTY: Draft = { category: "", qty: "1", dropOff: null, expiry: "", condition: "new" };
 
 function PledgeForm({
   categories,
@@ -171,7 +175,8 @@ function PledgeForm({
   const [error, setError] = useState<string | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const today = sgtDate(new Date().toISOString());
+  const today = todayOn(useCentreClock());
+  const dropOff = draft.dropOff ?? today;
   const chosen = categories?.find((c) => c.code === draft.category);
   const extra = Boolean(chosen?.is_food || chosen?.is_appliance); // a fifth control in the row
 
@@ -185,7 +190,7 @@ function PledgeForm({
     if (!chosen) return "Please choose an item";
     const qty = Number(draft.qty);
     if (!Number.isInteger(qty) || qty < 1) return "Please enter how many, 1 or more";
-    if (!draft.dropOff) return "Please choose a drop-off date";
+    if (!dropOff) return "Please choose a drop-off date";
     return null;
   }
 
@@ -197,7 +202,7 @@ function PledgeForm({
       category: chosen.code,
       qty: Number(draft.qty),
       condition: chosen.is_appliance ? draft.condition : "new",
-      drop_off_date: draft.dropOff,
+      drop_off_date: dropOff,
     };
     if (chosen.is_food && draft.expiry) body.expiry_date = draft.expiry;
     setError(null);
@@ -263,7 +268,7 @@ function PledgeForm({
                 id="pledge-drop"
                 type="date"
                 min={today}
-                value={draft.dropOff}
+                value={dropOff}
                 onChange={(e) => set("dropOff", e.target.value)}
               />
             </div>
@@ -275,7 +280,7 @@ function PledgeForm({
                   type="date"
                   required
                   aria-describedby="food-rule"
-                  min={draft.dropOff || today}
+                  min={dropOff || today}
                   value={draft.expiry}
                   onChange={(e) => set("expiry", e.target.value)}
                 />

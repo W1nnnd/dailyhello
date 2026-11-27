@@ -72,7 +72,7 @@ const GOH = row("Goh Kim Seng", 360, {
   goods: [{ category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
   overdue_deliveries: 1,
 });
-const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null };
+const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null, note: null };
 const WONG_UNWELL = row("Wong Siew Lan", 356, { checked_in_at: sgt("07:47"), follow_up: OPEN_CALL });
 const CHEN_AWAY = row("Chen Mei Hua", 358, { state: "AWAY", checked_in_at: null });
 const HAL_CLOSED = row("Hal Closed", 362, { state: "CLOSED", checked_in_at: null, escalation_id: 90 });
@@ -535,15 +535,18 @@ test("Mark called opens a form in the row; Save call posts what they said and th
   let rows = [WONG_UNWELL, GOH];
   const api = board(() => rows, {
     "POST /api/follow-ups/77/done": () => {
-      rows = [{ ...WONG_UNWELL, follow_up: { ...OPEN_CALL, done_at: sgt("09:40") } }, GOH];
-      return { ...OPEN_CALL, done_at: sgt("09:40") };
+      const done = { ...OPEN_CALL, done_at: sgt("09:40"), note: "Has a cold, resting at home" };
+      rows = [{ ...WONG_UNWELL, follow_up: done }, GOH];
+      return done;
     },
   });
   renderAt("/staff");
   await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
   const form = within(await main().findByRole("form", { name: "Call back Wong Siew Lan" }));
-  const field = form.getByRole("textbox", { name: "What they said" });
+  const field = form.getByRole("textbox", { name: "What they said (optional)" });
   expect(field).toHaveFocus();
+  // While its form is open the row's trigger is hidden, as on the stock page.
+  expect(within(await rowOf("Wong Siew Lan")).queryByRole("button", { name: "Mark called: Wong Siew Lan" })).toBeNull();
   expect(form.getByRole("button", { name: "Save call" })).toHaveClass("btn-primary");
   expect(main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"))).toHaveLength(1);
   await userEvent.type(field, "  Has a cold, resting at home ");
@@ -554,6 +557,8 @@ test("Mark called opens a form in the row; Save call posts what they said and th
   const wong = await rowOf("Wong Siew Lan");
   await waitFor(() => expect(wong).toHaveTextContent("Called back at 09:40"));
   expect(within(wong).queryAllByRole("button")).toEqual([]);
+  // What they said, under the time, as its own line.
+  expect(within(wong).getByText("Has a cold, resting at home")).toHaveClass("called-note");
   expect(main().queryByRole("form", { name: "Call back Wong Siew Lan" })).not.toBeInTheDocument();
   expect(within(wong).getByText("Called back at 09:40")).toHaveFocus();
 });
@@ -561,13 +566,13 @@ test("Mark called opens a form in the row; Save call posts what they said and th
 test("Save call with nothing typed sends no note; Cancel closes the form and returns focus", async () => {
   const api = board(() => [WONG_UNWELL], { "POST /api/follow-ups/77/done": { ...OPEN_CALL, done_at: sgt("09:40") } });
   renderAt("/staff");
-  const button = within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" });
-  await userEvent.click(button);
-  expect(button).toHaveAttribute("aria-expanded", "true");
+  const markCalled = async () =>
+    within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" });
+  await userEvent.click(await markCalled());
   await userEvent.click(within(main().getByRole("form", { name: "Call back Wong Siew Lan" })).getByRole("button", { name: "Cancel" }));
   expect(main().queryByRole("form")).not.toBeInTheDocument();
-  expect(button).toHaveFocus();
-  await userEvent.click(button);
+  expect(await markCalled()).toHaveFocus();
+  await userEvent.click(await markCalled());
   await userEvent.click(within(main().getByRole("form")).getByRole("button", { name: "Save call" }));
   await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/77/done")).toEqual([{}]));
 });
@@ -577,10 +582,10 @@ test("a call-back that cannot be saved says so in the form and keeps what was ty
   renderAt("/staff");
   await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
   const form = within(main().getByRole("form", { name: "Call back Wong Siew Lan" }));
-  await userEvent.type(form.getByRole("textbox", { name: "What they said" }), "No answer");
+  await userEvent.type(form.getByRole("textbox", { name: "What they said (optional)" }), "No answer");
   await userEvent.click(form.getByRole("button", { name: "Save call" }));
   expect(await form.findByRole("alert")).toHaveTextContent("We could not save the call");
-  expect(form.getByRole("textbox", { name: "What they said" })).toHaveValue("No answer");
+  expect(form.getByRole("textbox", { name: "What they said (optional)" })).toHaveValue("No answer");
 });
 
 test("a call-back already marked by someone else refreshes the board to show it", async () => {
@@ -607,4 +612,18 @@ test("the call-back form and the follow-up panel are never open together", async
   expect(main().queryByRole("form", { name: "Call back Wong Siew Lan" })).not.toBeInTheDocument();
   await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
   expect(screen.queryByRole("region", { name: "Follow up: Lim Boon Huat" })).not.toBeInTheDocument();
+  // Focus stays in the form just opened, not on the closed panel's "Follow up" button.
+  await waitFor(() =>
+    expect(within(main().getByRole("form", { name: "Call back Wong Siew Lan" })).getByRole("textbox")).toHaveFocus(),
+  );
+  await new Promise((r) => setTimeout(r, 50));
+  expect(within(main().getByRole("form", { name: "Call back Wong Siew Lan" })).getByRole("textbox")).toHaveFocus();
+});
+
+test("a call-back saved without a note shows only the time", async () => {
+  board(() => [{ ...WONG_UNWELL, follow_up: { ...OPEN_CALL, done_at: sgt("09:40") } }]);
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveTextContent("Called back at 09:40");
+  expect(wong.querySelector(".called-note")).toBeNull();
 });

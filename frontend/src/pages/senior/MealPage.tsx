@@ -34,7 +34,9 @@ function orderText(err: unknown, meal: MealKind, options: MealOptionsOut): strin
 }
 
 function Tags({ tags }: { tags: DishTag[] }) {
-  const known = tags.filter((t) => t in TAG_WORD); // a tag we have no words for is left out, never shown as a code
+  // In the order of TAG_WORD, whatever order the directory sends; a tag we have no words for is left out, never shown
+  // as a code.
+  const known = (Object.keys(TAG_WORD) as DishTag[]).filter((t) => tags.includes(t));
   if (known.length === 0) return null;
   return (
     <span className="tags">
@@ -282,7 +284,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
             disabled={ordering}
             onClick={() => go({ centre: null, stall: null, dish: null })}
           >
-            Choose something else
+            Choose another
           </button>
         </div>
       </section>

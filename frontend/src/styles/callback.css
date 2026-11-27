@@ -65,3 +65,17 @@
     grid-column: auto;
   }
 }
+
+/* A saved call: the time, then what they said under it, wrapping inside the cell */
+.called {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+.called-note {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

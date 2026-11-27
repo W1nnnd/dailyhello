@@ -46,7 +46,7 @@ export default function CallBackForm({
   return (
     <form className="row-form-body callback-form" onSubmit={submit} noValidate aria-label={`Call back ${name}`}>
       <div className="field note-field">
-        <label htmlFor={id}>What they said</label>
+        <label htmlFor={id}>What they said (optional)</label>
         <input
           ref={inputRef}
           id={id}

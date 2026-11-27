@@ -89,9 +89,12 @@ function stageCell(r: TodayRow): ReactNode {
         Not feeling well. Call them
       </span>
     ) : (
-      <span className="stage stage-called" id={`called-${call.id}`} tabIndex={-1}>
-        <IconCheck />
-        Called back at {formatSgtTime(call.done_at)}
+      <span className="called">
+        <span className="stage stage-called" id={`called-${call.id}`} tabIndex={-1}>
+          <IconCheck />
+          Called back at {formatSgtTime(call.done_at)}
+        </span>
+        {call.note && <span className="called-note">{call.note}</span>}
       </span>
     );
   if (isQuietCase(r)) return callLine;
@@ -195,7 +198,8 @@ export default function TodayPage() {
   const [calling, setCalling] = useState<number | null>(null); // the senior whose call-back form is open
   const followButtons = useRef(new Map<number, HTMLButtonElement>());
   const callButtons = useRef(new Map<number, HTMLButtonElement>());
-  const focusCalled = useRef<number | null>(null); // a saved call-back's line takes focus once the board shows it
+  const focusCalled = useRef<number | null>(null);
+  const returnCallFocus = useRef<number | null>(null); // Cancel: the row's "Mark called" once it shows again // a saved call-back's line takes focus once the board shows it
   const returnFocusTo = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -253,6 +257,13 @@ export default function TodayPage() {
     }
   }, [board]);
 
+  useEffect(() => {
+    if (calling === null && returnCallFocus.current !== null) {
+      callButtons.current.get(returnCallFocus.current)?.focus();
+      returnCallFocus.current = null;
+    }
+  }, [calling]);
+
   /** One form or panel at a time, so the screen has one primary button. */
   function openPanel(next: Open) {
     setCalling(null);
@@ -260,13 +271,15 @@ export default function TodayPage() {
   }
 
   function openCallBack(r: TodayRow) {
-    if (open) closePanel();
+    // Close the panel without sending focus back to its "Follow up": the form about to open takes it.
+    returnFocusTo.current = null;
+    setOpen(null);
     setCalling(r.senior_id);
   }
 
   function cancelCallBack(seniorId: number) {
+    returnCallFocus.current = seniorId; // the trigger comes back on the next render; focus it then
     setCalling(null);
-    callButtons.current.get(seniorId)?.focus();
   }
 
   async function savedCallBack(followUpId: number) {
@@ -416,17 +429,16 @@ export default function TodayPage() {
                                 {recording === r.senior_id ? "Checking in…" : "Check in"}
                               </button>
                             )}
-                            {call !== null && (
+                            {call !== null && !isCalling && (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-small"
                                 aria-label={`Mark called: ${r.name}`}
-                                aria-expanded={isCalling}
                                 ref={(el) => {
                                   if (el) callButtons.current.set(r.senior_id, el);
                                   else callButtons.current.delete(r.senior_id);
                                 }}
-                                onClick={() => (isCalling ? cancelCallBack(r.senior_id) : openCallBack(r))}
+                                onClick={() => openCallBack(r)}
                               >
                                 Mark called
                               </button>
