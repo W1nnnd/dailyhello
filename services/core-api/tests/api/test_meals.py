@@ -53,6 +53,19 @@ def test_stalls_pass_through_only_for_nearby_centres(client, db, hawker):
     assert far.status_code == 422 and far.json()["error"] == "centre_not_nearby"
 
 
+def test_a_dish_from_a_centre_closed_today_is_refused(client, db, hawker):
+    """The directory leaves out a centre closed for cleaning; its stalls and dishes are then not nearby."""
+    centre, _, _, senior, senior_h, *_ = scene(db)
+    hawker.closed = {"c1"}
+    options = client.get("/api/me/meal-options?meal=lunch", headers=senior_h).json()
+    assert [c["id"] for c in options["centres"]] == ["c2", "c3", "c4"]
+    stalls = client.get("/api/me/meal-options/c1/stalls", headers=senior_h)
+    assert stalls.status_code == 422 and stalls.json()["error"] == "centre_not_nearby"
+    refused = order(client, senior_h, "d-rice")
+    assert refused.status_code == 422 and refused.json()["error"] == "centre_not_nearby"
+    assert db.scalars(select(MealOrder)).all() == []
+
+
 def test_order_creates_meal_task_with_delivery_window(client, db, clock):
     centre, staff, staff_h, senior, senior_h, *_ = scene(db)
     r = order(client, senior_h, "d-rice", "lunch")

@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 
-from app.data import load_directory
+from app.data import closed_on, load_directory
 from app.geo import distance_m
 from app.schemas import CentreOut, DishWithPlace, StallOut
 
@@ -38,8 +38,10 @@ def create_app(token: str | None = None) -> FastAPI:
 
     @app.get("/nearest", dependencies=guard)
     def nearest(x: float, y: float, date: date, limit: int = Query(3, ge=1, le=10)) -> list[CentreOut]:
-        # `date` is validated now; Task 14 uses it to drop centres closed for cleaning that day.
-        ranked = sorted(directory.centres.values(), key=lambda c: distance_m(x, y, c["x"], c["y"]))
+        # A centre closed that day (cleaning or works) is skipped; the next nearest takes its place.
+        closed = closed_on(directory, date)
+        open_centres = [c for c in directory.centres.values() if c["id"] not in closed]
+        ranked = sorted(open_centres, key=lambda c: distance_m(x, y, c["x"], c["y"]))
         return [
             CentreOut(id=c["id"], name=c["name"], address=c["address"], distance_m=round(distance_m(x, y, c["x"], c["y"])))
             for c in ranked[:limit]

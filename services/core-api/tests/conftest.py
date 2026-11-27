@@ -104,6 +104,7 @@ class FakeHawkerClient:
     def __init__(self):
         self.calls: list[dict] = []
         self.down = False
+        self.closed: set[str] = set()  # centres closed today (cleaning): /nearest leaves them out
 
     def _enter(self, **call):
         self.calls.append(call)
@@ -116,7 +117,8 @@ class FakeHawkerClient:
 
     def nearest(self, x, y, day, limit):
         self._enter(op="nearest", x=x, y=y, day=day, limit=limit)
-        ids = list(_CENTRES)[:limit] if limit < 4 else list(_CENTRES)
+        open_ids = [i for i in _CENTRES if i not in self.closed]
+        ids = open_ids[:limit]
         return [{"id": i, "name": _CENTRES[i][0], "address": _CENTRES[i][1], "distance_m": _CENTRES[i][2]}
                 for i in ids]
 
