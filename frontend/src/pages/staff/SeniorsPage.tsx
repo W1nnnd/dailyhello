@@ -119,7 +119,10 @@ export default function SeniorsPage() {
                 </span>
                 {s.contact_count === 0 ? <span className="dash-word">None</span> : s.contact_count}
               </td>
-              <td className={s.diet_flags.length ? "col-diet" : "col-diet is-empty"}>
+              <td className="col-diet">
+                <span className="cell-label" aria-hidden="true">
+                  Diet notes
+                </span>
                 {s.diet_flags.length ? (
                   <span className="chips">
                     {s.diet_flags.map((f) => (

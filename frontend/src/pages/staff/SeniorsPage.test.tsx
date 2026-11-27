@@ -62,6 +62,10 @@ test("the register: the count in a sentence, one row per senior, and no record i
   // An empty value reads "None" in every column, never a dash
   expect(within(lim).getByText("None")).toBeInTheDocument();
   expect(main().queryByText("—")).not.toBeInTheDocument();
+  // The diet cell carries its own label, so the stacked phone layout says "Diet notes None" too
+  const limDiet = lim.querySelector(".col-diet")!;
+  expect(limDiet).toHaveTextContent(/^Diet notes\s*None$/);
+  expect(limDiet).not.toHaveClass("is-empty");
   expect(lim).toHaveTextContent("2");
   expect(yusof).toHaveTextContent("None");
   expect(within(yusof).getByText("No pork")).toBeInTheDocument();

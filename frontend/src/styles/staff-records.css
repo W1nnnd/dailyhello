@@ -784,9 +784,6 @@ textarea[aria-invalid="true"] {
     margin-right: var(--space-xs);
     color: var(--color-slate);
   }
-  .register .is-empty {
-    display: none;
-  }
   .activity tbody th,
   .activity td,
   .stock-table tbody th,
@@ -816,7 +813,10 @@ textarea[aria-invalid="true"] {
   }
   .register .col-diet {
     grid-area: diet;
-    padding-top: var(--space-xxs);
+  }
+  .register .col-diet .chips {
+    display: inline-flex; /* on the label's line: "Diet notes  Soft food  No beef" */
+    vertical-align: middle;
   }
   /* a row's action sits at the top right of its block */
   .stock-table tbody th {
@@ -847,23 +847,41 @@ textarea[aria-invalid="true"] {
   .stock-table .row-form td {
     padding: var(--space-xs) var(--space-md) var(--space-md);
   }
-  /* narrow: the count (and the reason) on the first lines, the buttons on their own row under them */
+  /* narrow: one column. The count, then the reason on its own full-width row, each with its error directly under
+     it; then the buttons on their own row; then the note. Receive follows the same order without a reason. */
   .row-form-body,
   .writeoff-form {
-    grid-template-columns: 9rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row-form-body .qty-field input {
+    justify-self: start;
+    width: 9rem;
+  }
+  .reason-field > * {
+    grid-column: 1;
+  }
+  .reason-field label {
+    grid-row: 4;
+  }
+  .reason-field input {
+    grid-row: 5;
+  }
+  .reason-field .field-error {
+    grid-row: 6;
   }
   .row-form-body .form-buttons,
   .writeoff-form .form-buttons {
-    grid-row: 4;
-    grid-column: 1 / -1;
+    grid-row: 7;
+    grid-column: 1;
+    margin-top: var(--space-xs); /* 8 + the 8 row gap: 16 from the field above, as in the wide layout */
   }
   .row-form-note {
-    grid-row: 5;
-    grid-column: 1 / -1;
+    grid-row: 8;
+    grid-column: 1;
     min-height: 0;
   }
   .row-form-alert {
-    grid-row: 6;
+    grid-row: 9;
   }
   .stock-table .row-selected {
     background: var(--color-surface);
@@ -982,5 +1000,18 @@ textarea[aria-invalid="true"] {
   }
   .records-head .btn {
     width: 100%;
+  }
+}
+
+/* A narrow panel (a phone, or a tablet at a large text size): the time and the person cannot be trusted to share a
+   line, so every row puts the person on its own line under the time. Every row looks alike and nothing overlaps. */
+@container records (max-width: 35.99rem) {
+  .activity tbody .col-at,
+  .activity tbody .col-who,
+  .outbox tbody .col-at,
+  .outbox tbody .col-to {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    text-align: left;
   }
 }
