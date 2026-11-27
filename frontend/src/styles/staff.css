@@ -1,7 +1,9 @@
-/* Staff pages: the today board, the follow-up panel and the tasks page. Dense tables at body-sm (14px), reading
-   text at 16px, 40-44px controls, 8px control corners, 12px cards; pills only for the tab row.
-   The page sits in the shell's 1100px column, so the title, the strip and the tables share the top bar's two
-   edges. With the follow-up panel open the board narrows from the right: 1100 = 716 + 24 + 360. */
+/* Staff pages: the today board, the follow-up panel and the tasks page, on the age-friendly standard scale
+   (design-system.md): tables at 16px, reading text at 18px, labels at 15px and nothing under 14px; 48px controls,
+   44px buttons inside rows, rows of 60px or more; every size in rem so a larger browser text size scales it all.
+   8px control corners, 12px cards; pills only for the tab row. The page sits in the shell's 1100px column (also at
+   1280), so the title, the strip and the tables share the top bar's two edges. With the follow-up panel open the
+   board narrows from the right: 1100 = 612 + 24 + 464. */
 
 .staff-page {
   display: grid;
@@ -9,8 +11,8 @@
 }
 .staff-page .icon {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 1em; /* icons follow the text they sit beside */
+  height: 1em;
 }
 .staff-stack {
   display: grid;
@@ -46,7 +48,7 @@
   outline: none; /* takes focus only when a closed case's row button has gone; not a control */
 }
 .staff-answer-rest {
-  min-height: 27px; /* one 18/1.5 line, kept when empty so the strip and the board never jump */
+  min-height: 1.5em; /* one line, kept when empty so the strip and the board never jump */
   color: var(--color-charcoal);
   font-size: var(--font-size-subtitle);
   line-height: 1.5;
@@ -101,7 +103,7 @@
 }
 .staff-table th,
 .staff-table td {
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-xs) var(--space-md);
   vertical-align: middle;
   line-height: var(--lh-small);
 }
@@ -120,12 +122,10 @@
 .staff-table tbody tr:last-child th {
   border-bottom: 0;
 }
-.staff-table .badge {
-  line-height: 24px;
-}
-.staff-table .badge .icon {
-  width: 14px;
-  height: 14px;
+.staff-table .badge .icon,
+.case-status .badge .icon {
+  width: 1em;
+  height: 1em;
 }
 .col-action {
   width: 1%;
@@ -148,9 +148,6 @@
 .stage-family {
   color: var(--state-family-ink);
 }
-.board .stage {
-  white-space: nowrap; /* every case phrase is one line */
-}
 .deliveries {
   display: grid;
   gap: var(--space-xxs);
@@ -172,57 +169,68 @@
 .board .row-selected:not(.row-centre) > * {
   background: var(--color-surface);
 }
-/* One pitch for every row, with or without a button: a 40px control + 2 x 8px, plus the 1px rule under it.
-   (A cell's height counts its border; a 56px height left rows with a button 1px taller than the rest.) */
+/* One pitch for every row, with or without a button: a 44px row button + 2 x 8px = 60, plus the 1px rule
+   under it (a cell's height counts its border). */
 .board tbody th,
 .board tbody td {
-  height: 57px;
-  padding-top: var(--space-xs);
-  padding-bottom: var(--space-xs);
+  height: 61px;
 }
-/* Fixed columns, so a refresh that changes a word never shifts the board: 200 + 168 + 248 + 164 = 780, and the
-   deliveries take the other 320 of 1100. With the panel open the board is 636px (1100 - 24 - 440): the deliveries
-   fold away, the chip, the case and the action shrink to their content on one line, and the name takes the rest
-   (it wraps only when it truly cannot fit). */
+/* Column plan, from the widths measured in the browser at 16px (badge text 15px): the longest name 182, the widest
+   chip 162, the longest case phrase with its icon 214, the widest row button 98; plus 2 x 16 padding. Widths are in
+   rem, so they grow with the text: at a larger text size a table that no longer fits becomes stacked rows (the
+   container queries below), never overlapping columns.
+   Without the panel: 13.5 + 12.25 + 15.5 + 8.25 = 49.5rem (792px), and the deliveries take the other 308 of 1100,
+   so every name, chip and case phrase is one line. Fixed, so a refresh that changes a word never shifts a column.
+   With the panel open the board is 612px. The deliveries fold away and the padding drops to 12: the name keeps
+   9rem (144: every two- and three-word name in one line; a four-word name breaks into two-word lines), the chip
+   11.75rem (188) and the button 7.75rem (124) keep one line, and the case phrase takes the other 156: it is the one
+   thing that may wrap, to two lines, so every row in this view is 2 x 24 + 16 + 1 = 65px. */
 @media (min-width: 1025px) {
   .board {
     table-layout: fixed;
   }
   .board .col-name {
-    width: 200px;
+    width: 13.5rem;
   }
   .board .col-checkin {
-    width: 168px;
+    width: 12.25rem;
     white-space: nowrap;
   }
   .board .col-stage {
-    width: 248px;
+    width: 15.5rem;
   }
   .board .col-action {
-    width: 164px;
+    width: 8.25rem;
   }
-  .has-panel .board {
-    table-layout: auto;
+  .board .stage {
+    white-space: nowrap; /* every case phrase is one line */
   }
   .has-panel .board th,
   .has-panel .board td {
     padding-right: var(--space-sm);
     padding-left: var(--space-sm);
   }
-  .has-panel .board th:first-child {
-    padding-left: var(--space-md);
-  }
-  .has-panel .board .col-action {
-    padding-right: var(--space-md);
+  .has-panel .board tbody th,
+  .has-panel .board tbody td {
+    height: 65px;
   }
   .has-panel .board .col-name {
+    width: 9rem;
+  }
+  .has-panel .board .col-checkin {
+    width: 11.75rem;
+  }
+  .has-panel .board .col-stage {
     width: auto;
   }
-  .has-panel .board .col-checkin,
-  .has-panel .board .col-stage,
   .has-panel .board .col-action {
-    width: 1%;
-    white-space: nowrap;
+    width: 7.75rem;
+  }
+  .has-panel .board .stage {
+    white-space: normal;
+  }
+  .has-panel .board .stage .icon {
+    display: none; /* the words and their colour carry it here; the text gets the icon's 24px back */
   }
   .has-panel .board .col-deliveries {
     display: none;
@@ -239,10 +247,12 @@
   display: grid;
   gap: var(--space-md);
   min-width: 0;
+  container: board / inline-size; /* the board's columns decide by the board's own width */
 }
 @media (min-width: 1025px) {
   .board-layout.has-panel {
-    grid-template-columns: minmax(0, 1fr) 440px; /* 440: each outcome label fits one line */
+    grid-template-columns: minmax(0, 1fr) 464px; /* the longest outcome row is 415px: 464 - 2 x 24 padding */
+    min-height: calc(100vh - 2 * var(--space-md)); /* room to scroll the panel to the top of the window */
   }
 }
 
@@ -252,7 +262,7 @@
 .case-panel {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto; /* only when even the case's minimum cannot fit (a very large text size): the whole panel scrolls */
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
@@ -279,8 +289,8 @@
   flex: 1 1 auto;
   align-content: start;
   gap: var(--space-lg);
-  min-height: 0;
-  padding: 0 var(--space-xl) var(--space-lg);
+  min-height: 96px; /* never squeezed to a sliver under the actions */
+  padding: var(--space-xxs) var(--space-xl) var(--space-lg); /* the padding is inside the scroller */
   overflow-y: auto;
 }
 .case-foot {
@@ -289,6 +299,11 @@
   gap: var(--space-sm);
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   border-top: 1px solid var(--color-hairline);
+  transition: box-shadow var(--motion);
+}
+/* The case scrolls on under the pinned actions: the foot's edge says so, so it never reads as cut off. */
+.case-foot[data-more="true"] {
+  box-shadow: var(--shadow-2); /* taste-skill-ignore: a pinned bar over scrolling content */
 }
 .case-title {
   display: grid;
@@ -320,13 +335,6 @@
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
 }
-.case-status .badge {
-  line-height: 24px;
-}
-.case-status .badge .icon {
-  width: 14px;
-  height: 14px;
-}
 .case-day {
   color: var(--color-slate);
 }
@@ -342,7 +350,7 @@
 }
 .case-facts > div {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 6rem minmax(0, 1fr);
   gap: var(--space-sm);
 }
 .case-facts dt {
@@ -367,9 +375,9 @@
   padding: var(--space-sm) var(--space-md);
 }
 .case-panel .care-note .icon {
-  width: 16px;
-  height: 16px;
-  margin-top: 2px; /* centred on the first line of 14/21 text */
+  width: 1em;
+  height: 1em;
+  margin-top: 0.25em; /* centred on the first line of text */
 }
 .case-steps {
   display: grid;
@@ -380,11 +388,11 @@
 }
 .case-steps li {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: 3.75rem minmax(0, 1fr); /* "10:00" at 16px */
   gap: var(--space-sm);
 }
 .case-steps-dated li {
-  grid-template-columns: 96px minmax(0, 1fr); /* "27 Nov 11:06" on one line */
+  grid-template-columns: 7.5rem minmax(0, 1fr); /* "27 Nov 11:06" on one line */
 }
 .case-steps time {
   color: var(--color-slate);
@@ -415,7 +423,7 @@
 }
 .case-buttons {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); /* "Close with outcome" on one line */
   gap: var(--space-xs);
 }
 .case-closing {
@@ -430,10 +438,11 @@
   gap: var(--space-xs);
 }
 .case-closing .answer {
+  gap: var(--space-xs); /* 8: the longest outcome stays one line in the 464px panel */
   font-weight: 400;
 }
 .case-closing textarea {
-  min-height: 64px;
+  min-height: 4.5rem; /* two lines */
 }
 .case-outcome {
   display: flex;
@@ -471,7 +480,7 @@
   gap: var(--space-xs);
 }
 .tab {
-  min-height: 40px;
+  min-height: var(--button-height);
   padding: 0 var(--space-md);
   border: 1px solid var(--color-control-line);
   border-radius: var(--radius-full);
@@ -526,9 +535,6 @@
   color: var(--color-slate);
   white-space: normal;
 }
-.tasks .col-volunteer {
-  width: 264px;
-}
 /* The select, Assign and (when changing) Cancel on one line; an error under them */
 .assign {
   display: grid;
@@ -540,7 +546,7 @@
   gap: var(--space-xs);
 }
 .assign select {
-  min-height: 40px; /* one height with the 40px row buttons */
+  min-height: var(--button-compact-height); /* one height with the 44px row buttons */
   font-size: var(--font-size-body-sm);
 }
 .assign-error {
@@ -554,7 +560,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  min-width: 168px;
+  min-width: 10.5rem;
   white-space: nowrap;
 }
 .btn.quiet {
@@ -564,27 +570,34 @@
   color: var(--color-ink);
 }
 
-/* Fixed columns, so both tabs put each column at the same x: 160 + 168 + 168 + 128 + 256 = 880, What takes
-   the other 220 of 1100. A two-day window breaks after "to". */
+/* Fixed columns, so both tabs put each column at the same x. Measured at 16px plus 2 x 16 padding: kind 172
+   ("Goods delivery" and its icon), senior 168, when 152 (a one-day window on one line; a two-day one breaks after
+   "to"), status 136 (the widest badge), volunteer 264 (select, 8, Assign). 172 + 168 + 152 + 136 + 264 = 892
+   (55.75rem), and What takes the other 208 of 1100; in rem, so they grow with the text. Below 68rem of width the
+   table becomes stacked rows. Rows are 60px or more (a 44px control + 2 x 8, plus the rule). */
 @media (min-width: 1025px) {
   .tasks {
     table-layout: fixed;
   }
+  .tasks tbody th,
+  .tasks tbody td {
+    height: 61px;
+  }
   .tasks .col-kind {
-    width: 160px;
+    width: 10.75rem;
   }
   .tasks .col-name {
-    width: 168px;
+    width: 10.5rem;
   }
   .tasks .col-when {
-    width: 168px;
+    width: 9.5rem;
     white-space: normal;
   }
   .tasks .col-status {
-    width: 128px;
+    width: 8.5rem;
   }
   .tasks .col-volunteer {
-    width: 256px;
+    width: 16.5rem;
   }
   .tasks tbody .col-name {
     white-space: normal;
@@ -610,8 +623,8 @@
   color: var(--color-slate);
 }
 .staff-page .staff-empty-icon .icon {
-  width: 32px;
-  height: 32px;
+  width: 2em;
+  height: 2em;
 }
 .staff-empty-title {
   font-weight: 600;
@@ -658,75 +671,187 @@
   }
 }
 
-/* ---------- 1024px and below: tables become stacked rows (the tablet band and the phone) ---------- */
-@media (max-width: 1024px) {
-  .staff-table thead {
+/* ---------- stacked rows: when a table's own container is narrower than its columns need ----------
+   The board needs 61.5rem without the panel (984px at 100%) and 38rem beside it (608px); the tasks table 68rem
+   (1088px). In rem, so the same rule stacks the rows on a tablet, on a phone and at a larger text size. */
+@container board (max-width: 61.49rem) {
+  .board-layout:not(.has-panel) .board thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .staff-table,
-  .staff-table tbody {
+  .board-layout:not(.has-panel) .board,
+  .board-layout:not(.has-panel) .board tbody {
     display: block;
   }
-  .staff-table tbody tr {
+  .board-layout:not(.has-panel) .board tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-xs) var(--space-sm);
     padding: var(--space-sm) var(--space-md);
     border-bottom: 1px solid var(--color-hairline-soft);
   }
-  .staff-table tbody tr:last-child {
+  .board-layout:not(.has-panel) .board tbody tr:last-child {
     border-bottom: 0;
   }
-  .staff-table tbody th,
-  .staff-table tbody td {
+  .board-layout:not(.has-panel) .board tbody th,
+  .board-layout:not(.has-panel) .board tbody td {
     display: block;
     width: auto;
+    height: auto; /* the 60px floor is the row's, not each stacked line's */
     padding: 0;
     border: 0;
     text-align: left;
   }
-  .staff-table .is-empty {
+  .board-layout:not(.has-panel) .board .is-empty {
     display: none;
   }
-  /* the board: the name with the action on its right, then the chip, the case and the deliveries under it */
-  .board tbody th,
-  .board tbody td {
-    height: auto;
+  .board-layout:not(.has-panel) .board .stage {
+    white-space: normal;
+  }
+  .board-layout:not(.has-panel) .board .stage .icon {
+    display: inline;
+  }
+  .board-layout:not(.has-panel) .board tbody th,
+  .board-layout:not(.has-panel) .board tbody td {
     grid-column: 1;
   }
-  .board tbody th.col-name {
+  .board-layout:not(.has-panel) .board tbody th.col-name {
     align-self: center;
   }
-  .board .row-centre {
+  .board-layout:not(.has-panel) .board .row-centre {
     background: var(--state-centre-bg);
   }
-  .board .row-centre > * {
+  .board-layout:not(.has-panel) .board .row-centre > * {
     background: none;
   }
-  .board .row-selected:not(.row-centre) {
+  .board-layout:not(.has-panel) .board .row-selected:not(.row-centre) {
     background: var(--color-surface);
   }
-  .board .row-selected:not(.row-centre) > * {
+  .board-layout:not(.has-panel) .board .row-selected:not(.row-centre) > * {
     background: none;
   }
-  .board .col-name,
-  .board .col-checkin {
-    width: auto;
-  }
-  .board tbody td.col-action {
+  .board-layout:not(.has-panel) .board tbody td.col-action {
     grid-column: 2;
     grid-row: 1;
   }
-  .row-actions {
+  .board-layout:not(.has-panel) .board tbody td.col-deliveries:not(.is-empty) {
+    display: block;
+  }
+  .board-layout:not(.has-panel) .row-actions {
     flex-direction: column;
     align-items: stretch;
   }
-  .row-actions .btn-small {
-    min-height: 44px;
+}
+@container board (max-width: 37.99rem) {
+  .has-panel .board thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .has-panel .board,
+  .has-panel .board tbody {
+    display: block;
+  }
+  .has-panel .board tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .has-panel .board tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .has-panel .board tbody th,
+  .has-panel .board tbody td {
+    display: block;
+    width: auto;
+    height: auto; /* the 60px floor is the row's, not each stacked line's */
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .has-panel .board .is-empty {
+    display: none;
+  }
+  .has-panel .board .stage {
+    white-space: normal;
+  }
+  .has-panel .board .stage .icon {
+    display: inline;
+  }
+  .has-panel .board tbody th,
+  .has-panel .board tbody td {
+    grid-column: 1;
+  }
+  .has-panel .board tbody th.col-name {
+    align-self: center;
+  }
+  .has-panel .board .row-centre {
+    background: var(--state-centre-bg);
+  }
+  .has-panel .board .row-centre > * {
+    background: none;
+  }
+  .has-panel .board .row-selected:not(.row-centre) {
+    background: var(--color-surface);
+  }
+  .has-panel .board .row-selected:not(.row-centre) > * {
+    background: none;
+  }
+  .has-panel .board tbody td.col-action {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .has-panel .board tbody td.col-deliveries:not(.is-empty) {
+    display: block;
+  }
+  .has-panel .row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+#tasks-panel {
+  container: tasks / inline-size;
+}
+@container tasks (max-width: 67.99rem) {
+  .tasks thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tasks,
+  .tasks tbody {
+    display: block;
+  }
+  .tasks tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .tasks tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tasks tbody th,
+  .tasks tbody td {
+    display: block;
+    width: auto;
+    height: auto; /* the 60px floor is the row's, not each stacked line's */
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .tasks .is-empty {
+    display: none;
   }
   /* the tasks: kind and status, then who, what, when and the volunteer */
   .tasks tbody tr {
@@ -766,15 +891,8 @@
   .assign {
     grid-template-columns: minmax(0, 320px);
   }
-  .assign select {
-    min-height: 44px;
-  }
-  .assign .btn-small {
-    min-height: 44px;
-  }
   .volunteer {
     min-width: 0;
     justify-content: flex-start;
   }
-
 }

@@ -99,7 +99,7 @@ export function formatWindow(start: string | null, end: string | null, today: st
     const times = `${formatSgtTime(start)} to ${formatSgtTime(end)}`;
     return day === today ? times : `${timeOn(start, null)} to ${formatSgtTime(end)}`;
   }
-  return `${timeOn(start, null)} to ${timeOn(end, null)}`;
+  return `${timeOn(start, null)}${NBSP}to ${timeOn(end, null)}`; // breaks only after "to"
 }
 
 export function plural(n: number, one: string, many: string): string {

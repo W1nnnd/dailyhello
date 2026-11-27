@@ -22,15 +22,26 @@ import {
 } from "../pages/staff/shared";
 import { dayParts, formatSgtTime, sgtDate } from "../utils/time";
 import { errorText } from "./ErrorMessage";
-import { IconAlert, IconClose, IconInfo, IconPhone, IconSettled } from "./icons";
+import {
+  IconAlert,
+  IconClose,
+  IconInfo,
+  IconPhone,
+  IconSettled,
+} from "./icons";
 
 const STICKY_TOP = 16; // px: the panel's sticky offset, var(--space-md)
-const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE =
+  "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
 /** True below 1024px, where the panel is a full-screen sheet. */
 function useNarrow(): boolean {
   const query = "(max-width: 1024px)";
-  const [narrow, setNarrow] = useState(() => typeof window.matchMedia === "function" && window.matchMedia(query).matches);
+  const [narrow, setNarrow] = useState(
+    () =>
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(query).matches,
+  );
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const list = window.matchMedia(query);
@@ -51,17 +62,26 @@ interface Step {
 }
 
 /** The case in plain words with times, oldest first. */
-export function timeline(c: EscalationDetailOut, checkinEnd: string | null): Step[] {
+export function timeline(
+  c: EscalationDetailOut,
+  checkinEnd: string | null,
+): Step[] {
   const steps: Step[] = [];
   const who = c.family_contact_name ?? "Family";
   // The window's end on the case's day, in Singapore time: when the check-in was missed.
-  const missed = checkinEnd ? new Date(`${c.day}T${checkinEnd.slice(0, 5)}:00+08:00`).toISOString() : c.opened_at;
+  const missed = checkinEnd
+    ? new Date(`${c.day}T${checkinEnd.slice(0, 5)}:00+08:00`).toISOString()
+    : c.opened_at;
   steps.push({ at: missed, text: "No check-in" });
-  if (c.family_notified_at) steps.push({ at: c.family_notified_at, text: `${who} asked by SMS` });
+  if (c.family_notified_at)
+    steps.push({ at: c.family_notified_at, text: `${who} asked by SMS` });
   if (c.family_reply_at && c.family_reply) {
     steps.push({
       at: c.family_reply_at,
-      text: c.family_reply === "reached_ok" ? `${who} reached them. They are safe` : `${who} could not reach them`,
+      text:
+        c.family_reply === "reached_ok"
+          ? `${who} reached them. They are safe`
+          : `${who} could not reach them`,
     });
   }
   if (c.centre_alerted_at) {
@@ -76,23 +96,38 @@ export function timeline(c: EscalationDetailOut, checkinEnd: string | null): Ste
   for (const v of c.visits) {
     const name = v.volunteer_name ?? "A volunteer";
     if (v.window_end) {
-      const sent = new Date(Date.parse(v.window_end) - VISIT_HOURS * 3600_000).toISOString();
-      steps.push({ at: sent, text: `${name} sent to visit, due by ${formatSgtTime(v.window_end)}` });
+      const sent = new Date(
+        Date.parse(v.window_end) - VISIT_HOURS * 3600_000,
+      ).toISOString();
+      steps.push({
+        at: sent,
+        text: `${name} sent to visit, due by ${formatSgtTime(v.window_end)}`,
+      });
     }
     if (v.status === "done" && v.completed_at) {
       steps.push({
         at: v.completed_at,
-        text: v.seen_well ? `${name} saw them and they are well` : `${name} visited but did not see them`,
+        text: v.seen_well
+          ? `${name} saw them and they are well`
+          : `${name} visited but did not see them`,
         note: v.note,
       });
     } else if (v.status === "failed" && v.completed_at) {
-      steps.push({ at: v.completed_at, text: `${name} could not visit`, note: v.note });
+      steps.push({
+        at: v.completed_at,
+        text: `${name} could not visit`,
+        note: v.note,
+      });
     } else if (v.status === "cancelled" && c.closed_at) {
       steps.push({ at: c.closed_at, text: `${name}'s visit was called off` });
     }
   }
   if (c.closed_at) {
-    steps.push({ at: c.closed_at, text: c.outcome ? `Closed: ${outcomeWords(c.outcome)}` : "Closed", note: c.note });
+    steps.push({
+      at: c.closed_at,
+      text: c.outcome ? `Closed: ${outcomeWords(c.outcome)}` : "Closed",
+      note: c.note,
+    });
   }
   return steps
     .map((s, i) => ({ s, i }))
@@ -128,17 +163,29 @@ export default function EscalationPanel({
   const [outcome, setOutcome] = useState<StaffOutcome | null>(null);
   const [note, setNote] = useState("");
   // An error shows beside the action that caused it.
-  const [error, setError] = useState<{ text: string; at: "send" | "close" | "case" } | null>(null);
+  const [error, setError] = useState<{
+    text: string;
+    at: "send" | "close" | "case";
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const closingRef = useRef<HTMLFormElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false); // the case scrolls on under the pinned actions
+
+  const markMore = useCallback(() => {
+    const el = bodyRef.current;
+    setMore(!!el && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  }, []);
   const sheet = useNarrow();
   const titleId = `case-${escalationId}-title`;
 
   const loadCase = useCallback(async () => {
     try {
-      setDetail(await apiFetch<EscalationDetailOut>(`/api/escalations/${escalationId}`));
+      setDetail(
+        await apiFetch<EscalationDetailOut>(`/api/escalations/${escalationId}`),
+      );
       setLoadError(null);
     } catch (err) {
       setLoadError(err);
@@ -177,7 +224,11 @@ export default function EscalationPanel({
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select") && panelRef.current?.contains(target)) return;
+      if (
+        target?.closest("input, textarea, select") &&
+        panelRef.current?.contains(target)
+      )
+        return;
       onClose();
     }
     document.addEventListener("keydown", onKey);
@@ -191,7 +242,9 @@ export default function EscalationPanel({
     document.body.style.overflow = "hidden";
     function trap(e: KeyboardEvent) {
       if (e.key !== "Tab" || !panelRef.current) return;
-      const items = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute("disabled"));
+      const items = [
+        ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
+      ].filter((el) => !el.hasAttribute("disabled"));
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -219,7 +272,10 @@ export default function EscalationPanel({
       const el = panelRef.current;
       if (!el) return;
       const top = Math.max(STICKY_TOP, el.getBoundingClientRect().top);
-      el.style.setProperty("--panel-max", `${Math.max(320, window.innerHeight - top - STICKY_TOP)}px`);
+      el.style.setProperty(
+        "--panel-max",
+        `${Math.max(320, window.innerHeight - top - STICKY_TOP)}px`,
+      );
     }
     function onChange() {
       cancelAnimationFrame(frame);
@@ -235,30 +291,55 @@ export default function EscalationPanel({
     };
   }, [sheet]);
 
-  // Opening the close step brings the whole panel into view (the five outcomes and Close case together), then
-  // puts focus on the first outcome.
+  // Beside the board, opening the panel (and opening its close step) brings it to the top of the window, so the
+  // case has room above the pinned actions and the five outcomes and Close case are in view together.
+  const bringIntoView = useCallback(() => {
+    const el = panelRef.current;
+    if (!el || sheet || typeof window.scrollBy !== "function") return;
+    const top = el.getBoundingClientRect().top;
+    if (top > STICKY_TOP) {
+      const reduce = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      window.scrollBy({
+        top: top - STICKY_TOP,
+        behavior: reduce ? "auto" : "smooth",
+      });
+    }
+  }, [sheet]);
+
+  useEffect(() => {
+    bringIntoView();
+  }, [bringIntoView]);
+
+  useEffect(() => {
+    markMore();
+    window.addEventListener("resize", markMore);
+    return () => window.removeEventListener("resize", markMore);
+  });
+
   useEffect(() => {
     if (mode !== "closing") return;
-    const el = panelRef.current;
-    if (el && !sheet) {
-      const top = el.getBoundingClientRect().top;
-      if (top > STICKY_TOP && typeof window.scrollBy === "function") {
-        const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        window.scrollBy({ top: top - STICKY_TOP, behavior: reduce ? "auto" : "smooth" });
-      }
-    }
-    closingRef.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-  }, [mode, sheet]);
+    bringIntoView();
+    closingRef.current
+      ?.querySelector<HTMLInputElement>("input")
+      ?.focus({ preventScroll: true });
+  }, [mode, bringIntoView]);
 
   /** Run one action; afterwards the panel and the board both reload. */
-  async function act(at: "send" | "close" | "case", request: () => Promise<unknown>, after?: () => void) {
+  async function act(
+    at: "send" | "close" | "case",
+    request: () => Promise<unknown>,
+    after?: () => void,
+  ) {
     setBusy(true);
     setError(null);
     try {
       await request();
       after?.();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setError({ text: CLOSED_ELSEWHERE, at: "case" });
+      if (err instanceof ApiError && err.status === 409)
+        setError({ text: CLOSED_ELSEWHERE, at: "case" });
       else setError({ text: errorText(err), at });
     } finally {
       setBusy(false);
@@ -269,10 +350,14 @@ export default function EscalationPanel({
 
   function sendVisit(e: FormEvent) {
     e.preventDefault();
-    if (!volunteerId) return setError({ text: "Choose a volunteer to send", at: "send" });
+    if (!volunteerId)
+      return setError({ text: "Choose a volunteer to send", at: "send" });
     act(
       "send",
-      () => postJson(`/api/escalations/${escalationId}/visit`, { volunteer_id: Number(volunteerId) }),
+      () =>
+        postJson(`/api/escalations/${escalationId}/visit`, {
+          volunteer_id: Number(volunteerId),
+        }),
       () => setVolunteerId(""),
     );
   }
@@ -283,7 +368,8 @@ export default function EscalationPanel({
 
   function closeCase(e: FormEvent) {
     e.preventDefault();
-    if (outcome === null) return setError({ text: "Choose what happened", at: "close" });
+    if (outcome === null)
+      return setError({ text: "Choose what happened", at: "close" });
     const body: CloseEscalationIn = { outcome };
     if (note.trim()) body.note = note.trim();
     act(
@@ -294,9 +380,13 @@ export default function EscalationPanel({
   }
 
   const closed = detail?.closed_at != null;
-  const onItsWay = detail?.visits.some((v) => v.status === "open" || v.status === "assigned") ?? false;
+  const onItsWay =
+    detail?.visits.some(
+      (v) => v.status === "open" || v.status === "assigned",
+    ) ?? false;
   const sendIsPrimary = !onItsWay && mode === "idle";
-  const earlierDay = detail && today && detail.day !== today ? dayParts(detail.day).full : null;
+  const earlierDay =
+    detail && today && detail.day !== today ? dayParts(detail.day).full : null;
   const steps = detail ? timeline(detail, senior?.checkin_end ?? null) : [];
 
   const actions = closed ? (
@@ -305,7 +395,11 @@ export default function EscalationPanel({
         <IconSettled />
         {closedWords(detail!.outcome)}
       </p>
-      <button type="button" className="btn btn-secondary case-dismiss" onClick={onClose}>
+      <button
+        type="button"
+        className="btn btn-secondary case-dismiss"
+        onClick={onClose}
+      >
         Done
       </button>
     </div>
@@ -316,7 +410,11 @@ export default function EscalationPanel({
           Send a visit
         </label>
         <div className="case-send-row">
-          <select id={`${titleId}-volunteer`} value={volunteerId} onChange={(e) => setVolunteerId(e.target.value)}>
+          <select
+            id={`${titleId}-volunteer`}
+            value={volunteerId}
+            onChange={(e) => setVolunteerId(e.target.value)}
+          >
             <option value="">Choose a volunteer</option>
             {volunteers.map((v) => (
               <option key={v.id} value={v.id}>
@@ -324,11 +422,19 @@ export default function EscalationPanel({
               </option>
             ))}
           </select>
-          <button type="submit" className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"} disabled={busy}>
+          <button
+            type="submit"
+            className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"}
+            disabled={busy}
+          >
             Send
           </button>
         </div>
-        {onItsWay && <p className="hint">A visit is on its way. Send another only if it cannot happen</p>}
+        {onItsWay && (
+          <p className="hint">
+            A visit is on its way. Send another only if it cannot happen
+          </p>
+        )}
         {error?.at === "send" && (
           <p className="alert" role="alert">
             {error.text}
@@ -336,7 +442,12 @@ export default function EscalationPanel({
         )}
       </form>
       <div className="case-buttons">
-        <button type="button" className="btn btn-secondary" disabled={busy} onClick={recordCheckin}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={recordCheckin}
+        >
           Record check-in
         </button>
         <button
@@ -353,7 +464,12 @@ export default function EscalationPanel({
       </div>
     </div>
   ) : (
-    <form ref={closingRef} className="case-closing" onSubmit={closeCase} noValidate>
+    <form
+      ref={closingRef}
+      className="case-closing"
+      onSubmit={closeCase}
+      noValidate
+    >
       <fieldset className="answer-group" aria-invalid={error?.at === "close"}>
         <legend className="case-label">What happened?</legend>
         <div className="answers">
@@ -375,7 +491,12 @@ export default function EscalationPanel({
         <label htmlFor={`${titleId}-note`} className="case-label">
           Note (optional)
         </label>
-        <textarea id={`${titleId}-note`} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+        <textarea
+          id={`${titleId}-note`}
+          value={note}
+          maxLength={1000}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </div>
       {error?.at === "close" && (
         <p className="alert" role="alert">
@@ -411,11 +532,20 @@ export default function EscalationPanel({
     >
       <div className="case-head">
         <div className="case-title">
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} aria-label={`Follow up: ${seniorName}`}>
+          <h2
+            id={titleId}
+            ref={headingRef}
+            tabIndex={-1}
+            aria-label={`Follow up: ${seniorName}`}
+          >
             {seniorName}
           </h2>
         </div>
-        <button type="button" className="btn btn-ghost btn-small case-close" onClick={onClose}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-small case-close"
+          onClick={onClose}
+        >
           <IconClose />
           Close
         </button>
@@ -447,25 +577,49 @@ export default function EscalationPanel({
         </div>
       ) : (
         <>
-          <div className="case-body">
+          <div className="case-body" ref={bodyRef} onScroll={markMore}>
             <div className="case-status">
               {closed ? (
-                <Badge look={{ word: "Closed", tint: "state-away", icon: IconSettled }} />
+                <Badge
+                  look={{
+                    word: "Closed",
+                    tint: "state-away",
+                    icon: IconSettled,
+                  }}
+                />
               ) : detail.centre_alerted_at ? (
-                <Badge look={{ word: "Centre alerted", tint: "state-centre", icon: IconAlert }} />
+                <Badge
+                  look={{
+                    word: "Centre alerted",
+                    tint: "state-centre",
+                    icon: IconAlert,
+                  }}
+                />
               ) : (
-                <Badge look={{ word: "Family asked", tint: "state-family", icon: IconPhone }} />
+                <Badge
+                  look={{
+                    word: "Family asked",
+                    tint: "state-family",
+                    icon: IconPhone,
+                  }}
+                />
               )}
-              {earlierDay && <span className="case-day">Case from {earlierDay}</span>}
+              {earlierDay && (
+                <span className="case-day">Case from {earlierDay}</span>
+              )}
             </div>
 
-            {senior && (
+            {/* In the close step the case keeps its status line only, so the outcomes and Close case fit any laptop
+                screen without the case being squeezed; who, where and the timeline come back on Cancel */}
+            {senior && mode === "idle" && (
               <section className="case-section" aria-label="Who">
                 <dl className="case-facts">
                   <div>
                     <dt>Phone</dt>
                     <dd>
-                      <a href={`tel:${senior.phone}`}>{formatPhone(senior.phone)}</a>
+                      <a href={`tel:${senior.phone}`}>
+                        {formatPhone(senior.phone)}
+                      </a>
                     </dd>
                   </div>
                   <div>
@@ -473,7 +627,9 @@ export default function EscalationPanel({
                     <dd>{senior.address}</dd>
                   </div>
                   <div>
-                    <dt>{plural(senior.contacts.length, "Contact", "Contacts")}</dt>
+                    <dt>
+                      {plural(senior.contacts.length, "Contact", "Contacts")}
+                    </dt>
                     <dd>
                       {senior.contacts.length === 0 ? (
                         <span className="muted">No family contact</span>
@@ -482,7 +638,11 @@ export default function EscalationPanel({
                           {senior.contacts.map((c) => (
                             <li key={c.family_id}>
                               <span>{c.family_name}</span>
-                              <span className="muted">{c.priority === 1 ? "First contact" : "Second contact"}</span>
+                              <span className="muted">
+                                {c.priority === 1
+                                  ? "First contact"
+                                  : "Second contact"}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -502,28 +662,39 @@ export default function EscalationPanel({
               </section>
             )}
 
-            <section className="case-section" aria-labelledby={`${titleId}-steps`}>
-              <h3 id={`${titleId}-steps`} className="case-label">
-                What has happened
-              </h3>
-              <ol
-                className={steps.some((st) => sgtDate(st.at) !== detail.day) ? "case-steps case-steps-dated" : "case-steps"}
+            {mode === "idle" && (
+              <section
+                className="case-section"
                 aria-labelledby={`${titleId}-steps`}
               >
-                {steps.map((st, i) => (
-                  <li key={i}>
-                    <time dateTime={st.at}>{timeOn(st.at, detail.day)}</time>
-                    <span className="case-step-text">
-                      {st.text}
-                      {st.note && <span className="case-step-note">{st.note}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </section>
+                <h3 id={`${titleId}-steps`} className="case-label">
+                  What has happened
+                </h3>
+                <ol
+                  className={
+                    steps.some((st) => sgtDate(st.at) !== detail.day)
+                      ? "case-steps case-steps-dated"
+                      : "case-steps"
+                  }
+                  aria-labelledby={`${titleId}-steps`}
+                >
+                  {steps.map((st, i) => (
+                    <li key={i}>
+                      <time dateTime={st.at}>{timeOn(st.at, detail.day)}</time>
+                      <span className="case-step-text">
+                        {st.text}
+                        {st.note && (
+                          <span className="case-step-note">{st.note}</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
           </div>
 
-          <div className="case-foot">
+          <div className="case-foot" data-more={more}>
             {error?.at === "case" && (
               <p className="alert" role="alert">
                 {error.text}

@@ -225,7 +225,11 @@ test("row actions appear only where there is something to do", async () => {
       .map((b) => b.textContent);
   expect(await buttons("Lim Boon Huat")).toEqual(["Follow up"]);
   expect(await buttons("Rajan Pillai")).toEqual(["Follow up"]);
-  expect(await buttons("Tan Ah Mei")).toEqual(["Record check-in"]);
+  expect(await buttons("Tan Ah Mei")).toEqual(["Check in"]);
+  // A short label in the row, and a full name for screen readers.
+  expect(within(await rowOf("Tan Ah Mei")).getByRole("button", { name: "Record check-in for Tan Ah Mei" })).toHaveTextContent(
+    "Check in",
+  );
   expect(await buttons("Goh Kim Seng")).toEqual([]);
   expect(await buttons("Chen Mei Hua")).toEqual([]);
   expect(await buttons("Hal Closed")).toEqual([]);
@@ -252,7 +256,7 @@ test("Record check-in posts for the senior and refreshes the board", async () =>
     },
   });
   renderAt("/staff");
-  await userEvent.click(within(await rowOf("Tan Ah Mei")).getByRole("button", { name: "Record check-in" }));
+  await userEvent.click(within(await rowOf("Tan Ah Mei")).getByRole("button", { name: "Record check-in for Tan Ah Mei" }));
   await waitFor(() => expect(requestsTo(api, "POST /api/seniors/354/checkins")).toEqual([{}]));
   expect(await rowOf("Tan Ah Mei")).toHaveTextContent("Checked in 09:10");
 });

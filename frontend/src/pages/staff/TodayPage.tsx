@@ -320,10 +320,11 @@ export default function TodayPage() {
                             <button
                               type="button"
                               className="btn btn-secondary btn-small"
+                              aria-label={`Record check-in for ${r.name}`}
                               disabled={recording === r.senior_id}
                               onClick={() => recordCheckin(r)}
                             >
-                              {recording === r.senior_id ? "Recording…" : "Record check-in"}
+                              {recording === r.senior_id ? "Checking in…" : "Check in"}
                             </button>
                           )}
                         </div>
