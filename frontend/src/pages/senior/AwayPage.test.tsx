@@ -98,9 +98,10 @@ test.each([
   ["bad_range", "Last day away", "The last day must be on or after the first day"],
   ["too_long", "Last day away", "Choose 60 days or fewer"],
   ["start_in_past", "First day away", "The first day cannot be in the past"],
+  ["overlaps", "Last day away", "You are already marked away on some of these days"],
 ])("the server's %s is said in words beside %s", async (code, field, words) => {
   signedInAsSenior("08:30", {
-    "POST /api/seniors/114/absences": reply(422, { error: code, message: "refused" }),
+    "POST /api/seniors/114/absences": reply(code === "overlaps" ? 409 : 422, { error: code, message: "refused" }),
   });
   renderAt("/senior/away");
   await userEvent.type(await main().findByLabelText("Last day away"), "2026-12-03");

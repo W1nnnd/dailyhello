@@ -56,7 +56,7 @@ export default function AwayPage() {
       const out = await postJson<AbsenceOut>(absencesPath(user.id), body);
       navigate("/senior", { state: { awaySaved: out.id } });
     } catch (err) {
-      const refusal = awayRefusal(err);
+      const refusal = awayRefusal(err, "You are already marked away on some of these days");
       if (refusal) {
         setErrors({ [refusal[0]]: refusal[1] });
         setFocusField(refusal[0]);

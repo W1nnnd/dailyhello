@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import Absence, AuditEntry, Escalation
+from app.models import Absence, AuditEntry, Centre, Escalation
 from app.services.checkins import run_tick
 from app.sgt import sgt_day
 from tests.factories import (link, make_centre, make_donor, make_family, make_senior, make_staff, make_volunteer,
@@ -113,8 +113,9 @@ def test_absence_dates_are_checked(client, db):
         r = _add(client, senior.user_id, senior_h, start=start, end=end)
         assert r.status_code == 422 and r.json()["error"] == code, (start, end, r.text)
     assert _add(client, senior.user_id, senior_h, start="2026-12-01", end="2027-01-29").status_code == 201  # 60 days
-    assert _add(client, senior.user_id, senior_h, reason="x" * 256).status_code == 422
-    assert _add(client, senior.user_id, senior_h, reason="x" * 255).status_code == 201
+    later = dict(start="2027-02-01", end="2027-02-01")
+    assert _add(client, senior.user_id, senior_h, reason="x" * 256, **later).status_code == 422
+    assert _add(client, senior.user_id, senior_h, reason="x" * 255, **later).status_code == 201
     assert len(db.scalars(select(AuditEntry).where(AuditEntry.action == "absence.added")).all()) == 2
 
 
@@ -213,3 +214,44 @@ def test_ending_a_one_day_absence_today_changes_nothing(client, db, clock):
     assert db.get(Absence, absence_id).end_day.isoformat() == TODAY
     assert _state(client, staff_h, senior.user_id) == "AWAY"
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "absence.ended")).first() is None
+
+
+def test_a_period_that_overlaps_a_saved_one_is_refused(client, db):
+    senior, senior_h = make_senior(db, make_centre(db))
+    assert _add(client, senior.user_id, senior_h, start="2026-12-05", end="2026-12-10").status_code == 201
+    for start, end in (("2026-12-06", "2026-12-08"),  # inside
+                       ("2026-12-03", "2026-12-05"),  # straddling the start
+                       ("2026-12-10", "2026-12-12"),  # straddling the end
+                       ("2026-12-05", "2026-12-10"),  # identical
+                       ("2026-12-01", "2026-12-20")):  # around it
+        r = _add(client, senior.user_id, senior_h, start=start, end=end)
+        assert r.status_code == 409 and r.json()["error"] == "overlaps", (start, end, r.text)
+    assert _add(client, senior.user_id, senior_h, start="2026-12-11", end="2026-12-11").status_code == 201  # adjacent
+    assert _add(client, senior.user_id, senior_h, start="2026-12-01", end="2026-12-04").status_code == 201  # adjacent
+    other, _ = make_senior(db, make_centre(db))
+    assert _add(client, other.user_id, make_staff(db, db.get(Centre, other.user.centre_id))[1],
+                start="2026-12-05", end="2026-12-10").status_code == 201  # another senior's days are theirs
+    assert len(db.scalars(select(Absence).where(Absence.senior_id == senior.user_id)).all()) == 3
+
+
+def test_a_period_that_has_ended_does_not_block_a_new_one(client, db, clock):
+    senior, senior_h = make_senior(db, make_centre(db))
+    day = sgt_day(clock.now())
+    db.add(Absence(senior_id=senior.user_id, start_day=day - timedelta(days=5), end_day=day - timedelta(days=1)))
+    db.commit()
+    assert _add(client, senior.user_id, senior_h, start=TODAY, end="2026-12-02").status_code == 201
+
+
+def test_two_overlapping_requests_at_once_save_one(settings, clock, hawker, db, app_engine):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    senior, senior_h = make_senior(db, make_centre(db))
+    app = create_app(settings, clock=clock, hawker_client=hawker)
+    with TestClient(app) as c, ThreadPoolExecutor(4) as pool:
+        codes = sorted(pool.map(lambda _: _add(c, senior.user_id, senior_h).status_code, range(4)))
+    app.state.engine.dispose()
+    assert codes == [201, 409, 409, 409]
+    assert len(db.scalars(select(Absence)).all()) == 1

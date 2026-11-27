@@ -10,16 +10,20 @@ export const AWAY_REASONS = ["In hospital", "Travelling", "Staying with family",
 
 export type AwayField = "start_day" | "end_day";
 
-/** The server's date rules, said beside the field each is about. */
+/** The server's date rules, said beside the field each is about. An overlap is said under the last day, below both
+ *  dates; the senior page says it in its own words (`overlapWords`). */
 export const AWAY_REFUSALS: Record<string, [AwayField, string]> = {
   start_in_past: ["start_day", "The first day cannot be in the past"],
   bad_range: ["end_day", "The last day must be on or after the first day"],
   too_long: ["end_day", "Choose 60 days or fewer"],
+  overlaps: ["end_day", "These dates overlap an away period that is already saved"],
 };
 
 /** The refusal's field and words, or null for any other failure. */
-export function awayRefusal(err: unknown): [AwayField, string] | null {
-  return err instanceof ApiError ? (AWAY_REFUSALS[err.error] ?? null) : null;
+export function awayRefusal(err: unknown, overlapWords?: string): [AwayField, string] | null {
+  if (!(err instanceof ApiError)) return null;
+  if (err.error === "overlaps" && overlapWords) return ["end_day", overlapWords];
+  return AWAY_REFUSALS[err.error] ?? null;
 }
 
 export function absencesPath(seniorId: number): string {

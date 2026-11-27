@@ -168,11 +168,13 @@ export function AwayForm({
   today,
   onSaved,
   onCancel,
+  quiet = false,
 }: {
   seniorId: number;
   today: string;
   onSaved: (a: AbsenceOut) => void;
   onCancel: () => void;
+  quiet?: boolean; // another action on the screen is the one primary: Save takes the secondary style
 }) {
   const [dates, setDates] = useState<Record<AwayField, string>>({ start_day: today, end_day: "" });
   const [reason, setReason] = useState("");
@@ -253,7 +255,7 @@ export function AwayForm({
         </p>
       )}
       <div className="form-buttons">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button type="submit" className={quiet ? "btn btn-secondary" : "btn btn-primary"} disabled={saving}>
           {saving ? "Saving…" : "Save away dates"}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>

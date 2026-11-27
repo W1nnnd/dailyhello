@@ -361,3 +361,17 @@ test("away dates: removing one that has not started asks first, then it is gone"
   expect(requestsTo(api, "DELETE /api/seniors/739/absences/62")).toHaveLength(1);
   expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
 });
+
+test("away dates: a period that overlaps a saved one is refused in words beside the dates", async () => {
+  recordApi({
+    "GET /api/seniors/739/absences": [AWAY_NOW],
+    "POST /api/seniors/739/absences": reply(409, { error: "overlaps", message: "refused" }),
+  });
+  await open();
+  const away = section("Away dates");
+  await userEvent.click(await away.findByRole("button", { name: "Add" }));
+  await userEvent.type(away.getByLabelText("Last day away"), "2026-12-02");
+  await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
+  const last = away.getByLabelText("Last day away");
+  await waitFor(() => expect(last).toHaveAccessibleDescription("These dates overlap an away period that is already saved"));
+});

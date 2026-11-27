@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
@@ -387,4 +387,32 @@ test("away dates that cannot be loaded say so", async () => {
   const card = await awayCard();
   expect(await card.findByRole("alert")).toHaveTextContent("We cannot load the away dates right now");
   expect(card.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("away dates: a period that overlaps a saved one is refused in words beside the dates", async () => {
+  awayApi({ "POST /api/seniors/211/absences": reply(409, { error: "overlaps", message: "refused" }) });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  await userEvent.type(card.getByLabelText("Last day away"), "2026-12-04");
+  await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
+  const last = card.getByLabelText("Last day away");
+  await waitFor(() => expect(last).toHaveAccessibleDescription("These dates overlap an away period that is already saved"));
+  expect(last).toHaveAttribute("aria-invalid", "true");
+});
+
+test("away dates: Save is the primary unless the missed check-in question is showing", async () => {
+  awayApi();
+  const view = await awayCard();
+  await userEvent.click(await view.findByRole("button", { name: "Add away dates" }));
+  expect(view.getByRole("button", { name: "Save away dates" })).toHaveClass("btn-primary");
+  cleanup();
+  vi.unstubAllGlobals();
+
+  awayApi({ "GET /api/family/seniors": [ALERTED] });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  expect(card.getByRole("button", { name: "Save away dates" })).toHaveClass("btn-secondary");
+  expect(card.getByRole("button", { name: "Save away dates" })).not.toHaveClass("btn-primary");
+  const primaries = main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"));
+  expect(primaries.map((b) => b.textContent)).toEqual(["I reached them, they're OK"]);
 });

@@ -250,13 +250,25 @@ function SeniorCard({
           </div>
         )}
       </section>
-      {centreDay !== null && <FamilyAway seniorId={senior.senior_id} name={senior.name} today={centreDay} />}
+      {centreDay !== null && (
+        <FamilyAway seniorId={senior.senior_id} name={senior.name} today={centreDay} quiet={asking} />
+      )}
     </div>
   );
 }
 
 /** "Away dates": the periods that have not ended, and adding one, in the card. */
-function FamilyAway({ seniorId, name, today }: { seniorId: number; name: string; today: string }) {
+function FamilyAway({
+  seniorId,
+  name,
+  today,
+  quiet,
+}: {
+  seniorId: number;
+  name: string;
+  today: string;
+  quiet: boolean; // the missed check-in question is showing: its answer is the screen's one primary
+}) {
   const { absences, loadError, load } = useAbsences(seniorId);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<number | null>(null);
@@ -300,6 +312,7 @@ function FamilyAway({ seniorId, name, today }: { seniorId: number; name: string;
           <AwayForm
             seniorId={seniorId}
             today={today}
+            quiet={quiet}
             onCancel={close}
             onSaved={async () => {
               await load();
