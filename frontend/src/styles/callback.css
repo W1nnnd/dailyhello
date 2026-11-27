@@ -83,17 +83,16 @@
   overflow-wrap: anywhere;
 }
 
-/* A volunteer's concern: their words, attributed and quoted, in a line of their own under the senior's row, across
-   the table's width (like the "Mark called" form). Row, words, then the form when it is open. */
+/* A volunteer's concern: their words, labelled, attributed and quoted, in a line of their own under the senior's
+   row, across the table's width (like the "Mark called" form). Row, words, then the form when it is open.
+   The words line carries its senior's row's classes (row-centre, row-selected), so the tint rules in staff.css give
+   the two one background: the alert's rose, or the grey of the row whose panel or form is open. */
 .board tbody tr.row-concern > td {
   height: auto; /* the row pitch is the senior's row's, not this line's (beats ".has-panel .board tbody td") */
   padding-top: 0;
 }
 .board .has-concern > * {
   border-bottom-color: transparent; /* the row and its words read as one block */
-}
-.board .row-concern.has-form td {
-  background: var(--color-surface);
 }
 @media (min-width: 1025px) {
   .board .stage-lines {
@@ -111,35 +110,50 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* stacked rows: the words sit inside the senior's card, under its lines (the card's tint is the row's: staff.css) */
 @container board (max-width: 61.49rem) {
   .board-layout:not(.has-panel) .board tbody tr.has-concern {
     border-bottom: 0;
   }
   .board-layout:not(.has-panel) .board tbody tr.row-concern {
-    padding-top: 0; /* inside the senior's card, under its lines */
+    padding-top: 0;
   }
-  .board-layout:not(.has-panel) .board tbody tr.row-concern.has-form {
-    background: var(--color-surface);
+}
+@container board (max-width: 37.99rem) {
+  .has-panel .board tbody tr.has-concern {
+    border-bottom: 0;
+  }
+  .has-panel .board tbody tr.row-concern {
+    padding-top: 0;
   }
 }
 
-/* Beside the panel (a 130px Case column, two lines a row): a concern that can be called reads "Concern. Call them"
-   (the full phrase stays for screen readers), and a concern waiting on an open case leaves the Case cell to the case:
-   its words are in the line under the row. */
+/* The folded board: the panel is beside it ("has-panel", which the page sets only then, never under the full-screen
+   sheet) and it is still a table (38rem or wider; narrower, it is stacked cards with room for every word). Its Case
+   column is 130px of text, two lines a row. So only there:
+   - a concern that can be called reads "Concern raised." then "Call them", two whole lines (the full phrase stays
+     for screen readers);
+   - a concern waiting on an open case leaves the Case cell to the case: the line under the row says
+     "Concern from ...";
+   - "Closed today" above a call-back line is not drawn (it is still read out): the chip beside it says "Case
+     closed", and the call-back keeps its two lines, so the row keeps the 65px pitch. */
 .phrase-short {
   display: none;
 }
-.has-panel .board .phrase-long {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.has-panel .board .phrase-short {
-  display: inline;
-}
-.has-panel .board .concern-waiting {
-  display: none;
+@container board (min-width: 38rem) {
+  .has-panel .board .phrase-long,
+  .has-panel .board .stage-lines > .stage-closed {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .has-panel .board .phrase-short {
+    display: inline;
+  }
+  .has-panel .board .concern-waiting {
+    display: none;
+  }
 }

@@ -245,9 +245,12 @@
   .has-panel .board .stage .icon {
     display: none; /* the words and their colour carry it here; the text gets the icon's 24px back */
   }
-  .has-panel .board .col-deliveries {
-    display: none;
-  }
+}
+/* The fold itself hangs on the class alone. The page sets "has-panel" only while the panel is beside the board
+   (TodayPage: "beside", from the same 1025px query), and takes the span of a full-width line from the same value,
+   so the columns shown and that span cannot disagree. (Stacked cards, further down, show the deliveries again.) */
+.has-panel .board .col-deliveries {
+  display: none;
 }
 
 /* ---------- the board beside its panel ---------- */

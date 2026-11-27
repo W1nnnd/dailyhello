@@ -689,7 +689,7 @@ test("a volunteer's concern with no case open: the phrase, the attributed words 
   expect(wong).toHaveTextContent("Volunteer has a concern. Call them");
   expect(wong).not.toHaveTextContent("No answer at the door"); // the words are in a line of their own
   const words = concernLine();
-  expect(words).toHaveTextContent(`Ahmad Ismail, 12:20: “${CONCERN.detail}”`);
+  expect(words).toHaveTextContent(`Concern from Ahmad Ismail, 12:20: “${CONCERN.detail}”`);
   expect(words.closest("tr")?.previousElementSibling).toBe(wong);
   expect(words.closest("td")).toHaveAttribute("colspan", "5");
   const strip = within(main().getByRole("list", { name: "Today in numbers" }));
@@ -714,7 +714,7 @@ test("with a case open the concern's words show and the row keeps Follow up; onc
   board(() => rows);
   renderAt("/staff");
   let lim = await rowOf("Lim Boon Huat");
-  expect(concernLine()).toHaveTextContent("Ahmad Ismail, 12:20: “No answer at the door”");
+  expect(concernLine()).toHaveTextContent("Concern from Ahmad Ismail, 12:20: “No answer at the door”");
   expect(within(lim).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]);
   expect(lim).not.toHaveTextContent("Call them");
   // The family reaches him: the case closes and, at the next refresh, the concern becomes the row's action.
@@ -829,4 +829,123 @@ test("a delivery line keeps its status whole: the item and its comma, then the s
   expect(status).toHaveClass("delivery-status");
   expect(status.previousElementSibling?.textContent).toBe("Adult diapers (pack) × 2,");
   expect(status.parentElement).toHaveTextContent("Adult diapers (pack) × 2, to assign");
+});
+
+// --- Fix round 4 ---------------------------------------------------------------------------------------------------
+
+/** The words line of a senior's row: the row right under it. */
+function wordsRowOf(seniorRow: HTMLElement): HTMLElement {
+  const next = seniorRow.nextElementSibling as HTMLElement;
+  expect(next).toHaveClass("row-concern");
+  return next;
+}
+
+test("the words line names itself in every state: 'Concern from' the volunteer, or 'a volunteer' when unnamed", async () => {
+  const waiting = { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79, words: "No answer at the door" } };
+  const unnamed = { ...WONG_UNWELL, follow_up: CONCERN, concern: { ...CONCERN_WORDS, volunteer_name: null, words: "Curtains drawn" } };
+  board(() => [waiting, unnamed, RAJAN]);
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  expect(wordsRowOf(lim).textContent).toBe("Concern from Ahmad Ismail, 12:20: “No answer at the door”");
+  expect(wordsRowOf(await rowOf("Wong Siew Lan")).textContent).toBe("Concern from a volunteer, 12:20: “Curtains drawn”");
+  // Beside another senior's panel the line reads the same
+  await userEvent.click(within(await rowOf("Rajan Pillai")).getByRole("button", { name: "Follow up" }));
+  expect(wordsRowOf(await rowOf("Lim Boon Huat")).textContent).toBe("Concern from Ahmad Ismail, 12:20: “No answer at the door”");
+});
+
+test("the words line is tinted with its senior's row: selected with the panel or the form, and centre alerted", async () => {
+  const alerted = { ...LIM_CENTRE, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79 } };
+  const callable = { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS };
+  board(() => [alerted, callable, RAJAN]);
+  renderAt("/staff");
+  let lim = await rowOf("Lim Boon Huat");
+  let wong = await rowOf("Wong Siew Lan");
+  expect(lim).toHaveClass("row-centre");
+  expect(wordsRowOf(lim)).toHaveClass("row-centre");
+  expect(wordsRowOf(lim)).not.toHaveClass("row-selected");
+  expect(wordsRowOf(wong)).not.toHaveClass("row-centre");
+  expect(wordsRowOf(wong)).not.toHaveClass("row-selected");
+
+  // The form open in Wong's row: row, words and form are one selected block
+  await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveClass("row-selected");
+  expect(wordsRowOf(wong)).toHaveClass("row-selected");
+
+  // Lim's panel open: his row and his words line are selected, Wong's are not
+  await openPanel();
+  lim = await rowOf("Lim Boon Huat");
+  wong = await rowOf("Wong Siew Lan");
+  expect(lim).toHaveClass("row-selected");
+  expect(wordsRowOf(lim)).toHaveClass("row-selected");
+  expect(wordsRowOf(lim)).toHaveClass("row-centre");
+  expect(wong).not.toHaveClass("row-selected");
+  expect(wordsRowOf(wong)).not.toHaveClass("row-selected");
+});
+
+test("under the full-screen sheet the board is not folded: no has-panel, and the words line spans all five columns", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("max-width: 1024px"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  await userEvent.click(within(lim).getByRole("button", { name: "Follow up" }));
+  await screen.findByRole("dialog", { name: "Follow up: Lim Boon Huat" });
+  const layout = document.querySelector(".board-layout") as HTMLElement;
+  expect(layout).not.toHaveClass("has-panel");
+  const words = layout.querySelector(".concern-words") as HTMLElement;
+  expect(words.closest("td")).toHaveAttribute("colspan", "5");
+  expect(layout.querySelectorAll("thead th")).toHaveLength(5);
+});
+
+test("beside the panel the board is folded: has-panel, and the words line spans the four columns left", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("min-width: 1025px"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  renderAt("/staff");
+  await rowOf("Wong Siew Lan");
+  const layout = document.querySelector(".board-layout") as HTMLElement;
+  expect(layout).not.toHaveClass("has-panel");
+  await openPanel();
+  expect(layout).toHaveClass("has-panel");
+  expect(concernLine().closest("td")).toHaveAttribute("colspan", "4");
+});
+
+test("a concern to call: the full phrase is read once, and the short one for the folded board breaks before 'Call them'", async () => {
+  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  const full = wong.querySelector(".phrase-long") as HTMLElement;
+  const short = wong.querySelector(".phrase-short") as HTMLElement;
+  expect(full.textContent).toBe("Volunteer has a concern. Call them");
+  expect(full.closest("[aria-hidden]")).toBeNull();
+  expect(short).toHaveAttribute("aria-hidden", "true");
+  // "Concern raised." then "Call them", held together by a no-break space: two clean lines in the narrow Case column
+  expect(short.textContent).toBe("Concern raised. Call\u00a0them");
+  // Assistive technology reads the instruction exactly once
+  expect(within(wong).getAllByText(/Call.them/)).toHaveLength(2);
+  expect(within(wong).getAllByText(/Call.them/).filter((el) => !el.closest("[aria-hidden='true']"))).toHaveLength(1);
+});
+
+test("a case closed today with a concern to call: 'Closed today' is marked, so the folded board can give its line away", async () => {
+  const closed = { ...LIM_FAMILY, state: "CLOSED" as const, escalation_stage: null, follow_up: CONCERN, concern: CONCERN_WORDS };
+  board(() => [closed, { ...HAL_CLOSED }]);
+  renderAt("/staff");
+  const lim = await rowOf("Lim Boon Huat");
+  const lines = lim.querySelector(".stage-lines") as HTMLElement;
+  expect([...lines.children].map((el) => el.className)).toEqual(["stage stage-closed", "stage stage-call"]);
+  expect(lines.children[0]).toHaveTextContent("Closed today");
+  expect(within(lim).getByText("Case closed")).toBeInTheDocument(); // the chip says the same
+  // On its own (no call-back) the line is the cell's only content, not inside stage-lines
+  const hal = await rowOf("Hal Closed");
+  expect(hal.querySelector(".stage-lines")).toBeNull();
+  expect(within(hal).getByText("Closed today")).toHaveClass("stage-closed");
 });

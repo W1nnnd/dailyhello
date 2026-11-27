@@ -34,22 +34,32 @@ const STICKY_TOP = 16; // px: the panel's sticky offset, var(--space-md)
 const FOCUSABLE =
   "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
 
-/** True below 1024px, where the panel is a full-screen sheet. */
-function useNarrow(): boolean {
-  const query = "(max-width: 1024px)";
-  const [narrow, setNarrow] = useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(query).matches,
+/** Whether a media query holds now; `fallback` where the browser cannot say. */
+function useMedia(query: string, fallback: boolean): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window.matchMedia === "function"
+      ? window.matchMedia(query).matches
+      : fallback,
   );
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const list = window.matchMedia(query);
-    const onChange = () => setNarrow(list.matches);
+    const onChange = () => setMatches(list.matches);
     list.addEventListener?.("change", onChange);
     return () => list.removeEventListener?.("change", onChange);
-  }, []);
-  return narrow;
+  }, [query]);
+  return matches;
+}
+
+/** True below 1024px, where the panel is a full-screen sheet. */
+function useNarrow(): boolean {
+  return useMedia("(max-width: 1024px)", false);
+}
+
+/** True from 1025px, where an open panel sits beside the board instead of covering it: the query of the CSS that
+ *  lays the two side by side (staff.css). The board folds a column away only then, so the page asks here. */
+export function usePanelBeside(): boolean {
+  return useMedia("(min-width: 1025px)", true);
 }
 
 const VISIT_HOURS = 2; // a visit is due within 2 hours of being sent (spec §5.2)

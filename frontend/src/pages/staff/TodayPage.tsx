@@ -8,7 +8,7 @@ import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from "r
 import { apiFetch, postJson } from "../../api/client";
 import type { ConcernOut, DemoClockOut, FollowUpOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
-import EscalationPanel from "../../components/EscalationPanel";
+import EscalationPanel, { usePanelBeside } from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
 import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
@@ -39,9 +39,10 @@ function actionableCall(r: TodayRow): FollowUpOut | null {
 /** A call-back that can be made now. A concern waiting on its case is counted through the case. */
 const toCallBack = (r: TodayRow) => actionableCall(r) !== null;
 
-/** "Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. */
+/** "Concern from Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. The
+ *  line says what it is, so it explains itself wherever it shows: under a wide row, beside the panel, in a card. */
 function concernWords(c: ConcernOut): string {
-  return `${c.volunteer_name ?? "A volunteer"}, ${formatSgtTime(c.at)}: “${c.words ?? ""}”`;
+  return `Concern from ${c.volunteer_name ?? "a volunteer"}, ${formatSgtTime(c.at)}: “${c.words ?? ""}”`;
 }
 
 /** The title row's answer, from the rows: the lead clause for the heading, the rest for the line under it.
@@ -106,10 +107,12 @@ function stageCell(r: TodayRow): ReactNode {
         ) : (
           <span className="stage stage-call">
             <IconPhone />
-            {/* Beside the panel the Case column is 130px: the short words show, the full ones are still read out */}
+            {/* On the folded board (beside the panel) the Case column is 130px: the short words show there, as two
+                whole lines, "Concern raised." then "Call them" (a no-break space holds the instruction together).
+                The full phrase is still the one that is read out */}
             <span className="phrase-long">Volunteer has a concern. Call them</span>
             <span className="phrase-short" aria-hidden="true">
-              Concern. Call them
+              {"Concern raised. Call\u00a0them"}
             </span>
           </span>
         )
@@ -166,7 +169,8 @@ function stage(r: TodayRow): ReactNode {
       </span>
     );
   }
-  if (r.state === "CLOSED") return <span className="stage">Closed today</span>;
+  // "stage-closed": on the folded board this line gives way to a call-back line (the chip says "Case closed")
+  if (r.state === "CLOSED") return <span className="stage stage-closed">Closed today</span>;
   return <span className="dash" aria-label="None">—</span>;
 }
 
@@ -232,6 +236,9 @@ export default function TodayPage() {
   const [recording, setRecording] = useState<number | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [calling, setCalling] = useState<number | null>(null); // the senior whose call-back form is open
+  // The panel is open beside the board, not as a sheet over it. Said once, here: it sets the class that folds
+  // "Meals and goods" away (staff.css) and the words line's span, so the two cannot disagree.
+  const beside = usePanelBeside() && open !== null;
   const followButtons = useRef(new Map<number, HTMLButtonElement>());
   const callButtons = useRef(new Map<number, HTMLButtonElement>());
   const focusCalled = useRef<number | null>(null);
@@ -365,7 +372,7 @@ export default function TodayPage() {
     );
   } else {
     content = (
-      <div className={open ? "board-layout has-panel" : "board-layout"}>
+      <div className={beside ? "board-layout has-panel" : "board-layout"}>
         <div className="board-main">
           {loadError != null && (
             <p className="alert" role="alert">
@@ -407,18 +414,16 @@ export default function TodayPage() {
                   const call = actionableCall(r);
                   const isCalling = call !== null && calling === r.senior_id;
                   const hasAction = hasOpenCase(r) || r.state === "WAITING" || call !== null;
+                  // The senior's row and the lines under it are one block: they share the row's tint and its form
+                  const tint = [
+                    r.state === "CENTRE_ALERTED" ? "row-centre" : "",
+                    isOpen || isCalling ? "row-selected" : "",
+                    isCalling ? "has-form" : "",
+                  ];
+                  const rowClass = (...own: string[]) => [...own, ...tint].filter(Boolean).join(" ");
                   return (
                     <Fragment key={r.senior_id}>
-                      <tr
-                        className={[
-                          r.state === "CENTRE_ALERTED" ? "row-centre" : "",
-                          isOpen || isCalling ? "row-selected" : "",
-                          isCalling ? "has-form" : "",
-                          r.concern ? "has-concern" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
+                      <tr className={rowClass(r.concern ? "has-concern" : "") || undefined}>
                         <th scope="row" className="col-name">
                           {r.name}
                         </th>
@@ -484,8 +489,8 @@ export default function TodayPage() {
                         </td>
                       </tr>
                       {r.concern && (
-                        <tr className={isCalling ? "row-concern has-form" : "row-concern"}>
-                          <td colSpan={open ? COLUMNS - 1 : COLUMNS /* "Meals and goods" folds away beside the panel */}>
+                        <tr className={rowClass("row-concern")}>
+                          <td colSpan={beside ? COLUMNS - 1 : COLUMNS /* "Meals and goods" is folded away */}>
                             <p className="concern-words">{concernWords(r.concern)}</p>
                           </td>
                         </tr>
