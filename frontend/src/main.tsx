@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 
 import { TOKEN_KEY } from "./api/client";
 import App from "./App";
+// Inter, served by the app itself (the variable font, weights 100 to 900): no request goes to a font service.
+import "@fontsource-variable/inter";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";

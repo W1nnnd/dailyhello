@@ -7,5 +7,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: "./src/setupTests.ts",
+    css: true, // a stylesheet imported by a test is the real file, not an empty stub (selfHosted.test.ts reads them)
   },
 });

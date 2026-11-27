@@ -72,7 +72,7 @@
   --color-on-dark: #ffffff;
 
   /* Type, in rem (root 100% = 16px). Nothing anywhere is smaller than --font-size-min. */
-  --font-sans: "Inter", -apple-system, system-ui, "Segoe UI", Helvetica, sans-serif;
+  --font-sans: "Inter Variable", -apple-system, system-ui, "Segoe UI", Helvetica, sans-serif;
   --font-size-heading-1: 3rem; /* 48: the sign-in greeting */
   --font-size-heading-2: 2.25rem; /* 36 */
   --font-size-heading-3: 1.75rem; /* 28 */
