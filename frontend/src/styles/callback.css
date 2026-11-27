@@ -69,14 +69,12 @@
 
 /* A saved call: the time, then what they said under it, wrapping inside the cell. A volunteer's concern: the line,
    then the volunteer's words under it, the same way. */
-.called,
-.call-lines {
+.called {
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
 }
-.called-note,
-.call-detail {
+.called-note {
   padding-left: calc(1em + var(--space-xs)); /* under the words, past the check icon (1em) and its 8px gap */
   color: var(--color-slate);
   font-size: var(--font-size-body-sm);
@@ -85,16 +83,36 @@
   overflow-wrap: anywhere;
 }
 
-/* "Volunteer has a concern. Call them" is longer than the Case column (216px of words on a wide board): it wraps, with
-   its icon on the first line's centre, and the volunteer's words wrap under it; nothing runs into Meals and goods. */
-.call-lines {
-  grid-template-columns: minmax(0, 1fr);
+/* A volunteer's concern: their words, attributed and quoted, in a line of their own under the senior's row, across
+   the table's width (like the "Mark called" form). Row, words, then the form when it is open. */
+.board .row-concern td {
+  height: auto; /* the 60px floor is the senior's row's, not this line's */
+  padding-top: 0;
 }
-.board .call-lines .stage {
-  align-items: flex-start;
+.board .row-concern.has-form td {
+  background: var(--color-surface);
+}
+@media (min-width: 1025px) {
+  .board .stage-lines {
+    gap: 0; /* a case and its call-back, two lines, fit the 65px pitch (2 x 24 + 16 + 1) */
+  }
+  .board .row-form td {
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm); /* the form, the words and the name start on one x (the wide board's 12px) */
+  }
+}
+.concern-words {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
-.board .call-lines .stage .icon {
-  flex: none;
-  height: 1lh;
+@container board (max-width: 61.49rem) {
+  .board-layout:not(.has-panel) .board tbody tr.row-concern {
+    padding-top: 0; /* inside the senior's card, under its lines */
+  }
+  .board-layout:not(.has-panel) .board tbody tr.row-concern.has-form {
+    background: var(--color-surface);
+  }
 }

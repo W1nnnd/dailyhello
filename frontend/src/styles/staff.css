@@ -170,7 +170,8 @@
   background: var(--color-surface);
 }
 /* One pitch for every row, with or without a button: a 44px row button + 2 x 8px = 60, plus the 1px rule
-   under it (a cell's height counts its border). */
+   under it (a cell's height counts its border). On a wide board without the panel the pitch is two lines,
+   2 x 24 + 16 + 1 = 65 (as with the panel open), so a delivery line that wraps once never makes one row stand out. */
 .board tbody th,
 .board tbody td {
   height: 61px;
@@ -179,8 +180,11 @@
    chip 162, the longest case phrase with its icon 214, the widest row button 98; plus 2 x 16 padding. Widths are in
    rem, so they grow with the text: at a larger text size a table that no longer fits becomes stacked rows (the
    container queries below), never overlapping columns.
-   Without the panel: 13.5 + 12.25 + 15.5 + 8.25 = 49.5rem (792px), and the deliveries take the other 308 of 1100,
-   so every name, chip and case phrase is one line. Fixed, so a refresh that changes a word never shifts a column.
+   Without the panel, with 2 x 12 padding (Task 16, fix round 2: the longest case phrase is now "Volunteer has a
+   concern. Call them", 291 with its icon): 13 + 11.75 + 19.75 + 8 = 52.5rem (840px), and the deliveries take the
+   other 260 of 1100. Every name, chip and case phrase is one line; a delivery line longer than 236px (the longest in
+   the demo, "Adult diapers (pack) × 2, on its way", is 274) wraps once. Fixed, so a refresh that changes a word never
+   shifts a column.
    With the panel open the board is 612px. The deliveries fold away and the padding drops to 12: the name keeps
    9rem (144: every two- and three-word name in one line; a four-word name breaks into two-word lines), the chip
    11.75rem (188) and the button 7.75rem (124) keep one line, and the case phrase takes the other 156: it is the one
@@ -189,18 +193,27 @@
   .board {
     table-layout: fixed;
   }
+  .board th,
+  .board td {
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm);
+  }
+  .board tbody tr:not(.row-concern):not(.row-form) > th,
+  .board tbody tr:not(.row-concern):not(.row-form) > td {
+    height: 65px;
+  }
   .board .col-name {
-    width: 13.5rem;
+    width: 13rem;
   }
   .board .col-checkin {
-    width: 12.25rem;
+    width: 11.75rem;
     white-space: nowrap;
   }
   .board .col-stage {
-    width: 15.5rem;
+    width: 19.75rem;
   }
   .board .col-action {
-    width: 8.25rem;
+    width: 8rem;
   }
   .board .stage {
     white-space: nowrap; /* every case phrase is one line */
@@ -614,7 +627,8 @@
       "kind name what volunteer"
       "status when what volunteer";
     grid-template-rows: auto 1fr; /* a tall What (a long note under it) never pulls the time or status down */
-    align-content: center;
+    align-items: start; /* every cell of a row starts at its top, the controls too, so a tall row reads evenly */
+    align-content: start;
     row-gap: var(--space-xxs);
     min-height: 61px; /* the 60px row floor, plus its rule */
     padding: var(--space-xs) 0;
@@ -639,7 +653,6 @@
   }
   .tasks .col-what {
     grid-area: what;
-    align-self: center;
   }
   .tasks .col-when {
     display: flex;
@@ -666,7 +679,6 @@
   }
   .tasks .col-volunteer {
     grid-area: volunteer;
-    align-self: center;
   }
   .tasks .assign select {
     min-width: 0;
@@ -970,5 +982,25 @@
   .volunteer {
     min-width: 0;
     justify-content: flex-start;
+  }
+}
+
+/* "Done, with a concern" is wider than the Task column (and than the space beside the kind on a phone): the badge
+   may wrap inside itself, its icon on the first line, rather than run into the next column. */
+.tasks .col-status .badge {
+  flex: initial;
+  align-items: flex-start;
+  max-width: 100%;
+  padding-top: var(--space-xxs);
+  padding-bottom: var(--space-xxs);
+  white-space: normal;
+}
+.tasks .col-status .badge .icon {
+  flex: none;
+  height: 1lh;
+}
+@container tasks (max-width: 67.99rem) {
+  .tasks .col-status {
+    max-width: 10rem; /* the kind keeps its line; a long status wraps under itself */
   }
 }

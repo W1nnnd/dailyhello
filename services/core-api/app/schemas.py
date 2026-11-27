@@ -482,6 +482,15 @@ class FollowUpOut(BaseModel):
     detail: str | None  # volunteer_concern: what the volunteer found, in their words
 
 
+class ConcernOut(BaseModel):
+    """A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only."""
+
+    id: int
+    words: str | None
+    volunteer_name: str | None
+    at: datetime
+
+
 class FollowUpDoneIn(BaseModel):
     note: Annotated[Annotated[str, Field(max_length=500)] | None, BeforeValidator(_blank_to_none)] = None  # trimmed
 
@@ -500,6 +509,7 @@ class TodayRow(BaseModel):
     family_asked_at: datetime | None  # of the row's case
     centre_alerted_at: datetime | None
     follow_up: FollowUpOut | None  # today's call-back, open or done
+    concern: ConcernOut | None  # today's open volunteer_concern, shown whatever the main line says
 
 
 class TodayOut(BaseModel):

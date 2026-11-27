@@ -6,7 +6,7 @@
 import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../../api/client";
-import type { DemoClockOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
+import type { ConcernOut, DemoClockOut, FollowUpOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import EscalationPanel from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
@@ -28,8 +28,20 @@ function hasOpenCase(r: TodayRow): boolean {
 
 const notYet = (r: TodayRow) => r.state === "WAITING" || r.state === "NOT_YET";
 
-/** Said "I don't feel well" this morning, and no one has called back yet. */
+/** A call-back not yet made: said "I don't feel well" this morning, or a volunteer's concern. */
 const toCallBack = (r: TodayRow) => r.follow_up !== null && r.follow_up.done_at === null;
+
+/** The call-back the row's "Mark called" acts on. A volunteer's concern waits while a case is open: the case's
+ *  "Follow up" is the row's action then, and the concern's words show under the row. */
+function actionableCall(r: TodayRow): FollowUpOut | null {
+  if (!toCallBack(r) || r.follow_up === null) return null;
+  return r.follow_up.reason === "volunteer_concern" && hasOpenCase(r) ? null : r.follow_up;
+}
+
+/** "Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. */
+function concernWords(c: ConcernOut): string {
+  return `${c.volunteer_name ?? "A volunteer"}, ${formatSgtTime(c.at)}: “${c.words ?? ""}”`;
+}
 
 /** The title row's answer, from the rows: the lead clause for the heading, the rest for the line under it.
  *  No full stops at the ends: each is a one-line caption. */
@@ -85,12 +97,9 @@ function stageCell(r: TodayRow): ReactNode {
   const callLine =
     call.done_at === null ? (
       call.reason === "volunteer_concern" ? (
-        <span className="call-lines">
-          <span className="stage stage-call">
-            <IconPhone />
-            Volunteer has a concern. Call them
-          </span>
-          {call.detail && <span className="call-detail">{call.detail}</span>}
+        <span className="stage stage-call">
+          <IconPhone />
+          {hasOpenCase(r) ? "Volunteer has a concern" : "Volunteer has a concern. Call them"}
         </span>
       ) : (
         <span className="stage stage-call">
@@ -378,7 +387,7 @@ export default function TodayPage() {
                 {board.rows.map((r) => {
                   const look = CHECKIN_LOOK[r.state];
                   const isOpen = open?.seniorId === r.senior_id;
-                  const call = r.follow_up !== null && toCallBack(r) ? r.follow_up : null;
+                  const call = actionableCall(r);
                   const isCalling = call !== null && calling === r.senior_id;
                   const hasAction = hasOpenCase(r) || r.state === "WAITING" || call !== null;
                   return (
@@ -387,7 +396,7 @@ export default function TodayPage() {
                         className={[
                           r.state === "CENTRE_ALERTED" ? "row-centre" : "",
                           isOpen || isCalling ? "row-selected" : "",
-                          isCalling ? "has-form" : "",
+                          isCalling || r.concern ? "has-form" : "",
                         ]
                           .filter(Boolean)
                           .join(" ")}
@@ -456,6 +465,13 @@ export default function TodayPage() {
                           </div>
                         </td>
                       </tr>
+                      {r.concern && (
+                        <tr className={isCalling ? "row-concern has-form" : "row-concern"}>
+                          <td colSpan={COLUMNS}>
+                            <p className="concern-words">{concernWords(r.concern)}</p>
+                          </td>
+                        </tr>
+                      )}
                       {isCalling && call !== null && (
                         <tr className="row-form">
                           <td colSpan={COLUMNS}>

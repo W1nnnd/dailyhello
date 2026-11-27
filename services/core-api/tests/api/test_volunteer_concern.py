@@ -56,15 +56,65 @@ def test_yes_creates_no_call_back(client, db, clock):
     assert db.scalars(select(FollowUp)).all() == []
 
 
-def test_a_visit_recorded_as_no_on_an_open_case_creates_none_and_the_case_stays_open(client, db, clock):
-    centre, staff, staff_h, senior, _, _, _, _ = scene(db)
+def test_a_visit_recorded_as_no_on_an_open_case_creates_the_call_back_and_the_case_stays_open(client, db, clock):
+    """Fix round 2: a volunteer's "No" is never lost. The case stays open; the words are on the row at once."""
+    centre, staff, staff_h, senior, _, first, first_h, _ = scene(db)
+    vol, vol_h = make_volunteer(db, centre, "Ahmad Ismail")
+    escalation = open_escalation(db, centre, clock)
+    r = client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": vol.id}, headers=staff_h)
+    clock.advance(minutes=2)
+    assert done(client, r.json()["id"], vol_h, False, "No answer at the door").status_code == 200
+    item = db.scalars(select(FollowUp)).one()
+    assert (item.reason, item.detail, item.raised_by) == ("volunteer_concern", "No answer at the door", vol.id)
+    db.expire_all()
+    assert db.get(Escalation, escalation.id).closed_at is None
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["escalation_id"] == escalation.id and row["state"] in ("FAMILY_ALERTED", "CENTRE_ALERTED")
+    assert row["concern"] == {"id": item.id, "words": "No answer at the door", "volunteer_name": "Ahmad Ismail",
+                              "at": "2026-12-01T02:02:00Z"}
+    # The family reaches her: the case closes, and the concern is still there for staff, now with no case open.
+    client.post(f"/api/escalations/{escalation.id}/family-reply", json={"reply": "reached_ok"}, headers=first_h)
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["state"] == "CLOSED" and row["concern"]["words"] == "No answer at the door"
+    assert row["follow_up"]["reason"] == "volunteer_concern" and row["follow_up"]["done_at"] is None
+
+
+def test_a_late_check_in_closes_the_case_and_keeps_the_concern(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, _, _, _ = scene(db)
     vol, vol_h = make_volunteer(db, centre)
     escalation = open_escalation(db, centre, clock)
     r = client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": vol.id}, headers=staff_h)
-    assert done(client, r.json()["id"], vol_h, False, "No answer at the door").status_code == 200
-    assert db.scalars(select(FollowUp)).all() == []
+    done(client, r.json()["id"], vol_h, False, "No answer at the door")
+    assert client.post("/api/me/checkin", json={"mood": "good"}, headers=senior_h).status_code == 201
     db.expire_all()
-    assert db.get(Escalation, escalation.id).closed_at is None
+    assert db.get(Escalation, escalation.id).closed_at is not None
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["concern"]["words"] == "No answer at the door" and row["follow_up"]["done_at"] is None
+
+
+def test_a_delivery_no_while_a_case_is_open_creates_the_call_back(client, db, clock):
+    centre, staff, staff_h, senior, _, _, _, _ = scene(db)
+    vol, vol_h = make_volunteer(db, centre)
+    open_escalation(db, centre, clock)
+    done(client, delivery(client, db, centre, senior, staff_h, vol, kind="goods"), vol_h, False, "Looked pale")
+    assert db.scalars(select(FollowUp)).one().detail == "Looked pale"
+    assert board_row(client, staff_h, "Mdm Tan")["concern"]["words"] == "Looked pale"
+
+
+def test_mood_and_concern_both_open_are_reached_one_after_the_other(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, _, _, _ = scene(db)
+    vol, vol_h = make_volunteer(db, centre)
+    client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
+    clock.advance(minutes=30)
+    done(client, delivery(client, db, centre, senior, staff_h, vol), vol_h, False, "Looked pale")
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["follow_up"]["reason"] == "mood_not_good" and row["concern"]["words"] == "Looked pale"
+    client.post(f"/api/follow-ups/{row['follow_up']['id']}/done", json={}, headers=staff_h)
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["follow_up"]["reason"] == "volunteer_concern" and row["follow_up"]["done_at"] is None
+    client.post(f"/api/follow-ups/{row['follow_up']['id']}/done", json={}, headers=staff_h)
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["concern"] is None and row["follow_up"]["done_at"] is not None
 
 
 def test_the_concern_never_reaches_volunteers_family_seniors_or_donors(client, db, clock):
@@ -81,7 +131,7 @@ def test_the_concern_never_reaches_volunteers_family_seniors_or_donors(client, d
     for r in responses:
         assert r.status_code == 200, r.text
         assert "Feverish" not in r.text and "volunteer_concern" not in r.text and "follow" not in r.text
-        assert not keys(r.json()) & {"follow_up", "follow_ups", "detail", "reason", "done_at"}
+        assert not keys(r.json()) & {"follow_up", "follow_ups", "detail", "reason", "done_at", "concern", "words"}
 
 
 def test_the_owner_is_checked_before_the_note(client, db, clock):

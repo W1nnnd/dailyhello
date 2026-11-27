@@ -169,6 +169,7 @@ class FollowUp(Base):
     done_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     note: Mapped[str | None] = mapped_column(Text)
     detail: Mapped[str | None] = mapped_column(Text)  # volunteer_concern: what the volunteer found, in their words
+    raised_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))  # volunteer_concern: that volunteer
 
 
 class Message(Base):

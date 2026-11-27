@@ -12,16 +12,18 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.errors import Conflict, NotFound
 from app.models import FollowUp, Senior, User
+from app.schemas import ConcernOut
 
 MOOD_NOT_GOOD = "mood_not_good"
 VOLUNTEER_CONCERN = "volunteer_concern"
 
 
 def _open(session: Session, senior: Senior, actor_id: int, reason: str, now: datetime, day: date,
-          detail: str | None = None) -> None:
+          detail: str | None = None, raised_by: int | None = None) -> None:
     """Inside the caller's transaction, which already holds the senior's lock. At most one per senior, day and reason."""
     created = session.execute(insert(FollowUp).values(centre_id=senior.user.centre_id, senior_id=senior.user_id,
-                                                      day=day, reason=reason, created_at=now, detail=detail)
+                                                      day=day, reason=reason, created_at=now, detail=detail,
+                                                      raised_by=raised_by)
                               .on_conflict_do_nothing(constraint="uq_follow_ups_senior_day_reason")
                               .returning(FollowUp.id)).scalar()
     if created is not None:
@@ -35,7 +37,15 @@ def open_for_mood(session: Session, senior: Senior, now: datetime, day: date) ->
 
 def open_for_volunteer(session: Session, senior: Senior, volunteer: User, words: str, now: datetime,
                        day: date) -> None:
-    _open(session, senior, volunteer.id, VOLUNTEER_CONCERN, now, day, detail=words)
+    _open(session, senior, volunteer.id, VOLUNTEER_CONCERN, now, day, detail=words, raised_by=volunteer.id)
+
+
+def open_concerns(session: Session, senior_ids: list[int], day: date) -> dict[int, ConcernOut]:
+    """Today's open volunteer_concern per senior, with who wrote the words and when."""
+    rows = session.execute(select(FollowUp, User.name).outerjoin(User, User.id == FollowUp.raised_by)
+                           .where(FollowUp.senior_id.in_(senior_ids), FollowUp.day == day,
+                                  FollowUp.reason == VOLUNTEER_CONCERN, FollowUp.done_at.is_(None)))
+    return {f.senior_id: ConcernOut(id=f.id, words=f.detail, volunteer_name=name, at=f.created_at) for f, name in rows}
 
 
 def todays_follow_ups(session: Session, senior_ids: list[int], day: date) -> dict[int, FollowUp]:

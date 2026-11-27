@@ -241,3 +241,17 @@ test("the visible headers are Task, Senior and time, What and Volunteer", async 
   const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent);
   expect(headers).toEqual(["Task", "Senior and time", "What", "When", "Status", "Volunteer"]);
 });
+
+// Fix round 2: a task finished with "No" is not shown as a plain green "Done".
+test("a task done with 'No' reads 'Done, with a concern' in the caution style; 'Yes' keeps the green Done", async () => {
+  const no: StaffTaskOut = { ...MEAL, status: "done", seen_well: false, note: "Looked pale", completed_at: sgt("12:20") };
+  const yes: StaffTaskOut = { ...MEAL, id: 40, status: "done", seen_well: true, completed_at: sgt("12:30") };
+  tasksApi(() => [], () => [no, yes]);
+  renderAt("/staff/tasks");
+  await userEvent.click(await main().findByRole("tab", { name: "Today" }));
+  const [first, second] = await rowsOf();
+  const caution = within(first).getByText("Done, with a concern");
+  expect(caution).toHaveClass("state-family");
+  expect(caution.querySelector("svg")).not.toBeNull();
+  expect(within(second).getByText("Done")).toHaveClass("state-ok");
+});

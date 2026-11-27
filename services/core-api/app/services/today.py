@@ -11,7 +11,7 @@ from app.models import Absence, Checkin, Escalation, MealOrder, Senior, SeniorCo
 from app.schemas import SeniorGoodsOut, SeniorMealOut, SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
 from app.services.checkins import make_snapshot
 from app.services.donations import senior_goods, todays_goods
-from app.services.follow_ups import todays_follow_ups
+from app.services.follow_ups import open_concerns, todays_follow_ups
 from app.sgt import sgt_day
 
 # After the centre-alerted rows, the rows with unclosed earlier days, the family-asked rows and the open call-backs.
@@ -58,6 +58,7 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
         meals_today.setdefault(m.senior_id, []).append(m)
     goods_today = todays_goods(session, ids, today)
     follow_ups = todays_follow_ups(session, ids, today)
+    concerns = open_concerns(session, ids, today)
     overdue: dict[int, int] = {}
     for t in session.scalars(select(Task).where(Task.senior_id.in_(ids), Task.kind == "meal",
                                                 Task.status.notin_(("done", "cancelled")),
@@ -85,7 +86,7 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
                              goods=goods_today.get(senior.user_id, []), overdue_deliveries=overdue.get(senior.user_id, 0),
                              family_asked_at=case.family_notified_at if case else None,
                              centre_alerted_at=case.centre_alerted_at if case else None,
-                             follow_up=follow_ups.get(senior.user_id)))
+                             follow_up=follow_ups.get(senior.user_id), concern=concerns.get(senior.user_id)))
     return TodayOut(rows=sorted(rows, key=_rank))
 
 

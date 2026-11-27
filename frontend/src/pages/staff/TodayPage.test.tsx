@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type {
   DemoClockOut,
   EscalationDetailOut,
+  FollowUpOut,
   SeniorDetailOut,
   StaffUserOut,
   TodayRow,
@@ -41,6 +42,7 @@ function row(name: string, id: number, fields: Partial<TodayRow> = {}): TodayRow
     family_asked_at: null,
     centre_alerted_at: null,
     follow_up: null,
+    concern: null,
     ...fields,
   };
 }
@@ -667,28 +669,86 @@ const CONCERN = {
   detail: "No answer at the door. Neighbour says she has not been out since Sunday",
 };
 
-test("a volunteer's concern reads 'Volunteer has a concern. Call them' with their words, counts, and can be marked called", async () => {
-  let rows = [{ ...WONG_UNWELL, follow_up: CONCERN }, GOH];
+const CONCERN_WORDS = { id: 78, words: CONCERN.detail, volunteer_name: "Ahmad Ismail", at: sgt("12:20") };
+
+function concernLine() {
+  return main().getByText((_, el) => el?.classList.contains("concern-words") ?? false);
+}
+
+test("a volunteer's concern with no case open: the phrase, the attributed words under the row, and Mark called", async () => {
+  let rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, GOH];
   const api = board(() => rows, {
     "POST /api/follow-ups/78/done": () => {
       const done = { ...CONCERN, done_at: sgt("12:40"), note: "She was at the clinic" };
-      rows = [{ ...WONG_UNWELL, follow_up: done }, GOH];
+      rows = [{ ...WONG_UNWELL, follow_up: done, concern: null }, GOH];
       return done;
     },
   });
   renderAt("/staff");
   const wong = await rowOf("Wong Siew Lan");
   expect(wong).toHaveTextContent("Volunteer has a concern. Call them");
-  expect(within(wong).getByText(CONCERN.detail)).toHaveClass("call-detail");
-  expect(wong).not.toHaveTextContent("Not feeling well");
+  expect(wong).not.toHaveTextContent("No answer at the door"); // the words are in a line of their own
+  const words = concernLine();
+  expect(words).toHaveTextContent(`Ahmad Ismail, 12:20: “${CONCERN.detail}”`);
+  expect(words.closest("tr")?.previousElementSibling).toBe(wong);
+  expect(words.closest("td")).toHaveAttribute("colspan", "5");
   const strip = within(main().getByRole("list", { name: "Today in numbers" }));
   expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
 
   await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  // row, the volunteer's words, then the form
+  const form = main().getByLabelText("What they said (optional)").closest("tr");
+  expect(form?.previousElementSibling).toBe(concernLine().closest("tr"));
   await userEvent.type(main().getByLabelText("What they said (optional)"), "She was at the clinic");
   await userEvent.click(main().getByRole("button", { name: "Save call" }));
   await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/78/done")).toEqual([{ note: "She was at the clinic" }]));
   expect(await within(await rowOf("Wong Siew Lan")).findByText(/Called back at 12:40/)).toBeInTheDocument();
+  expect(main().queryByText((_, el) => el?.classList.contains("concern-words") ?? false)).toBeNull();
+});
+
+test("with a case open the concern's words show and the row keeps Follow up; once the case closes, Mark called", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let rows: TodayRow[] = [
+    { ...LIM_FAMILY, follow_up: { ...CONCERN, id: 79 }, concern: { ...CONCERN_WORDS, id: 79, words: "No answer at the door" } },
+  ];
+  board(() => rows);
+  renderAt("/staff");
+  let lim = await rowOf("Lim Boon Huat");
+  expect(concernLine()).toHaveTextContent("Ahmad Ismail, 12:20: “No answer at the door”");
+  expect(within(lim).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]);
+  expect(lim).not.toHaveTextContent("Call them");
+  // The family reaches him: the case closes and, at the next refresh, the concern becomes the row's action.
+  rows = [{ ...rows[0], state: "CLOSED", escalation_stage: null }];
+  await act(async () => {
+    vi.advanceTimersByTime(15_000);
+  });
+  await waitFor(async () => expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Volunteer has a concern. Call them"));
+  lim = await rowOf("Lim Boon Huat");
+  expect(within(lim).getByRole("button", { name: "Mark called: Lim Boon Huat" })).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
+test("a mood call-back and a concern both open: Mark called takes the mood first, then the concern", async () => {
+  const MOOD: FollowUpOut = { ...OPEN_CALL };
+  let rows: TodayRow[] = [{ ...WONG_UNWELL, follow_up: MOOD, concern: CONCERN_WORDS }];
+  const api = board(() => rows, {
+    "POST /api/follow-ups/77/done": () => {
+      rows = [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }];
+      return { ...MOOD, done_at: sgt("12:30") };
+    },
+  });
+  renderAt("/staff");
+  let wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveTextContent("Not feeling well. Call them");
+  expect(concernLine()).toHaveTextContent("Ahmad Ismail");
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
+  await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await userEvent.click(main().getByRole("button", { name: "Save call" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/77/done")).toHaveLength(1));
+  wong = await rowOf("Wong Siew Lan");
+  await waitFor(() => expect(wong).toHaveTextContent("Volunteer has a concern. Call them"));
+  expect(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toBeInTheDocument();
 });
 
 test("the strip's 'To call back' counts both reasons", async () => {

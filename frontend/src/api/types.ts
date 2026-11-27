@@ -348,6 +348,15 @@ export interface TodayRow {
   family_asked_at: string | null; // of the row's case
   centre_alerted_at: string | null;
   follow_up: FollowUpOut | null; // today's call-back, open or done
+  concern: ConcernOut | null; // today's open volunteer concern, shown whatever the main line says
+}
+
+/** A volunteer's "No. I did not see them, or they were not well", still to be called about. Staff only. */
+export interface ConcernOut {
+  id: number;
+  words: string | null;
+  volunteer_name: string | null;
+  at: string;
 }
 
 /** Already sorted: centre alerted, unclosed earlier cases, family asked, open call-backs, waiting, not yet, closed, checked in, away. */

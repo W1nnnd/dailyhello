@@ -50,6 +50,7 @@ function todayRow(fields: Partial<TodayRow> = {}): TodayRow {
     family_asked_at: null,
     centre_alerted_at: null,
     follow_up: null,
+    concern: null,
     ...fields,
   };
 }

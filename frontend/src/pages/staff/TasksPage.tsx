@@ -5,10 +5,12 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { apiFetch, postJson } from "../../api/client";
 import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
 import { errorText } from "../../components/ErrorMessage";
-import { IconClock, IconInbox } from "../../components/icons";
+import { IconAlert, IconClock, IconInbox } from "../../components/icons";
 import { TASK_KIND } from "../../components/taskKinds";
 import { sgtDate } from "../../utils/time";
-import { Badge, formatWindow, plural, TASK_LOOK } from "./shared";
+import { Badge, formatWindow, Look, plural, TASK_LOOK } from "./shared";
+
+const DONE_WITH_CONCERN: Look = { word: "Done, with a concern", tint: "state-family", icon: IconAlert };
 
 type Scope = "todo" | "today";
 
@@ -190,7 +192,8 @@ function TaskRow({
   onAssigned: (v: StaffUserOut) => void;
 }) {
   const kind = TASK_KIND[task.kind];
-  const look = TASK_LOOK[task.status];
+  // Finished with "No. I did not see them, or they were not well": done, but not the green all-clear.
+  const look = task.status === "done" && task.seen_well === false ? DONE_WITH_CONCERN : TASK_LOOK[task.status];
   const [changing, setChanging] = useState(false);
   const [choice, setChoice] = useState("");
   const [error, setError] = useState<string | null>(null);
