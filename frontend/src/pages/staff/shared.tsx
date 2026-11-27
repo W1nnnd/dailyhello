@@ -1,13 +1,15 @@
 // Words, tints and small helpers the staff pages share: care states, outcomes, task states and time windows.
 import { ReactNode } from "react";
 
-import type { DayState, Outcome, StaffOutcome, TaskStatus } from "../../api/types";
+import type { DayState, DietFlag, Outcome, StaffOutcome, TaskStatus } from "../../api/types";
+import { errorText } from "../../components/ErrorMessage";
 import {
   IconAlert,
   IconAway,
   IconCheck,
   IconClock,
   IconClose,
+  IconInbox,
   IconPerson,
   IconPhone,
   IconSettled,
@@ -104,4 +106,54 @@ export function formatWindow(start: string | null, end: string | null, today: st
 
 export function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
+}
+
+/** The four diet notes, in the words staff and volunteers read. */
+export const DIET_WORDS: [DietFlag, string][] = [
+  ["soft", "Soft food"],
+  ["less_oil_salt", "Less oil and salt"],
+  ["no_beef", "No beef"],
+  ["no_pork", "No pork"],
+];
+
+export function dietWord(flag: DietFlag): string {
+  return DIET_WORDS.find(([f]) => f === flag)?.[1] ?? flag;
+}
+
+/** "07:00:00" → "07:00". */
+export function clockOf(time: string): string {
+  return time.slice(0, 5);
+}
+
+/** A senior's daily check-in window: "07:00 to 10:00". */
+export function checkinWindow(start: string, end: string): string {
+  return `${clockOf(start)} to ${clockOf(end)}`;
+}
+
+/** A failed load, said in words, with a way to try again. */
+export function LoadFailed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => void }) {
+  return (
+    <div className="staff-stack">
+      <p className="alert" role="alert">
+        We cannot load {what}. {errorText(error)}
+      </p>
+      <button type="button" className="btn btn-secondary staff-retry" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+/** An empty list keeps a frame: an icon, one line saying what is empty, one saying what will appear. */
+export function EmptyState({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
+  return (
+    <div className="staff-empty">
+      <span className="staff-empty-icon">
+        <IconInbox />
+      </span>
+      <p className="staff-empty-title">{title}</p>
+      {text && <p className="staff-empty-text">{text}</p>}
+      {children}
+    </div>
+  );
 }

@@ -8,6 +8,8 @@ export class ApiError extends Error {
     public status: number,
     public error: string,
     message: string,
+    /** A validation error's fields and the server's words for each; "" holds an error about the whole body. */
+    public fields: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -15,10 +17,20 @@ export class ApiError extends Error {
 
 type ValidationDetail = { loc?: (string | number)[]; msg?: string };
 
+function fieldOf(d: ValidationDetail): string {
+  return (d.loc ?? []).filter((p) => p !== "body").join(".");
+}
+
+function validationFields(detail: ValidationDetail[]): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const d of detail) fields[fieldOf(d)] ??= d.msg ?? "";
+  return fields;
+}
+
 function validationMessage(detail: ValidationDetail[]): string {
   return detail
     .map((d) => {
-      const field = (d.loc ?? []).filter((p) => p !== "body").join(".");
+      const field = fieldOf(d);
       return field ? `${field}: ${d.msg}` : (d.msg ?? "");
     })
     .join("; ");
@@ -27,7 +39,7 @@ function validationMessage(detail: ValidationDetail[]): string {
 async function toError(res: Response): Promise<ApiError> {
   const body = await res.json().catch(() => ({}));
   if (Array.isArray(body.detail)) {
-    return new ApiError(res.status, "validation_error", validationMessage(body.detail));
+    return new ApiError(res.status, "validation_error", validationMessage(body.detail), validationFields(body.detail));
   }
   return new ApiError(res.status, body.error ?? "http_error", body.message || res.statusText || "Request failed");
 }

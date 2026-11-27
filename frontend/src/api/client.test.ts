@@ -52,3 +52,25 @@ test("validation errors become a readable message", async () => {
   const err = await apiFetch("/api/items").catch((e) => e);
   expect(err).toMatchObject({ status: 422, error: "validation_error", message: "secret: String should have at least 8 characters" });
 });
+
+test("validation errors list the fields that failed, so a form can show each one beside its field", async () => {
+  mockFetch(422, {
+    detail: [
+      { loc: ["body", "phone"], msg: "Value error, Phone must be +65 followed by 8 digits" },
+      { loc: ["body", "x"], msg: "Input should be greater than or equal to 2000" },
+      { loc: ["body"], msg: "Value error, The check-in window must end after it starts" },
+    ],
+  });
+  const err = (await apiFetch("/api/seniors").catch((e) => e)) as ApiError;
+  expect(err.fields).toEqual({
+    phone: "Value error, Phone must be +65 followed by 8 digits",
+    x: "Input should be greater than or equal to 2000",
+    "": "Value error, The check-in window must end after it starts",
+  });
+});
+
+test("a domain error has no field list", async () => {
+  mockFetch(409, { error: "phone_taken", message: "An account with this phone number already exists" });
+  const err = (await apiFetch("/api/seniors").catch((e) => e)) as ApiError;
+  expect(err.fields).toEqual({});
+});

@@ -10,6 +10,7 @@ import "./styles/auth.css";
 import "./styles/senior.css";
 import "./styles/member.css";
 import "./styles/staff.css";
+import "./styles/staff-records.css";
 
 // Development only (dropped from production builds): `?devtoken=<token>` signs this tab in, so the design
 // inspector can open screens behind the login. The token is removed from the address bar at once.

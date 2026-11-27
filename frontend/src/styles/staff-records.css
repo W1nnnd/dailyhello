@@ -1,0 +1,917 @@
+/* Staff record pages: the seniors register, enrolment, a senior's record, stock, the outbox and the activity log.
+   The age-friendly standard scale (design-system.md): tables at 16px, form text at 18px, labels and captions at 15px,
+   nothing under 14px; 48px inputs and buttons, 44px buttons inside rows, rows of 60px or more; sizes in rem so the
+   browser's text size scales it all. 8px control corners, 12px cards, 6px chips; pills only for the tab row.
+   Every page sits in the shell's 1100px column, so titles, cards and tables share the top bar's two edges.
+   Tables keep fixed rem columns while their panel is 64rem (1024px at 100%) or wider, and become stacked rows below
+   that (the outbox, with three columns, at 44rem), so a larger text size never squeezes a column. */
+
+/* ---------- shared pieces ---------- */
+.records-panel {
+  min-width: 0;
+  container: records / inline-size;
+}
+.records-head {
+  align-items: center; /* the one primary button sits on the title block's centre line */
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  justify-self: start;
+  min-height: var(--target-min);
+  margin-bottom: calc(-1 * var(--space-xs)); /* 16 to the title: the link belongs to it */
+  color: var(--color-link-blue-pressed);
+  font-size: var(--font-size-body-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
+.dash-word {
+  color: var(--color-slate);
+}
+.name-link {
+  color: var(--color-link-blue-pressed); /* 6.4:1; the name is the row's way in */
+  font-weight: 500;
+  text-decoration: none;
+}
+.name-link:hover {
+  text-decoration: underline;
+}
+/* Tabular figures only where digits are compared down a column; Inter's tabular set also spaces out the hyphen and
+   the colon, which reads badly in addresses, names and headers. */
+.register,
+.stock-table,
+.outbox,
+.activity {
+  font-variant-numeric: normal;
+}
+.staff-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cell-label {
+  display: none; /* only in stacked rows, where there is no header row */
+  font-variant-numeric: normal;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+}
+/* A diet note: a neutral chip with its word (not a care state, so no state tint) */
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--chip-height);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-charcoal);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.tab-count {
+  font-variant-numeric: tabular-nums;
+}
+.list-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+}
+
+/* ---------- the register ---------- */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-xs) var(--space-md);
+}
+.filter-field {
+  width: min(100%, 22rem);
+}
+.filter-count {
+  min-height: var(--control-height); /* level with the input, so the line never moves the table */
+  display: flex;
+  align-items: center;
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+.register .col-address {
+  text-wrap: pretty;
+}
+.register .col-phone,
+.register .col-window {
+  white-space: nowrap;
+}
+.register tbody .col-phone,
+.register tbody .col-window {
+  font-variant-numeric: tabular-nums; /* digits line up down the column; the cell label stays proportional */
+}
+
+/* ---------- forms ---------- */
+.field-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xxs) var(--space-xs);
+}
+.field-error {
+  color: var(--state-centre-ink);
+  font-size: var(--font-size-body-sm);
+  font-weight: 500;
+  line-height: 1.5;
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--state-centre-ink);
+}
+.record-form textarea,
+.card-form textarea {
+  min-height: 0; /* the rows attribute sets it: 2 or 3 lines */
+  padding-top: var(--space-sm);
+  padding-bottom: var(--space-sm);
+  resize: vertical;
+}
+/* Two fields that belong together share a row and one bottom edge; a line about both sits under them, 8px down,
+   the same gap as a label to its input. */
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg) var(--space-xl);
+  align-items: start;
+}
+.field-row-hint {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--space-xs) - var(--space-lg));
+}
+.input-prefix {
+  position: relative;
+}
+.input-prefix span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-md);
+  color: var(--color-slate);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.input-prefix input {
+  padding-left: calc(var(--space-md) + 2.5em); /* "+65" and a space */
+}
+.choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice-group legend {
+  margin-bottom: var(--space-xs); /* the label-to-control gap; a legend is not a grid item */
+  padding: 0;
+  font-weight: 500;
+}
+.choice-group .field-error {
+  margin-top: var(--space-xs);
+}
+/* Checkboxes on the fields' grid: two columns with the field rows' 24px gutter, one when too narrow for the words */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs) var(--space-xl);
+}
+.answer input[type="checkbox"] {
+  border-radius: var(--radius-xs);
+}
+.form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.audience {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--chip-height);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--state-away-bg);
+  color: var(--state-away-ink);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.audience-shared {
+  background: var(--state-waiting-bg);
+  color: var(--state-waiting-ink);
+}
+
+/* ---------- enrolment: each group a row, its title on the left, its fields on one grid on the right ----------
+   1100 = 16rem (256) + 32 + 812 for the fields. */
+.record-form {
+  display: grid;
+}
+.form-section {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: var(--space-md) var(--space-xxl);
+  padding: var(--space-xxl) 0;
+  border-top: 1px solid var(--color-hairline);
+}
+.form-section:first-child {
+  padding-top: var(--space-xs);
+  border-top: 0;
+}
+.form-section:last-child {
+  padding-bottom: 0;
+}
+.form-section-head {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xxs);
+}
+.form-section-text {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.form-section-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+.consent {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/* ---------- a senior's record ---------- */
+.record-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+.record-audit {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+/* Two equal columns of cards: 1100 = 538 + 24 + 538 */
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xl);
+  align-items: start;
+}
+.record-col {
+  display: grid;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+.record-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+}
+.record-card.is-editing {
+  border-color: var(--color-hairline-strong);
+  box-shadow: var(--shadow-1); /* taste-skill-ignore: the one card being edited lifts a step */
+}
+.record-card .field,
+.record-card .choice-group,
+.record-card .answer,
+.record-card .segment {
+  font-size: var(--font-size-body-md); /* form text stays at reading size */
+}
+.record-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+/* The ghost button's 44px box overhangs the title line so the card keeps equal padding on all four sides, and its
+   label, not its hover box, ends on the card's inner edge. */
+.edit-button {
+  margin-block: calc((var(--text-h2) * var(--lh-h2) - var(--button-compact-height)) / 2);
+  margin-right: calc(-1 * var(--space-sm));
+}
+.card-form {
+  display: grid;
+  gap: var(--space-lg);
+}
+.card-text {
+  color: var(--color-slate);
+  text-wrap: pretty;
+}
+.facts {
+  display: grid;
+  gap: var(--space-sm);
+}
+.fact {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.fact dt {
+  color: var(--color-slate);
+}
+.fact dd {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+.fact-note {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+.notes {
+  display: grid;
+  gap: var(--space-md);
+}
+.note {
+  display: grid;
+  gap: var(--space-xs);
+}
+.note + .note {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.note-head h3 {
+  margin: 0;
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.note-text {
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+/* Today: the most frequent job on this page, across the full width above the cards */
+.today-card .card-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-lg) var(--space-xl);
+}
+.today-card .card-form > .card-text,
+.today-card .card-form > .alert {
+  flex-basis: 100%;
+}
+.moods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 9.5rem));
+  gap: var(--space-xs);
+}
+.today-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--state-ok-ink);
+  font-weight: 600;
+}
+.today-done-icon {
+  display: inline-flex;
+}
+.contacts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contacts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-hairline-soft);
+}
+.contacts li:first-child {
+  padding-top: 0;
+}
+.contact-name {
+  font-weight: 500;
+}
+.contact-place {
+  color: var(--color-slate);
+}
+.add-contact .segmented {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); /* "New family member" on one line */
+}
+.pin-input {
+  max-width: 12rem;
+  letter-spacing: 0.1em;
+}
+.pin-show {
+  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.confirm-text {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-family-bg);
+  color: var(--state-family-ink);
+  font-weight: 600;
+}
+
+/* ---------- stock ---------- */
+.stock-stack {
+  gap: var(--space-xl);
+}
+/* Totals: one container split by hairlines, label over value, four across */
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-hairline); /* shows through the 1px gaps as the dividers */
+  list-style: none;
+}
+.total {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xxs);
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--color-canvas);
+}
+.total-name {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+.total-value {
+  font-size: var(--font-size-heading-5);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.total-note {
+  color: var(--state-centre-ink);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.expiry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xxs) var(--space-xs);
+  font-variant-numeric: tabular-nums;
+}
+.stock-table .col-date {
+  white-space: nowrap;
+}
+.stock-table tbody .col-date {
+  font-variant-numeric: tabular-nums;
+}
+.staff-table .group-row td {
+  height: auto;
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--color-hairline);
+}
+.staff-table .group-row:first-child td {
+  padding-top: var(--space-sm);
+}
+.lot-group + .lot-group .group-row td {
+  border-top: 1px solid var(--color-hairline); /* the first group's last row has no rule of its own */
+}
+.group-title {
+  margin-right: var(--space-sm);
+  color: var(--color-ink);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+}
+.group-text {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+}
+.stock-table .row-selected > * {
+  background: var(--color-surface);
+}
+.stock-table .row-selected > * {
+  border-bottom-color: transparent;
+}
+.staff-table .row-form td {
+  height: auto;
+  padding: var(--space-xs) var(--space-md) var(--space-md);
+  background: var(--color-surface);
+}
+/* A row's form: its fields, then its buttons level with the inputs (below the labels), whatever an error adds */
+.row-form-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-body-md);
+}
+.row-form-body .form-buttons,
+.row-form-note {
+  min-height: var(--control-height);
+  margin-top: calc(var(--text-body) * var(--lh-body) + var(--space-xs)); /* one label line and its 8px gap */
+}
+.row-form-note {
+  display: flex;
+  align-items: center;
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+}
+/* The field is as wide as its input, so the buttons sit 16px from the input; the label may run past it on its own
+   line above the buttons. */
+.qty-field {
+  width: 9rem;
+}
+.qty-field label {
+  white-space: nowrap;
+}
+.reason-field {
+  flex: 1 1 18rem;
+  min-width: min(100%, 14rem);
+}
+.row-form-alert {
+  flex-basis: 100%;
+}
+
+/* ---------- the outbox and the activity log ---------- */
+.outbox .col-body,
+.activity .col-what {
+  text-wrap: pretty;
+}
+.outbox tbody th,
+.outbox td,
+.activity tbody th,
+.activity td {
+  padding-top: var(--space-sm);
+  padding-bottom: var(--space-sm);
+}
+.outbox tbody .col-at,
+.activity tbody .col-at {
+  white-space: nowrap;
+  color: var(--color-slate);
+}
+.activity tbody .col-about {
+  color: var(--color-charcoal);
+  text-wrap: pretty;
+}
+.system {
+  color: var(--color-slate);
+  font-style: normal;
+}
+
+/* ---------- fixed columns, when the panel is wide enough (rem, so they grow with the text) ----------
+   Register, measured at 16px, with 12px cell padding so every name, phone, address and time is one line: name 208
+   ("Mohd Yusof bin Hassan" is 182), phone 148 (123), check-in 128 (105), family contacts 140 (the header, 113),
+   diet 172 ("Less oil and salt" as a chip, 115; a second chip goes under it); 796 in all, the address takes 304
+   (the longest is 277).
+   To receive: donor 192, how many 128, expiry 160, drop-off 160, action 128; the item takes 332.
+   Lots: in stock 128, expiry 320 (a date and "Expires in 21 days" on one line: 276 + 32), received on 160, action 144.
+   Requests: senior 216 ("Mohd Yusof bin Hassan" on one line: 182 + 32), how 200, status 232 (the widest badge), action 188 ("Mark collected").
+   Activity: when 184, who 176, about 240; what happened takes 500. Outbox: when 184, to 192; the message 724. */
+@container records (min-width: 64rem) {
+  .register,
+  .stock-table,
+  .activity {
+    table-layout: fixed;
+  }
+  .register th,
+  .register td {
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm);
+  }
+  .register .col-name {
+    width: 13rem;
+  }
+  .register .col-phone {
+    width: 9.25rem;
+  }
+  .register .col-window {
+    width: 8rem;
+  }
+  .register .col-contacts {
+    width: 8.75rem;
+  }
+  .register .col-diet {
+    width: 10.75rem;
+  }
+  .receive .col-donor {
+    width: 12rem;
+  }
+  .receive .col-qty,
+  .lots .col-qty {
+    width: 8rem;
+  }
+  .receive .col-date,
+  .lots .col-date {
+    width: 10rem;
+  }
+  .receive .col-action {
+    width: 8rem;
+  }
+  .lots .col-expiry {
+    width: 20rem;
+  }
+  .lots .col-action {
+    width: 9rem;
+  }
+  .requests .col-name {
+    width: 13.5rem;
+  }
+  .requests .col-how {
+    width: 12.5rem;
+  }
+  .requests .col-status {
+    width: 14.5rem;
+  }
+  .requests .col-action {
+    width: 11.75rem;
+  }
+  .activity .col-at {
+    width: 11.5rem;
+  }
+  .activity .col-who {
+    width: 11rem;
+  }
+  .activity .col-about {
+    width: 15rem;
+  }
+}
+@container records (min-width: 44rem) {
+  .outbox {
+    table-layout: fixed;
+  }
+  .outbox .col-at {
+    width: 11.5rem;
+  }
+  .outbox .col-to {
+    width: 12rem;
+  }
+}
+
+/* ---------- stacked rows: one block per row when the panel is narrower than the columns need ---------- */
+@container records (max-width: 63.99rem) {
+  .register thead,
+  .stock-table thead,
+  .activity thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .register,
+  .register tbody,
+  .stock-table,
+  .stock-table tbody,
+  .activity,
+  .activity tbody {
+    display: block;
+  }
+  .register tbody tr,
+  .stock-table tbody tr,
+  .activity tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-xxs) var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .register tbody tr:last-child,
+  .stock-table tbody:last-child tr:last-child,
+  .activity tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .register tbody th,
+  .register td,
+  .stock-table tbody th,
+  .stock-table td,
+  .activity tbody th,
+  .activity td {
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .register .num,
+  .stock-table .num {
+    text-align: left;
+  }
+  .cell-label {
+    display: inline;
+    margin-right: var(--space-xs);
+    color: var(--color-slate);
+  }
+  .register .is-empty {
+    display: none;
+  }
+  .activity tbody th,
+  .activity td,
+  .stock-table tbody th,
+  .stock-table td {
+    grid-column: 1 / -1;
+  }
+  /* the register: name and phone, the address, the check-in time and contacts, the diet notes */
+  .register tbody tr {
+    grid-template-areas: "name phone" "address address" "window contacts" "diet diet";
+  }
+  .register .col-name {
+    grid-area: name;
+  }
+  .register .col-phone {
+    grid-area: phone;
+    text-align: right;
+  }
+  .register .col-address {
+    grid-area: address;
+  }
+  .register .col-window {
+    grid-area: window;
+  }
+  .register .col-contacts {
+    grid-area: contacts;
+    text-align: right;
+  }
+  .register .col-diet {
+    grid-area: diet;
+    padding-top: var(--space-xxs);
+  }
+  /* a row's action sits at the top right of its block */
+  .stock-table tbody th {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .stock-table td.col-action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .stock-table td.col-action:empty {
+    display: none;
+  }
+  .stock-table .col-item {
+    grid-column: 1;
+  }
+  .stock-table .group-row,
+  .stock-table .row-form {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .stock-table .group-row td {
+    padding: var(--space-md) var(--space-md) var(--space-xs);
+    border-bottom: 1px solid var(--color-hairline);
+  }
+  .stock-table .row-form td {
+    padding: var(--space-xs) var(--space-md) var(--space-md);
+  }
+  .stock-table .row-selected {
+    background: var(--color-surface);
+    border-bottom-color: transparent;
+  }
+  .stock-table .row-selected > * {
+    background: none;
+  }
+  .activity .col-at,
+  .activity .col-who {
+    grid-column: auto;
+    color: var(--color-slate);
+  }
+  .activity .col-who {
+    text-align: right;
+  }
+}
+/* A narrow panel (a phone, or a tablet at a large text size): the phone goes under the name */
+@container records (max-width: 30rem) {
+  .register tbody tr {
+    grid-template-areas: "name name" "phone phone" "address address" "window window" "contacts contacts" "diet diet";
+  }
+  .register .col-phone,
+  .register .col-contacts {
+    text-align: left;
+  }
+}
+@container records (max-width: 43.99rem) {
+  .outbox thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .outbox,
+  .outbox tbody {
+    display: block;
+  }
+  .outbox tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-xxs) var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .outbox tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .outbox tbody th,
+  .outbox td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .outbox .col-to {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .outbox .col-at {
+    grid-row: 1;
+    grid-column: 2;
+    text-align: right;
+  }
+  .outbox .col-body {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- tablet and phone ---------- */
+@media (max-width: 1024px) {
+  .record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-section {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-xl) 0;
+  }
+  .totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field-row-hint {
+    margin-top: calc(var(--space-xs) - var(--space-lg));
+  }
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .today-card .choice-group,
+  .today-card .form-buttons {
+    flex-basis: 100%;
+  }
+  .moods {
+    grid-template-columns: minmax(0, 1fr); /* "Not good" stays one line: three full-width rows */
+  }
+  .total {
+    padding: var(--space-sm) var(--space-md);
+  }
+  .filter-field {
+    width: 100%;
+  }
+  .filter-count {
+    min-height: 0;
+  }
+  .filter-count:empty {
+    display: none;
+  }
+  .stock-tabs .tab {
+    padding: 0 var(--space-sm); /* the three tabs fit one row at 390 */
+  }
+  .records-head .btn {
+    width: 100%;
+  }
+}

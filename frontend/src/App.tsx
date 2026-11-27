@@ -8,16 +8,19 @@ import Layout from "./components/Layout";
 import DonorPage from "./pages/DonorPage";
 import FamilyPage from "./pages/FamilyPage";
 import LoginPage from "./pages/LoginPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import RegisterDonorPage from "./pages/RegisterDonorPage";
 import VolunteerPage from "./pages/VolunteerPage";
 import ItemsPage from "./pages/senior/ItemsPage";
 import MealPage from "./pages/senior/MealPage";
 import SeniorHome from "./pages/senior/SeniorHome";
+import AuditPage from "./pages/staff/AuditPage";
+import OutboxPage from "./pages/staff/OutboxPage";
+import SeniorPage from "./pages/staff/SeniorPage";
+import SeniorsPage from "./pages/staff/SeniorsPage";
+import StockPage from "./pages/staff/StockPage";
 import TasksPage from "./pages/staff/TasksPage";
 import TodayPage from "./pages/staff/TodayPage";
 
-// Staff pages still to build (Task 13b: seniors, stock, outbox, activity) are placeholders for now.
 function only(roles: Role[], page: ReactNode) {
   return <RequireRole roles={roles}>{page}</RequireRole>;
 }
@@ -40,12 +43,12 @@ export default function App() {
             <Route path="/donor" element={only(["donor"], <DonorPage />)} />
 
             <Route path="/staff" element={only(["staff"], <TodayPage />)} />
-            <Route path="/staff/seniors" element={only(["staff"], <PlaceholderPage title="Seniors" />)} />
-            <Route path="/staff/seniors/:id" element={only(["staff"], <PlaceholderPage title="Senior profile" />)} />
+            <Route path="/staff/seniors" element={only(["staff"], <SeniorsPage />)} />
+            <Route path="/staff/seniors/:id" element={only(["staff"], <SeniorPage />)} />
             <Route path="/staff/tasks" element={only(["staff"], <TasksPage />)} />
-            <Route path="/staff/stock" element={only(["staff"], <PlaceholderPage title="Stock" />)} />
-            <Route path="/staff/outbox" element={only(["staff"], <PlaceholderPage title="Outbox" />)} />
-            <Route path="/staff/audit" element={only(["staff"], <PlaceholderPage title="Activity" />)} />
+            <Route path="/staff/stock" element={only(["staff"], <StockPage />)} />
+            <Route path="/staff/outbox" element={only(["staff"], <OutboxPage />)} />
+            <Route path="/staff/audit" element={only(["staff"], <AuditPage />)} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

@@ -399,20 +399,157 @@ export interface ContactOut {
   priority: number;
 }
 
-/** The staff view of one senior. Reading it is audited. */
-export interface SeniorDetailOut {
+export type DietFlag = "soft" | "less_oil_salt" | "no_beef" | "no_pork";
+
+/** The staff view of a senior, as the register, enrolment and edits return it. Times are "07:00:00". */
+export interface SeniorOut {
   id: number;
   name: string;
   phone: string;
   address: string;
   x: number;
   y: number;
-  checkin_start: string; // "07:00:00"
+  checkin_start: string;
   checkin_end: string;
-  diet_flags: string[];
+  diet_flags: DietFlag[];
   weekly_meal_credit_cents: number;
   consent_at: string;
   staff_notes: string | null;
-  care_note: string | null;
+  care_note: string | null; // the visit note: volunteers see it on their tasks
+}
+
+/** A row of the register: how many family contacts, not who. Listing is not audited. */
+export interface SeniorListOut extends SeniorOut {
+  contact_count: number;
+}
+
+/** The staff view of one senior. Reading it is audited. */
+export interface SeniorDetailOut extends SeniorOut {
   contacts: ContactOut[];
+}
+
+/** `consent` must be true, or the server answers 422 `consent_required`. */
+export interface CreateSeniorIn {
+  name: string;
+  phone: string;
+  pin: string;
+  address: string;
+  x: number | null;
+  y: number | null;
+  checkin_start: string; // "07:00"
+  checkin_end: string;
+  diet_flags: DietFlag[];
+  consent: boolean;
+}
+
+/** Only the fields sent change; `staff_notes` and `care_note` may be null to clear them. */
+export interface UpdateSeniorIn {
+  checkin_start?: string;
+  checkin_end?: string;
+  diet_flags?: DietFlag[];
+  address?: string;
+  x?: number | null;
+  y?: number | null;
+  staff_notes?: string | null;
+  care_note?: string | null;
+}
+
+export interface ResetPinIn {
+  pin: string;
+}
+
+export interface ContactIn {
+  family_id: number;
+  priority: 1 | 2;
+}
+
+export interface CreateUserIn {
+  role: "volunteer" | "family";
+  name: string;
+  email: string;
+  password: string;
+}
+
+/** A pledge as staff see it, with the donor's name. */
+export interface StaffPledgeOut {
+  id: number;
+  donor_name: string;
+  category: string;
+  category_name: string;
+  qty: number;
+  expiry_date: string | null;
+  condition: string;
+  drop_off_date: string;
+  status: "pledged" | "received" | "void";
+  received_qty: number | null;
+}
+
+export interface ReceiveIn {
+  qty: number;
+}
+
+export interface StockLotOut {
+  id: number;
+  category: string;
+  name: string;
+  qty_remaining: number;
+  expiry_date: string | null;
+  near_expiry: boolean;
+  expired: boolean;
+  received_at: string;
+  pledge_id: number;
+}
+
+export interface StockTotalOut {
+  category: string;
+  name: string;
+  qty_remaining: number;
+  qty_available: number; // not counting expired lots
+}
+
+export interface StockOut {
+  lots: StockLotOut[];
+  totals: StockTotalOut[];
+}
+
+export interface WriteOffIn {
+  qty: number;
+  reason: string;
+}
+
+export type ItemRequestStatus = "queued" | "allocated" | "delivered" | "collected" | "cancelled";
+
+export interface StaffItemRequestOut {
+  id: number;
+  category: string;
+  name: string;
+  qty: number;
+  delivery: Delivery;
+  status: ItemRequestStatus;
+  created_at: string;
+  senior_id: number;
+  senior_name: string;
+  task_id: number | null;
+  task_status: TaskStatus | null;
+}
+
+/** A simulated text message: nothing is sent to a real phone. */
+export interface OutboxOut {
+  id: number;
+  recipient_name: string;
+  body: string;
+  created_at: string;
+}
+
+/** One activity row. `actor_name` is null for the scheduled check; `subject` is whom or what it is about. */
+export interface AuditOut {
+  id: number;
+  actor_id: number | null;
+  actor_name: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  subject: string | null;
+  detail: Record<string, unknown>;
+  at: string;
 }

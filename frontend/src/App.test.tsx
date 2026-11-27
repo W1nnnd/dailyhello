@@ -70,7 +70,8 @@ test("every staff page has its own route and title", async () => {
   const pages: [string, string][] = [
     ["/staff", "Today"],
     ["/staff/seniors", "Seniors"],
-    ["/staff/seniors/7", "Senior profile"],
+    ["/staff/seniors/7", "Senior record"],
+    ["/staff/seniors/new", "Enrol a senior"],
     ["/staff/tasks", "Tasks"],
     ["/staff/stock", "Stock"],
     ["/staff/outbox", "Outbox"],
