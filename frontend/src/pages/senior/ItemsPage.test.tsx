@@ -79,6 +79,14 @@ test("the confirm step has a quantity stepper only when more than one is allowed
   expect(more).toBeDisabled();
 });
 
+test("the stepper's buttons say Less and More in words beside their icons", async () => {
+  signedInAsSenior("08:40", itemRoutes());
+  renderAt("/senior/items");
+  await userEvent.click((await rows())[0]); // diapers, 2 left
+  expect(await main().findByRole("button", { name: "One more" })).toHaveTextContent("More");
+  expect(main().getByRole("button", { name: "One less" })).toHaveTextContent("Less");
+});
+
 test("asking sends the item, quantity and delivery choice", async () => {
   const fetchMock = signedInAsSenior(
     "08:40",

@@ -77,6 +77,11 @@
 .auth-foot {
   color: var(--color-slate);
 }
+.auth-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min); /* a link on its own line is still a full tap target */
+}
 
 .auth-panel .form .btn-primary {
   justify-self: start;

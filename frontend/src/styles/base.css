@@ -102,6 +102,7 @@ h2 {
   display: grid;
   grid-template-columns: 9.5em minmax(0, 1fr);
   gap: var(--space-sm);
+  min-height: var(--row-height-standard); /* a list row: 60px or taller */
   padding: var(--space-sm) 0;
 }
 .schedule-row + .schedule-row {
@@ -134,10 +135,10 @@ h2 {
   border: 1px solid var(--color-control-line); /* 3:1 or more, like inputs */
   border-radius: var(--radius-full);
   background: var(--color-canvas);
-  color: var(--color-steel);
+  color: var(--color-slate); /* steel is 4.48:1 on white, under the 4.5:1 floor */
   font: inherit;
   font-size: var(--text-button);
-  font-weight: 500;
+  font-weight: var(--weight-button);
   line-height: 1.3;
   cursor: pointer;
   transition: background-color var(--motion), color var(--motion), border-color var(--motion);
@@ -206,7 +207,7 @@ select:disabled {
   color: var(--color-slate);
 }
 .senior input {
-  font-size: var(--font-size-heading-3); /* the phone and PIN digits */
+  font-size: var(--font-size-senior-input); /* the phone and PIN digits */
 }
 
 /* ---------- buttons ---------- */
@@ -223,7 +224,7 @@ select:disabled {
   color: var(--color-ink);
   font: inherit;
   font-size: var(--text-button);
-  font-weight: 500;
+  font-weight: var(--weight-button);
   line-height: 1.3;
   text-decoration: none;
   white-space: nowrap;
@@ -262,7 +263,7 @@ select:disabled {
   background: var(--color-surface);
 }
 .btn-small {
-  min-height: 40px; /* the staff tap-target floor */
+  min-height: var(--button-compact-height); /* a compact button in a row or band: the 44px tap-target floor */
   padding: 0 var(--space-sm);
   font-size: var(--font-size-button-md);
 }
@@ -301,7 +302,7 @@ select:disabled {
   flex: none;
   align-items: center;
   gap: var(--space-xxs);
-  min-height: 24px;
+  min-height: var(--chip-height);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-caption);
@@ -345,6 +346,7 @@ select:disabled {
   white-space: nowrap;
 }
 .table td {
+  height: var(--row-min-height); /* a cell's height is its floor: every row is 60px or taller */
   padding: var(--space-md) var(--space-lg);
   border-bottom: 1px solid var(--color-hairline-soft);
 }

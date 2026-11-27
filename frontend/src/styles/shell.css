@@ -1,13 +1,14 @@
 /* Shell: the top bar (wordmark, staff nav, user), the demo-clock band, the senior bar and the page column.
    The design system's top bar (64px, 1px hairline) over the editorial-greeting column (taste skill, seed 433263913):
-   12 x 77 + 11 x 16 = 1100. Below 1024px the staff nav collapses behind Menu. */
+   12 x 77 + 11 x 16 = 1100. Below 1024px the staff nav collapses behind Menu; at 1025-1280 the six links, the
+   name and Sign out share one line at the standard scale's 16px nav text. */
 
 /* ---------- the top bar ---------- */
 .brand {
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--target-min); /* the wordmark is a link home: a full tap target */
   gap: var(--space-xs);
   color: var(--color-ink);
   font-size: var(--font-size-body-md);
@@ -21,7 +22,7 @@
   flex: none;
 }
 .senior .brand {
-  min-height: 56px;
+  min-height: var(--target-min);
   font-size: var(--font-size-heading-4);
 }
 .senior .brand-mark {
@@ -47,7 +48,7 @@
   min-height: var(--bar-height);
 }
 .senior .topbar-inner {
-  min-height: 88px;
+  min-height: calc(var(--button-height) + 2 * var(--space-md)); /* 92: the 60px Sign out with 16px above and below */
 }
 .nav {
   display: flex;
@@ -115,7 +116,7 @@
   align-items: center;
   gap: var(--space-xs) var(--space-md);
   max-width: calc(var(--column) + 2 * var(--gutter));
-  min-height: 56px;
+  min-height: var(--row-min-height); /* 44px buttons with 8px above and below */
   margin: 0 auto;
   padding: var(--space-xs) var(--gutter);
 }
@@ -182,7 +183,7 @@
     display: flex;
   }
   .nav-link {
-    min-height: 44px;
+    min-height: var(--target-min);
     padding: 0; /* labels start on the column's left edge */
     border: 0;
   }
@@ -201,8 +202,5 @@
   }
   .column-brand {
     margin-bottom: var(--space-xxxl);
-  }
-  .demo-clock .btn-small {
-    min-height: 44px;
   }
 }

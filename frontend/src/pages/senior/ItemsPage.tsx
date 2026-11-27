@@ -183,6 +183,7 @@ export default function ItemsPage() {
                   onClick={() => setQty((q) => q - 1)}
                 >
                   <IconMinus />
+                  Less
                 </button>
                 <output className="stepper-value num" aria-live="polite">
                   {qty}
@@ -195,6 +196,7 @@ export default function ItemsPage() {
                   onClick={() => setQty((q) => q + 1)}
                 >
                   <IconPlus />
+                  More
                 </button>
               </div>
             </div>

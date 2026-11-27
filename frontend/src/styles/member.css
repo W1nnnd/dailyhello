@@ -1,5 +1,5 @@
-/* Family, volunteer and donor pages, on the staff type scale (16px body, 44px controls, 8px control corners,
-   12px cards). Family and volunteers read a phone-first single column of 640px that the top bar shares, so the
+/* Family, volunteer and donor pages, on the standard scale (18px body, 15px captions at the least, 48px
+   controls, 44px targets, 60px rows, 8px control corners, 12px cards). Family and volunteers read a phone-first single column of 640px that the top bar shares, so the
    wordmark, title and cards start and end on the same two edges; the donor page uses the full 1100px grid. */
 
 .shell.member:has(.member-narrow) {
@@ -31,12 +31,12 @@
 /* A status badge's icon is the badge's size, and the badge sits on its row's text baseline */
 .member-page .badge {
   align-items: baseline;
-  line-height: 24px; /* the badge's full height: the label is centred in it and still gives the row its baseline */
+  line-height: var(--chip-height); /* the badge's full height: the label is centred in it and still gives the row its baseline */
 }
 .member-page .badge .icon {
   align-self: center;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 .member-stack,
 .member-section {
@@ -64,7 +64,7 @@
 .member-done {
   display: flex;
   align-items: flex-start; /* a wrapped message keeps its icon on the first line */
-  line-height: var(--space-xl);
+  line-height: var(--lh-body);
   gap: var(--space-xs);
   min-height: var(--button-height);
   padding: var(--space-sm) var(--space-md);
@@ -79,7 +79,7 @@
 }
 .member-done .icon {
   width: 20px;
-  height: var(--space-xl); /* the 24px line box: the 20px glyph sits centred on the first line */
+  height: calc(var(--text-body) * var(--lh-body)); /* the first line's box: the 20px glyph sits centred on it */
 }
 
 /* A designed empty panel: icon, line, what happens next, centred in the panel */
@@ -162,7 +162,10 @@
   align-items: flex-start;
   gap: var(--space-sm);
   font-size: var(--font-size-heading-5);
-  line-height: var(--space-xl); /* 24px: one line box the height of the icon, so the two share a centre line */
+  line-height: 1.4;
+}
+.ask-title .icon {
+  height: calc(var(--font-size-heading-5) * 1.4); /* the first line's box: the 24px glyph sits on its centre line */
 }
 .ask-actions {
   display: grid;
@@ -185,7 +188,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  min-height: 56px;
+  min-height: var(--row-min-height);
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
   font-size: var(--font-size-heading-5);
@@ -253,13 +256,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-xs);
 }
 .legend-swatch .icon {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
 }
 
 /* ---------- volunteer ---------- */
@@ -317,7 +320,7 @@
   color: var(--color-slate);
   font-size: var(--font-size-caption);
   font-weight: 600;
-  line-height: 20px; /* the 20px icon's height, so a label beside an icon shares its centre line */
+  line-height: 1.4;
 }
 .task-items {
   padding-left: var(--space-lg);
@@ -335,7 +338,7 @@
 }
 .care-note .icon {
   width: 20px;
-  height: 20px;
+  height: calc(var(--font-size-caption) * 1.4); /* the label's line box: the glyph sits on its centre line */
 }
 .care-note .task-label {
   color: var(--color-charcoal);
@@ -364,7 +367,7 @@
   min-height: 96px;
 }
 
-/* Radio answers: the whole row is the target, 44px or taller */
+/* Radio answers: the whole row is the target, 48px or taller */
 .answer-group,
 .condition-field {
   min-width: 0;
@@ -543,8 +546,11 @@
   .empty-state {
     padding: var(--space-xl) var(--space-lg);
   }
+}
 
-  /* My donations as stacked rows: name and status, then each count with its label */
+/* My donations as stacked rows below 860px: at tablet width seven columns leave the item name three lines
+   tall, so each pledge becomes its name and status, then each count with its label. */
+@media (max-width: 860px) {
   .pledge-table thead {
     position: absolute;
     width: 1px;
@@ -573,6 +579,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-xs);
+    height: auto; /* the row, not each cell, holds the 60px floor here */
     padding: 0;
     border: 0;
   }
