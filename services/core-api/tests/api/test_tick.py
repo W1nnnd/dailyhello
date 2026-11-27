@@ -286,17 +286,22 @@ def test_one_failing_senior_does_not_stop_the_seniors_after_it(db, clock, monkey
 
     def alert(session, escalation, senior, now):
         if senior.user_id == ann.user_id:
-            raise RuntimeError("boom")
+            # As a database error would read: its message carries the statement's values, here her name
+            raise RuntimeError(f"could not insert message 'Ann Broken has not checked in today' for {senior.user.phone}")
         return real(session, escalation, senior, now)
 
     monkeypatch.setattr(service, "alert_centre", alert)
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.INFO):
         report = run_tick(db, centre, clock.now())  # 10:00: both have missed, neither has family
     assert (report.centre_alerted, report.failed) == (1, 1)
     assert [e.senior_id for e in db.scalars(select(Escalation))] == [bob.user_id]  # Ann's half-made case is undone
     assert [m.body for m in messages(db, staff)] == [NO_FAMILY.format("Bob Next")]
-    [line] = [r.getMessage() for r in caplog.records if r.name == "app.services.checkins"]
-    assert str(ann.user_id) in line and "Ann" not in line  # the id, never the name
+    [record] = [r for r in caplog.records if r.name == "app.services.checkins"]
+    assert record.levelno == logging.ERROR
+    assert f"senior {ann.user_id} failed with RuntimeError" in record.getMessage()
+    # The line names the senior by id and the error by its type. Nothing a production log keeps carries her name,
+    # her phone or the error's own words (which can quote personal data).
+    assert "Ann" not in caplog.text and ann.user.phone not in caplog.text and "could not insert" not in caplog.text
 
     monkeypatch.undo()
     report = run_tick(db, centre, clock.now())  # the next tick reaches her

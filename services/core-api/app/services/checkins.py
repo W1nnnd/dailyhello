@@ -328,9 +328,12 @@ def run_tick(session: Session, centre: Centre, now: datetime) -> TickReport:
                 continue
             report.centre_alerted += _settle_earlier_days(session, senior, now)
             report.add(_tick_senior(session, senior, now))
-        except Exception:
+        except Exception as exc:
             session.rollback()
-            logger.exception("tick: senior %s failed and is left to the next tick", senior_id)  # the id, no name
+            # The senior's id and the error's type only. The error's own words and its traceback can quote the
+            # statement's values (a name in a message body), so they are kept out of the ordinary log.
+            logger.error("tick: senior %s failed with %s and is left to the next tick", senior_id, type(exc).__name__)
+            logger.debug("tick: senior %s, the error in full", senior_id, exc_info=True)
             report.failed += 1
     report.pledges_voided = void_stale_pledges(session, centre.id, now)
     return report
