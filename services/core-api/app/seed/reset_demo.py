@@ -24,7 +24,9 @@ from app.sgt import sgt_datetime, sgt_day
 
 def _delete_demo(s: Session) -> None:
     centres = select(Centre.id).where(Centre.is_demo)
-    users = select(User.id).where(User.is_demo, User.centre_id.in_(centres))
+    # Everyone of the demo centre, by centre and not by the demo flag: a donor who registered on the public page and
+    # the people demo staff added carry no flag, and would otherwise be left behind holding the centre.
+    users = select(User.id).where(User.centre_id.in_(centres))
     requests = select(ItemRequest.id).where(ItemRequest.centre_id.in_(centres))
     lots = select(StockLot.id).where(StockLot.centre_id.in_(centres))
     # Children before parents, so no foreign key is ever left dangling.
@@ -43,7 +45,7 @@ def _delete_demo(s: Session) -> None:
     s.execute(delete(Message).where(Message.user_id.in_(users)))
     s.execute(delete(SeniorContact).where(SeniorContact.senior_id.in_(users)))
     s.execute(delete(Senior).where(Senior.user_id.in_(users)))
-    s.execute(delete(User).where(User.is_demo, User.centre_id.in_(centres)))
+    s.execute(delete(User).where(User.centre_id.in_(centres)))
     s.execute(delete(Centre).where(Centre.is_demo))
     s.flush()
 

@@ -8,12 +8,12 @@ from sqlalchemy import select
 
 from app.config import Settings
 from app.main import create_app
-from app.models import Centre, Message, Senior, User
+from app.models import AuditEntry, Centre, Checkin, Message, Pledge, Senior, SeniorContact, User
 from app.seed import reset_demo as reset_demo_module
 from app.seed.demo import SENIORS
 from app.seed.reset_demo import reset_demo
 from tests.conftest import TEST_DATABASE_OWNER_URL, TEST_DATABASE_URL, TEST_SECRET
-from tests.factories import make_centre, make_senior
+from tests.factories import auth_headers, make_centre, make_senior, make_staff
 
 TOKEN = {"X-Service-Token": "test-token"}
 
@@ -70,6 +70,70 @@ def test_reset_route_rebuilds_only_the_demo_centre(demo_client, owner_session, d
     assert _demo_senior_names(db) == sorted(spec.name for spec in SENIORS)
     assert db.get(Centre, other.id) is not None and db.get(Senior, other_senior.user_id) is not None
     assert len(list(db.scalars(select(Centre).where(Centre.is_demo)))) == 1
+
+
+@pytest.mark.parametrize("via", ["module", "route"])
+def test_reset_demo_removes_accounts_created_in_the_demo_centre(demo_client, owner_session, db, clock, via):
+    """Accounts made at run time (a donor who registers, people demo staff add) carry no demo flag: the reset still
+    removes them with their centre, by the module and by the route, and leaves every other centre alone."""
+    other = make_centre(db)
+    other_staff, _ = make_staff(db, other)
+    other_staff.email = "other.staff@example.com"  # the factory's staffN@ addresses can collide with the demo logins
+    other_senior, _ = make_senior(db, other)
+    db.add(Message(user_id=other_staff.id, channel="in_app", body="keep me", created_at=clock.now()))
+    db.add(AuditEntry(centre_id=other.id, actor_id=other_staff.id, action="senior.viewed", entity_type="senior",
+                      entity_id=str(other_senior.user_id), at=clock.now()))
+    db.commit()
+    reset_demo(owner_session, clock.now())
+    demo_id = db.scalars(select(Centre.id).where(Centre.is_demo)).one()
+    staff_h = auth_headers(db.scalars(select(User).where(User.email == "staff@example.com")).one())
+
+    # Through the API, as visitors and demo staff do: a donor registers and pledges; staff add a family member,
+    # enrol a senior, link the two and record the senior's check-in.
+    secret = "visitor-pass-1"
+    r = demo_client.post("/api/auth/register-donor", json={"name": "Vera Visitor", "email": "visitor@example.org",
+                                                            "password": secret, "centre_id": demo_id})
+    assert r.status_code == 201, r.text
+    donor_h = auth_headers(db.get(User, r.json()["id"]))
+    r = demo_client.post("/api/pledges", json={"category": "adult_diapers", "qty": 2, "condition": "new",
+                                               "drop_off_date": "2026-12-02"}, headers=donor_h)
+    assert r.status_code == 201, r.text
+    r = demo_client.post("/api/users", json={"role": "family", "name": "Nora New", "email": "nora@example.org",
+                                             "password": secret}, headers=staff_h)
+    assert r.status_code == 201, r.text
+    family_id = r.json()["id"]
+    r = demo_client.post("/api/seniors", json={"name": "Mr New", "phone": "+6591230000", "pin": "135790",
+                                               "address": "Blk 1 New Road #01-01", "x": 26400, "y": 29800,
+                                               "consent": True}, headers=staff_h)
+    assert r.status_code == 201, r.text
+    senior_id = r.json()["id"]
+    assert demo_client.post(f"/api/seniors/{senior_id}/contacts", json={"family_id": family_id, "priority": 1},
+                            headers=staff_h).status_code == 201
+    assert demo_client.post(f"/api/seniors/{senior_id}/checkins", json={}, headers=staff_h).status_code == 201
+
+    if via == "module":
+        reset_demo(owner_session, clock.now())
+    else:
+        r = demo_client.post("/api/internal/reset-demo", headers=TOKEN)
+        assert r.status_code == 200 and r.json() == {"status": "reset"}
+
+    db.expire_all()
+    assert db.scalars(select(User).where(User.email.in_(["visitor@example.org", "nora@example.org"]))).all() == []
+    assert db.scalars(select(User).where(User.phone == "+6591230000")).first() is None
+    assert db.get(Centre, demo_id) is None  # the old demo centre went with everything in it
+    assert _demo_senior_names(db) == sorted(spec.name for spec in SENIORS)
+    new_demo = db.scalars(select(Centre).where(Centre.is_demo)).one()
+    assert db.scalars(select(User).where(User.centre_id == new_demo.id, ~User.is_demo)).all() == []
+    assert db.scalars(select(Pledge).where(Pledge.category == "adult_diapers", Pledge.qty == 2)).all() == []
+    assert db.scalars(select(SeniorContact).where(SeniorContact.family_id == family_id)).all() == []
+    assert db.scalars(select(Checkin).where(Checkin.senior_id == senior_id)).all() == []
+    # Another centre's rows are untouched.
+    assert db.get(Centre, other.id) is not None and db.get(User, other_staff.id) is not None
+    assert db.get(Senior, other_senior.user_id) is not None
+    assert db.scalars(select(Message).where(Message.user_id == other_staff.id)).one().body == "keep me"
+    assert len(db.scalars(select(AuditEntry).where(AuditEntry.centre_id == other.id)).all()) == 1
+    # And the reset still works the next night.
+    reset_demo(owner_session, clock.now())
 
 
 def _startup_env(monkeypatch, demo_mode):
