@@ -72,7 +72,7 @@ const GOH = row("Goh Kim Seng", 360, {
   goods: [{ category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
   overdue_deliveries: 1,
 });
-const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null, note: null };
+const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null, note: null, detail: null };
 const WONG_UNWELL = row("Wong Siew Lan", 356, { checked_in_at: sgt("07:47"), follow_up: OPEN_CALL });
 const CHEN_AWAY = row("Chen Mei Hua", 358, { state: "AWAY", checked_in_at: null });
 const HAL_CLOSED = row("Hal Closed", 362, { state: "CLOSED", checked_in_at: null, escalation_id: 90 });
@@ -654,4 +654,61 @@ test("open, send a visit and close: the senior's record is read once", async () 
   expect(await panel.findByText("Case closed: a volunteer saw them and they are well")).toBeInTheDocument();
   await userEvent.click(panel.getByRole("button", { name: "Done" }));
   expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
+});
+
+// --- Fix round 1: a volunteer's "No" with no open case becomes a call-back -----------------------------------------
+
+const CONCERN = {
+  id: 78,
+  reason: "volunteer_concern" as const,
+  created_at: sgt("12:20"),
+  done_at: null,
+  note: null,
+  detail: "No answer at the door. Neighbour says she has not been out since Sunday",
+};
+
+test("a volunteer's concern reads 'Volunteer has a concern. Call them' with their words, counts, and can be marked called", async () => {
+  let rows = [{ ...WONG_UNWELL, follow_up: CONCERN }, GOH];
+  const api = board(() => rows, {
+    "POST /api/follow-ups/78/done": () => {
+      const done = { ...CONCERN, done_at: sgt("12:40"), note: "She was at the clinic" };
+      rows = [{ ...WONG_UNWELL, follow_up: done }, GOH];
+      return done;
+    },
+  });
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveTextContent("Volunteer has a concern. Call them");
+  expect(within(wong).getByText(CONCERN.detail)).toHaveClass("call-detail");
+  expect(wong).not.toHaveTextContent("Not feeling well");
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
+
+  await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await userEvent.type(main().getByLabelText("What they said (optional)"), "She was at the clinic");
+  await userEvent.click(main().getByRole("button", { name: "Save call" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/78/done")).toEqual([{ note: "She was at the clinic" }]));
+  expect(await within(await rowOf("Wong Siew Lan")).findByText(/Called back at 12:40/)).toBeInTheDocument();
+});
+
+test("the strip's 'To call back' counts both reasons", async () => {
+  board(() => [WONG_UNWELL, { ...GOH, follow_up: CONCERN }]);
+  renderAt("/staff");
+  await rowOf("Goh Kim Seng");
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("2");
+});
+
+test("the panel's timeline gives a visit recorded as 'No' with the volunteer's words", async () => {
+  const noVisit = {
+    ...VISITING,
+    visits: [{ ...VISITING.visits[0], status: "done", completed_at: sgt("11:02"), seen_well: false, note: "No answer at the door" }],
+  };
+  board(() => ELEVEN, { "GET /api/escalations/97": noVisit });
+  renderAt("/staff");
+  const panel = await openPanel();
+  const step = await panel.findByText("Ahmad Ismail visited: did not see them, or they were not well");
+  const item = step.closest("li") as HTMLElement;
+  expect(item).toHaveTextContent("11:02");
+  expect(item).toHaveTextContent("“No answer at the door”");
 });

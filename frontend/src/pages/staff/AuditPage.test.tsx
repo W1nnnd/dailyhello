@@ -74,6 +74,10 @@ test("a call-back reads in plain words", () => {
   const about = { entity_type: "follow_up", subject: "Goh Kim Seng", detail: { reason: "mood_not_good" } };
   expect(auditSentence(entry("follow_up.created", about))).toBe("Goh Kim Seng said they do not feel well");
   expect(auditSentence(entry("follow_up.done", about))).toBe("Called Goh Kim Seng back");
+  const concern = { entity_type: "follow_up", subject: "Goh Kim Seng", detail: { reason: "volunteer_concern" } };
+  expect(auditSentence(entry("follow_up.created", concern))).toBe(
+    "A volunteer could not see Goh Kim Seng, or found them unwell",
+  );
 });
 
 test("a void pledge reads in plain words", () => {

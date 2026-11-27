@@ -613,6 +613,7 @@
     grid-template-areas:
       "kind name what volunteer"
       "status when what volunteer";
+    grid-template-rows: auto 1fr; /* a tall What (a long note under it) never pulls the time or status down */
     align-content: center;
     row-gap: var(--space-xxs);
     min-height: 61px; /* the 60px row floor, plus its rule */
@@ -654,6 +655,10 @@
   .tasks .col-status {
     grid-area: status;
     width: auto;
+  }
+  .tasks .col-when,
+  .tasks .col-status {
+    align-self: start;
   }
   .tasks .col-kind,
   .tasks .col-status {

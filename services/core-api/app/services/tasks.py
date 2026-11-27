@@ -11,6 +11,7 @@ from app.models import Escalation, ItemRequest, MealOrder, Senior, SeniorContact
 from app.schemas import EscalationDetailOut, EscalationVisitOut, StaffTaskOut, VolunteerTaskOut
 from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, record_checkin
 from app.services.donations import goods_items
+from app.services.follow_ups import open_for_volunteer
 from app.services.meals import meal_label
 from app.services.notify import send_message
 from app.sgt import SGT, sgt_day
@@ -192,11 +193,12 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
     """One transaction: the task, its meal order, the check-in and the closed case are saved together or not at all.
 
     "No" (`seen_well` false) means "I did not see them, or they were not well": the volunteer must say what they found,
-    no check-in is recorded, and an open case stays open for staff."""
+    no check-in is recorded, an open case stays open for staff, and with no open case staff get a call-back."""
     note = (note or "").strip() or None
+    task = _own_assigned_task(session, volunteer, task_id)  # someone else's task is 404 before any other answer
     if not seen_well and note is None:
+        session.rollback()
         raise Invalid("note_required", "Say what you found")
-    task = _own_assigned_task(session, volunteer, task_id)
     task.status = "done"
     task.seen_well = seen_well
     task.note = note
@@ -211,6 +213,15 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
                  entity_id=task.id, at=now, detail={"seen_well": seen_well})
     # A senior seen well counts as checked in, which also closes today's open case. The task is already marked done
     # in this session, so the check-in's visit cancelling leaves it alone.
+    if not seen_well and task.senior_id is not None:
+        # Nobody may miss this: an open case already puts the senior in front of staff; otherwise a call-back does.
+        senior = session.get(Senior, task.senior_id)
+        today = sgt_day(now)
+        open_case = session.scalars(select(Escalation.id).where(
+            Escalation.senior_id == senior.user_id, Escalation.closed_at.is_(None),
+            (Escalation.day == today) | (Escalation.id == task.escalation_id))).first()
+        if open_case is None:
+            open_for_volunteer(session, senior, volunteer, note, now, today)
     if seen_well and task.senior_id is not None:
         senior = session.get(Senior, task.senior_id)
         record_checkin(session, senior, source="volunteer", mood=None, actor=volunteer, now=now)

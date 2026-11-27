@@ -232,3 +232,12 @@ test.each([
   expect(row).toHaveTextContent("Did not see them, or they were not well");
   expect(row).toHaveTextContent("Feverish, could not stand");
 });
+
+// Fix round 1: in the two-line rows the status sits under the kind and the time under the senior.
+test("the visible headers are Task, Senior and time, What and Volunteer", async () => {
+  tasksApi(() => [MEAL]);
+  renderAt("/staff/tasks");
+  const table = await main().findByRole("table", { name: "Tasks" });
+  const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual(["Task", "Senior and time", "What", "When", "Status", "Volunteer"]);
+});

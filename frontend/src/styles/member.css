@@ -77,9 +77,12 @@
 .member-done:focus-visible {
   outline: 2px solid var(--color-primary);
 }
-.member-done .icon {
+/* The first line's box (1lh, whatever page the line is on): the 20px glyph sits centred on it. svg.icon, so the staff
+   pages' ".staff-page .icon" (1em) cannot shrink the box and lift the glyph off the line's centre. */
+.member-done > svg.icon {
+  flex: none;
   width: 20px;
-  height: calc(var(--text-body) * var(--lh-body)); /* the first line's box: the 20px glyph sits centred on it */
+  height: 1lh;
 }
 
 /* A designed empty panel: icon, line, what happens next, centred in the panel */

@@ -352,3 +352,22 @@ test("a meal delivery's done step asks the same question, which reads for a deli
   await userEvent.click(within(meal).getByRole("button", { name: "Done" }));
   expect(within(meal).getByRole("group", { name: "Did you see them, and were they well?" })).toBeInTheDocument();
 });
+
+test("after the first card is saved and leaves, the next card's Done is the primary", async () => {
+  let tasks = [VISIT, MEAL];
+  withTasks(() => tasks, {
+    "POST /api/tasks/32/done": () => {
+      tasks = [MEAL];
+      return { ...VISIT, status: "done" };
+    },
+  });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  await userEvent.click(within(visit).getByRole("radio", { name: "Yes, I saw them and they were well" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  expect(await main().findByText("Saved. Thank you")).toBeInTheDocument();
+  const [meal] = await cards();
+  expect(meal).toHaveTextContent("Tan Ah Mei");
+  expect(primaries()).toEqual([within(meal).getByRole("button", { name: "Done" })]);
+});

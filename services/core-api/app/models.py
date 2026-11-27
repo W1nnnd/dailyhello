@@ -155,7 +155,7 @@ class FollowUp(Base):
 
     __tablename__ = "follow_ups"
     __table_args__ = (
-        CheckConstraint("reason IN ('mood_not_good')", name="ck_follow_ups_reason"),
+        CheckConstraint("reason IN ('mood_not_good', 'volunteer_concern')", name="ck_follow_ups_reason"),
         UniqueConstraint("senior_id", "day", "reason", name="uq_follow_ups_senior_day_reason"),
     )
 
@@ -168,6 +168,7 @@ class FollowUp(Base):
     done_at: Mapped[datetime | None]
     done_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     note: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)  # volunteer_concern: what the volunteer found, in their words
 
 
 class Message(Base):

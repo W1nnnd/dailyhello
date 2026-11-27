@@ -121,10 +121,10 @@ export default function TasksPage() {
         <thead>
           <tr>
             <th scope="col" className="col-kind">
-              Kind
+              Task
             </th>
             <th scope="col" className="col-name">
-              Senior
+              Senior and time
             </th>
             <th scope="col" className="col-what">
               What

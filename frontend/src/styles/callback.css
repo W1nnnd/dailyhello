@@ -1,4 +1,5 @@
-/* The today board's call-back: a senior who said "I don't feel well" at check-in. The line in the Case cell, and the
+/* The today board's call-back: a senior who said "I don't feel well" at check-in, or one a volunteer could not see
+   or found unwell (with the volunteer's words under the line). The line in the Case cell, and the
    "Mark called" form in the row under it, on the stock page's row-form grid (staff-records.css): the label above, the
    input and the two buttons on one line, 16 between them. On a narrow board the form stacks: label, 8, input, 16,
    buttons. */
@@ -66,17 +67,34 @@
   }
 }
 
-/* A saved call: the time, then what they said under it, wrapping inside the cell */
-.called {
+/* A saved call: the time, then what they said under it, wrapping inside the cell. A volunteer's concern: the line,
+   then the volunteer's words under it, the same way. */
+.called,
+.call-lines {
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
 }
-.called-note {
+.called-note,
+.call-detail {
   padding-left: calc(1em + var(--space-xs)); /* under the words, past the check icon (1em) and its 8px gap */
   color: var(--color-slate);
   font-size: var(--font-size-body-sm);
   line-height: 1.5;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* "Volunteer has a concern. Call them" is longer than the Case column (216px of words on a wide board): it wraps, with
+   its icon on the first line's centre, and the volunteer's words wrap under it; nothing runs into Meals and goods. */
+.call-lines {
+  grid-template-columns: minmax(0, 1fr);
+}
+.board .call-lines .stage {
+  align-items: flex-start;
+  white-space: normal;
+}
+.board .call-lines .stage .icon {
+  flex: none;
+  height: 1lh;
 }

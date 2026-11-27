@@ -475,10 +475,11 @@ class FollowUpOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    reason: Literal["mood_not_good"]
+    reason: Literal["mood_not_good", "volunteer_concern"]
     created_at: datetime
     done_at: datetime | None
     note: str | None  # what the senior said on the call, as staff wrote it
+    detail: str | None  # volunteer_concern: what the volunteer found, in their words
 
 
 class FollowUpDoneIn(BaseModel):

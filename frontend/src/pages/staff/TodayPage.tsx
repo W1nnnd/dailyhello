@@ -84,10 +84,20 @@ function stageCell(r: TodayRow): ReactNode {
   if (call === null) return stage(r);
   const callLine =
     call.done_at === null ? (
-      <span className="stage stage-call">
-        <IconPhone />
-        Not feeling well. Call them
-      </span>
+      call.reason === "volunteer_concern" ? (
+        <span className="call-lines">
+          <span className="stage stage-call">
+            <IconPhone />
+            Volunteer has a concern. Call them
+          </span>
+          {call.detail && <span className="call-detail">{call.detail}</span>}
+        </span>
+      ) : (
+        <span className="stage stage-call">
+          <IconPhone />
+          Not feeling well. Call them
+        </span>
+      )
     ) : (
       <span className="called">
         <span className="stage stage-called" id={`called-${call.id}`} tabIndex={-1}>

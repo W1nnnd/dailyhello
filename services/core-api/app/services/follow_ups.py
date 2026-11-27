@@ -1,4 +1,5 @@
-"""Staff call-backs: a senior who says at their own check-in that they do not feel well is called that day.
+"""Staff call-backs, called that day: a senior who says at their own check-in that they do not feel well, and a senior
+a volunteer could not see, or found unwell, when no case is open for them.
 
 Only staff see these. Nothing here is ever shown to a volunteer, a family member, a donor or the senior."""
 
@@ -13,22 +14,40 @@ from app.errors import Conflict, NotFound
 from app.models import FollowUp, Senior, User
 
 MOOD_NOT_GOOD = "mood_not_good"
+VOLUNTEER_CONCERN = "volunteer_concern"
 
 
-def open_for_mood(session: Session, senior: Senior, now: datetime, day: date) -> None:
-    """Inside the check-in's transaction, which already holds the senior's lock. At most one per senior and day."""
+def _open(session: Session, senior: Senior, actor_id: int, reason: str, now: datetime, day: date,
+          detail: str | None = None) -> None:
+    """Inside the caller's transaction, which already holds the senior's lock. At most one per senior, day and reason."""
     created = session.execute(insert(FollowUp).values(centre_id=senior.user.centre_id, senior_id=senior.user_id,
-                                                      day=day, reason=MOOD_NOT_GOOD, created_at=now)
+                                                      day=day, reason=reason, created_at=now, detail=detail)
                               .on_conflict_do_nothing(constraint="uq_follow_ups_senior_day_reason")
                               .returning(FollowUp.id)).scalar()
     if created is not None:
-        record_audit(session, actor_id=senior.user_id, centre_id=senior.user.centre_id, action="follow_up.created",
-                     entity_type="follow_up", entity_id=created, at=now, detail={"reason": MOOD_NOT_GOOD})
+        record_audit(session, actor_id=actor_id, centre_id=senior.user.centre_id, action="follow_up.created",
+                     entity_type="follow_up", entity_id=created, at=now, detail={"reason": reason})
+
+
+def open_for_mood(session: Session, senior: Senior, now: datetime, day: date) -> None:
+    _open(session, senior, senior.user_id, MOOD_NOT_GOOD, now, day)
+
+
+def open_for_volunteer(session: Session, senior: Senior, volunteer: User, words: str, now: datetime,
+                       day: date) -> None:
+    _open(session, senior, volunteer.id, VOLUNTEER_CONCERN, now, day, detail=words)
 
 
 def todays_follow_ups(session: Session, senior_ids: list[int], day: date) -> dict[int, FollowUp]:
-    return {f.senior_id: f for f in session.scalars(select(FollowUp).where(FollowUp.senior_id.in_(senior_ids),
-                                                                          FollowUp.day == day))}
+    """The one call-back the board shows per senior: an open one first (the earliest), else the latest done one.
+    When the first is marked called, the next open one shows."""
+    shown: dict[int, FollowUp] = {}
+    for f in session.scalars(select(FollowUp).where(FollowUp.senior_id.in_(senior_ids), FollowUp.day == day)
+                             .order_by(FollowUp.created_at, FollowUp.id)):
+        current = shown.get(f.senior_id)
+        if current is None or (current.done_at is not None and (f.done_at is None or f.done_at > current.done_at)):
+            shown[f.senior_id] = f
+    return shown
 
 
 def get_for_staff(session: Session, follow_up_id: int, user: User) -> FollowUp:

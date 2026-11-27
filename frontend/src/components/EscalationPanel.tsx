@@ -109,8 +109,9 @@ export function timeline(
         at: v.completed_at,
         text: v.seen_well
           ? `${name} saw them and they are well`
-          : `${name} did not see them, or they were not well`,
-        note: v.note,
+          : `${name} visited: did not see them, or they were not well`,
+        // The volunteer's own words, quoted
+        note: v.seen_well || !v.note ? v.note : `“${v.note}”`,
       });
     } else if (v.status === "failed" && v.completed_at) {
       steps.push({
