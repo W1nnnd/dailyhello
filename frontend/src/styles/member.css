@@ -610,22 +610,22 @@
 .away-dates-title {
   font-size: var(--font-size-heading-5);
 }
-/* Periods in one bordered list: each row its dates and reason, then the state and its one action */
+/* Periods as hairline rows, the list style of the record's family contacts: each row its dates and reason, then
+   the state and its one action */
 .away-list {
   display: grid;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-md);
   list-style: none;
 }
 .away-row {
   display: grid;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-hairline-soft);
 }
-.away-row + .away-row {
-  border-top: 1px solid var(--color-hairline-soft);
+.away-row:first-child {
+  padding-top: 0;
 }
 .away-row-main {
   display: flex;
@@ -658,6 +658,14 @@
 .away-row-ask {
   display: grid;
   gap: var(--space-sm);
+}
+/* A question in words: the neutral tint, never the alert tints */
+.away-confirm-std {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-away-bg);
+  color: var(--color-ink);
+  font-weight: 600;
 }
 .away-empty {
   display: grid;

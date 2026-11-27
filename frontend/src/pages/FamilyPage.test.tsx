@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
@@ -43,6 +43,11 @@ function senior(
 
 const ALL_WELL = senior("CHECKED_IN", null, "2026-11-30T23:42:00Z");
 const ALERTED = senior("FAMILY_ALERTED", 77);
+
+/** A native date field set the way a picker sets it: the whole value at once. */
+function setDate(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+}
 
 /** The family signed in; the centre's clock and the senior's away dates answer unless a test says otherwise. */
 function familyApi(routes: Record<string, unknown>) {
@@ -324,7 +329,7 @@ test("away dates: adding opens the fields in the card and saves them with the ch
   const first = card.getByLabelText("First day away");
   expect(first).toHaveValue("2026-12-01");
   expect(first).toHaveFocus();
-  await userEvent.type(card.getByLabelText("Last day away"), "2026-12-04");
+  setDate(card.getByLabelText("Last day away"), "2026-12-04");
   await userEvent.selectOptions(card.getByLabelText("Reason (optional)"), "Travelling");
   expect(card.getByRole("button", { name: "Save away dates" })).toHaveClass("btn-primary");
   await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
@@ -341,7 +346,7 @@ test("away dates: a refused range is said beside the last day, and Cancel closes
   const api = awayApi({ "POST /api/seniors/211/absences": reply(422, { error: "too_long", message: "refused" }) });
   const card = await awayCard();
   await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
-  await userEvent.type(card.getByLabelText("Last day away"), "2027-03-01");
+  setDate(card.getByLabelText("Last day away"), "2027-03-01");
   await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
   const last = card.getByLabelText("Last day away");
   await waitFor(() => expect(last).toHaveAccessibleDescription("Choose 60 days or fewer"));
@@ -393,7 +398,7 @@ test("away dates: a period that overlaps a saved one is refused in words beside 
   awayApi({ "POST /api/seniors/211/absences": reply(409, { error: "overlaps", message: "refused" }) });
   const card = await awayCard();
   await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
-  await userEvent.type(card.getByLabelText("Last day away"), "2026-12-04");
+  setDate(card.getByLabelText("Last day away"), "2026-12-04");
   await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
   const last = card.getByLabelText("Last day away");
   await waitFor(() => expect(last).toHaveAccessibleDescription("These dates overlap an away period that is already saved"));
@@ -415,4 +420,46 @@ test("away dates: Save is the primary unless the missed check-in question is sho
   expect(card.getByRole("button", { name: "Save away dates" })).not.toHaveClass("btn-primary");
   const primaries = main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"));
   expect(primaries.map((b) => b.textContent)).toEqual(["I reached them, they're OK"]);
+});
+
+test("away dates: beside the missed check-in question, a row's confirmation is not primary either", async () => {
+  awayApi({ "GET /api/family/seniors": [ALERTED], "GET /api/seniors/211/absences": [LATER] });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Remove: 20 Dec to 2 Jan 2027" }));
+  expect(card.getByRole("button", { name: "Yes, remove" })).toHaveClass("btn-secondary");
+  const primaries = main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"));
+  expect(primaries.map((b) => b.textContent)).toEqual(["I reached them, they're OK"]);
+});
+
+test("away dates: the last day starts as the first and follows it when the first is moved past it", async () => {
+  awayApi();
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  expect(card.getByLabelText("Last day away")).toHaveValue("2026-12-01");
+  setDate(card.getByLabelText("First day away"), "2026-12-06");
+  expect(card.getByLabelText("Last day away")).toHaveValue("2026-12-06");
+});
+
+test("away dates: an away day from today waits for the reply to today's missed check-in", async () => {
+  awayApi({ "POST /api/seniors/211/absences": reply(409, { error: "case_open", message: "refused" }) });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  await userEvent.click(card.getByRole("button", { name: "Save away dates" }));
+  const first = card.getByLabelText("First day away");
+  await waitFor(() => expect(first).toHaveAccessibleDescription("Reply to today's missed check-in first"));
+  expect(first).toHaveFocus();
+});
+
+test("away dates: with two seniors each card names whose dates they are", async () => {
+  const second = { ...ALL_WELL, senior_id: 212, name: "Lim Ah Kow" };
+  awayApi({ "GET /api/family/seniors": [ALL_WELL, second], "GET /api/seniors/212/absences": [] });
+  renderAt("/family");
+  expect(await main().findByRole("heading", { name: "Away dates for Lim Boon Huat" })).toBeInTheDocument();
+  expect(await main().findByRole("heading", { name: "Away dates for Lim Ah Kow" })).toBeInTheDocument();
+});
+
+test("away dates: with one senior the heading is just Away dates", async () => {
+  awayApi();
+  const card = await awayCard();
+  expect(card.getByRole("heading", { name: "Away dates" })).toBeInTheDocument();
 });

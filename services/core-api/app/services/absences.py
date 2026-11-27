@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain.checkins import validate_absence
 from app.errors import Conflict, NotFound
-from app.models import Absence, Senior, User
+from app.models import Absence, Escalation, Senior, User
 from app.schemas import AbsenceIn, AbsenceOut
 from app.sgt import sgt_day
 
@@ -29,12 +29,19 @@ def _audit(session: Session, actor: User, senior: Senior, action: str, absence: 
 
 
 def add_absence(session: Session, actor: User, senior: Senior, data: AbsenceIn, now: datetime) -> AbsenceOut:
-    """A period may not share a day with one already saved that has not ended. A case already open today is left
-    alone: staff close it."""
+    """A period may not share a day with one already saved that has not ended. One from today waits while today's
+    case is open: an away day would hide the alert, so the case is closed first (a late check-in, the family's
+    reply, or staff)."""
     today = sgt_day(now)
     validate_absence(data.start_day, data.end_day, today)
-    # The per-senior lock the check-in and the tick take: two requests at once cannot both pass the overlap check.
+    # The per-senior lock the check-in and the tick take: two requests at once cannot both pass these checks, and the
+    # tick cannot open today's case between the check and the insert.
     session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id).with_for_update()).first()
+    if data.start_day == today and session.scalars(select(Escalation.id).where(
+            Escalation.senior_id == senior.user_id, Escalation.day == today,
+            Escalation.closed_at.is_(None))).first() is not None:
+        session.rollback()
+        raise Conflict("case_open", "Today's missed check-in is still open. Close it first")
     if session.scalars(select(Absence.id).where(Absence.senior_id == senior.user_id, Absence.end_day >= today,
                                                 Absence.start_day <= data.end_day,
                                                 Absence.end_day >= data.start_day)).first() is not None:

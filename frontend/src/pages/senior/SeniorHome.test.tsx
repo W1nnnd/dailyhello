@@ -252,6 +252,8 @@ test("while away today the home does not ask for a check-in, and says why", asyn
   expect(main().queryByRole("button", { name: "I don't feel well" })).not.toBeInTheDocument();
   expect(main().getByRole("link", { name: "Order lunch" })).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "I am back" })).toBeInTheDocument();
+  // a later trip can still be added while away
+  expect(main().getByRole("link", { name: "I will be away" })).toHaveAttribute("href", "/senior/away");
 });
 
 test("'I am back' asks first in words, then ends the period today", async () => {
@@ -268,6 +270,7 @@ test("'I am back' asks first in words, then ends the period today", async () => 
   await userEvent.click(await main().findByRole("button", { name: "I am back" }));
   expect(requestsTo(fetchMock, "DELETE /api/seniors/114/absences/31")).toHaveLength(0);
   expect(main().getByText("Check-ins start again tomorrow")).toBeInTheDocument();
+  expect(main().queryByText("Check-ins start again the day after")).not.toBeInTheDocument(); // one line, not two
   const yes = main().getByRole("button", { name: "Yes, I am back" });
   expect(yes).toHaveClass("btn-primary");
   expect(main().getByRole("link", { name: "Order dinner" })).not.toHaveClass("btn-primary"); // one primary
@@ -331,4 +334,23 @@ test("away dates that cannot be loaded show the load message", async () => {
   });
   renderAt("/senior");
   expect(await screen.findByRole("alert")).toHaveTextContent("We cannot load your day right now");
+});
+
+test("before check-in the two answers are one group, and 'I will be away' is set apart under its own lead-in", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY });
+  renderAt("/senior");
+  const answers = await main().findByRole("group", { name: "How are you today?" });
+  expect(within(answers).getAllByRole("button").map((b) => b.textContent)).toEqual(["I'm OK", "I don't feel well"]);
+  const away = main().getByRole("link", { name: "I will be away" });
+  expect(answers).not.toContainElement(away);
+  expect(away.closest(".away-offer")).toHaveTextContent("Going away for a day or more?");
+});
+
+test("after check-in 'I will be away' is set apart from the day's actions", async () => {
+  signedInAsSenior("08:40", { "GET /api/me/today": CHECKED_IN });
+  renderAt("/senior");
+  const away = await main().findByRole("link", { name: "I will be away" });
+  const order = main().getByRole("link", { name: "Order lunch" });
+  expect(order.parentElement).not.toContainElement(away);
+  expect(away.closest(".away-offer")).toHaveTextContent("Going away for a day or more?");
 });

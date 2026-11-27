@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { AbsenceIn, AbsenceOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, todayOn } from "../awayDates";
+import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, todayOn, withFirstDay } from "../awayDates";
 import { IconBack, IconCheck, SeniorPage, useCentreClock } from "./shared";
 
 const LABEL: Record<AwayField, string> = { start_day: "First day away", end_day: "Last day away" };
@@ -27,10 +27,15 @@ export default function AwayPage() {
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<AwayField | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // A new page: the focus starts on its heading, so a screen reader reads where the senior is (the browser would
+  // otherwise leave it on <body> after the link from the home).
+  useEffect(() => headingRef.current?.focus(), []);
 
   // The first day starts as today on the centre's clock, once the clock is known.
   useEffect(() => {
-    if (clock !== undefined) setDates((d) => d ?? { start_day: todayOn(clock), end_day: "" });
+    if (clock !== undefined) setDates((d) => d ?? { start_day: todayOn(clock), end_day: todayOn(clock) });
   }, [clock]);
 
   // A refused field takes the focus, so the words beside it are read out next.
@@ -56,7 +61,10 @@ export default function AwayPage() {
       const out = await postJson<AbsenceOut>(absencesPath(user.id), body);
       navigate("/senior", { state: { awaySaved: out.id } });
     } catch (err) {
-      const refusal = awayRefusal(err, "You are already marked away on some of these days");
+      const refusal = awayRefusal(err, {
+        overlaps: "You are already marked away on some of these days",
+        case_open: "Check in first. Then you can add your away dates",
+      });
       if (refusal) {
         setErrors({ [refusal[0]]: refusal[1] });
         setFocusField(refusal[0]);
@@ -74,7 +82,9 @@ export default function AwayPage() {
         Back
       </button>
       <header className="senior-head">
-        <h1>I will be away</h1>
+        <h1 ref={headingRef} className="away-title" tabIndex={-1}>
+          I will be away
+        </h1>
         <p className="sub">We will not ask you to check in on these days</p>
       </header>
       {dates === null ? (
@@ -100,7 +110,11 @@ export default function AwayPage() {
                   value={dates[field]}
                   aria-invalid={errors[field] ? true : undefined}
                   aria-describedby={errors[field] ? `away-${field}-error` : undefined}
-                  onChange={(e) => setDates({ ...dates, [field]: e.target.value })}
+                  onChange={(e) =>
+                    setDates(
+                      field === "start_day" ? withFirstDay(dates, e.target.value) : { ...dates, end_day: e.target.value },
+                    )
+                  }
                 />
                 {errors[field] && (
                   <p id={`away-${field}-error`} className="away-error" role="alert">
@@ -110,7 +124,7 @@ export default function AwayPage() {
               </div>
             ))}
             <div className="away-reasons" role="group" aria-labelledby="away-why">
-              <p id="away-why" className="field-label">
+              <p id="away-why" className="field-label away-why">
                 Why? You can leave this out
               </p>
               <ul className="pick-list">

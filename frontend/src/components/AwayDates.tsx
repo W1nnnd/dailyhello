@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../api/client";
 import type { AbsenceIn, AbsenceOut } from "../api/types";
-import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, periodWords } from "../pages/awayDates";
+import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, periodWords, withFirstDay } from "../pages/awayDates";
 import { errorText } from "./ErrorMessage";
 import { IconAway } from "./icons";
 
@@ -50,6 +50,7 @@ export function AwayList({
   asking,
   onAsk,
   onChanged,
+  quiet = false,
 }: {
   seniorId: number;
   absences: AbsenceOut[];
@@ -57,6 +58,7 @@ export function AwayList({
   asking: number | null;
   onAsk: (id: number | null) => void;
   onChanged: () => Promise<void>;
+  quiet?: boolean; // another action on the screen is the one primary: "Yes" takes the secondary style
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ id: number; text: string } | null>(null);
@@ -126,7 +128,7 @@ export function AwayList({
             </div>
             {asking === a.id && (
               <div className="away-row-ask">
-                <p className="confirm-text">
+                <p className="away-confirm-std">
                   {ending ? "Check-ins start again tomorrow" : "Check-ins will be asked for on these days"}
                 </p>
                 {error?.id === a.id && (
@@ -135,7 +137,12 @@ export function AwayList({
                   </p>
                 )}
                 <div className="form-buttons">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => change(a)}>
+                  <button
+                    type="button"
+                    className={quiet ? "btn btn-secondary" : "btn btn-primary"}
+                    disabled={busy}
+                    onClick={() => change(a)}
+                  >
                     {busy ? "Saving…" : ending ? "Yes, end today" : "Yes, remove"}
                   </button>
                   <button
@@ -169,14 +176,16 @@ export function AwayForm({
   onSaved,
   onCancel,
   quiet = false,
+  refusalWords = {},
 }: {
   seniorId: number;
   today: string;
   onSaved: (a: AbsenceOut) => void;
   onCancel: () => void;
   quiet?: boolean; // another action on the screen is the one primary: Save takes the secondary style
+  refusalWords?: Record<string, string>; // a refusal said in this page's own words, by its code
 }) {
-  const [dates, setDates] = useState<Record<AwayField, string>>({ start_day: today, end_day: "" });
+  const [dates, setDates] = useState<Record<AwayField, string>>({ start_day: today, end_day: today });
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Partial<Record<AwayField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -200,7 +209,7 @@ export function AwayForm({
       const body: AbsenceIn = { ...dates, reason: reason || null };
       onSaved(await postJson<AbsenceOut>(absencesPath(seniorId), body));
     } catch (err) {
-      const refusal = awayRefusal(err);
+      const refusal = awayRefusal(err, refusalWords);
       if (refusal) {
         setErrors({ [refusal[0]]: refusal[1] });
         focus(refusal[0]);
@@ -227,7 +236,11 @@ export function AwayForm({
                 value={dates[field]}
                 aria-invalid={errors[field] ? true : undefined}
                 aria-describedby={errors[field] ? `${id}-error` : undefined}
-                onChange={(e) => setDates({ ...dates, [field]: e.target.value })}
+                onChange={(e) =>
+                  setDates(
+                    field === "start_day" ? withFirstDay(dates, e.target.value) : { ...dates, end_day: e.target.value },
+                  )
+                }
               />
               {errors[field] && (
                 <p className="field-error" id={`${id}-error`} role="alert">

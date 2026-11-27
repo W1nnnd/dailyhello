@@ -255,3 +255,70 @@ def test_two_overlapping_requests_at_once_save_one(settings, clock, hawker, db, 
     app.state.engine.dispose()
     assert codes == [201, 409, 409, 409]
     assert len(db.scalars(select(Absence)).all()) == 1
+
+
+def _case(db):
+    db.expire_all()
+    return db.scalars(select(Escalation)).one()
+
+
+def test_an_absence_from_today_is_refused_while_todays_case_is_open(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())  # 10:00: the family is texted
+    for headers in (senior_h, first_h, staff_h):
+        r = _add(client, senior.user_id, headers, end=TODAY)
+        assert r.status_code == 409 and r.json()["error"] == "case_open", r.text
+    case = _case(db)
+    assert case.closed_at is None and case.centre_alerted_at is None
+    assert _state(client, staff_h, senior.user_id) == "FAMILY_ALERTED"
+
+    clock.advance(minutes=60)  # 11:00: the hour is up, the centre is alerted
+    assert run_tick(db, centre, clock.now()).centre_alerted == 1
+    r = _add(client, senior.user_id, first_h, end="2026-12-02")
+    assert r.status_code == 409 and r.json()["error"] == "case_open"
+    assert _state(client, staff_h, senior.user_id) == "CENTRE_ALERTED"
+    assert db.scalars(select(Absence)).first() is None
+    assert db.scalars(select(AuditEntry).where(AuditEntry.action == "absence.added")).first() is None
+
+
+def test_a_refusal_leaves_the_case_to_run_on_to_the_centre(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())
+    assert _add(client, senior.user_id, first_h, end=TODAY).status_code == 409
+    clock.advance(minutes=60)
+    assert run_tick(db, centre, clock.now()).centre_alerted == 1
+    assert _case(db).centre_alerted_at == clock.now()
+
+
+def test_an_absence_from_today_is_accepted_once_the_family_has_reached_them(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())
+    case = _case(db)
+    assert client.post(f"/api/escalations/{case.id}/family-reply", json={"reply": "reached_ok"},
+                       headers=first_h).status_code == 200
+    assert _add(client, senior.user_id, first_h, end=TODAY).status_code == 201
+
+
+def test_an_absence_from_today_is_accepted_after_a_late_check_in(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())
+    assert client.post("/api/me/checkin", json={"mood": "good"}, headers=senior_h).status_code == 201
+    assert _add(client, senior.user_id, senior_h, end=TODAY).status_code == 201
+
+
+def test_an_absence_from_today_is_accepted_after_staff_close_the_case(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())
+    case = _case(db)
+    assert client.post(f"/api/escalations/{case.id}/close", json={"outcome": "away_unannounced"},
+                       headers=staff_h).status_code == 200
+    assert _add(client, senior.user_id, staff_h, end="2026-12-04").status_code == 201
+
+
+def test_an_absence_from_tomorrow_is_accepted_while_todays_case_is_open(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    run_tick(db, centre, clock.now())
+    assert _add(client, senior.user_id, first_h, start="2026-12-02", end="2026-12-03").status_code == 201
+    case = _case(db)
+    assert case.closed_at is None and case.family_notified_at is not None
+    assert _state(client, staff_h, senior.user_id) == "FAMILY_ALERTED"

@@ -10,20 +10,26 @@ export const AWAY_REASONS = ["In hospital", "Travelling", "Staying with family",
 
 export type AwayField = "start_day" | "end_day";
 
-/** The server's date rules, said beside the field each is about. An overlap is said under the last day, below both
- *  dates; the senior page says it in its own words (`overlapWords`). */
+/** The server's refusals, said beside the field each is about. An overlap is said under the last day, below both
+ *  dates; an open case for today under the first day. Each page may say a refusal in its own words. */
 export const AWAY_REFUSALS: Record<string, [AwayField, string]> = {
   start_in_past: ["start_day", "The first day cannot be in the past"],
   bad_range: ["end_day", "The last day must be on or after the first day"],
   too_long: ["end_day", "Choose 60 days or fewer"],
   overlaps: ["end_day", "These dates overlap an away period that is already saved"],
+  case_open: ["start_day", "Today's missed check-in is still open"],
 };
 
-/** The refusal's field and words, or null for any other failure. */
-export function awayRefusal(err: unknown, overlapWords?: string): [AwayField, string] | null {
-  if (!(err instanceof ApiError)) return null;
-  if (err.error === "overlaps" && overlapWords) return ["end_day", overlapWords];
-  return AWAY_REFUSALS[err.error] ?? null;
+/** The refusal's field and words (`words` replaces the words for a code), or null for any other failure. */
+export function awayRefusal(err: unknown, words: Record<string, string> = {}): [AwayField, string] | null {
+  if (!(err instanceof ApiError) || !AWAY_REFUSALS[err.error]) return null;
+  const [field, text] = AWAY_REFUSALS[err.error];
+  return [field, words[err.error] ?? text];
+}
+
+/** The two dates after the first day moves: the last day is never before it. */
+export function withFirstDay(dates: Record<AwayField, string>, first: string): Record<AwayField, string> {
+  return { start_day: first, end_day: first && dates.end_day && dates.end_day < first ? first : dates.end_day };
 }
 
 export function absencesPath(seniorId: number): string {

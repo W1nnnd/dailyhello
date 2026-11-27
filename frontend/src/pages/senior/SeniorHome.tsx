@@ -175,11 +175,6 @@ export default function SeniorHome() {
   const awayToday = absences.some((a) => a.in_progress);
   // While a removal or "I am back" is being asked about, its "Yes" is the screen's one primary button.
   const primary = confirming === null ? "btn-primary" : "btn-secondary";
-  const awayLink = (
-    <Link to="/senior/away" className="btn btn-secondary btn-block">
-      I will be away
-    </Link>
-  );
   // The period in progress is today's status, at the top; the ones still to come follow the actions.
   const awayCards = (now: boolean) => (
     <AwayStatus
@@ -192,15 +187,28 @@ export default function SeniorHome() {
       removed={!now && removed}
     />
   );
+  // "I will be away" is not an answer to the question above it: it sits apart, a block down, under its own lead-in,
+  // with the periods still to come. It stays while the senior is away, so a later trip can be added.
+  const awayOffer = (
+    <section className="away-offer" aria-label="Away dates">
+      <p className="away-lead">Going away for a day or more?</p>
+      <Link to="/senior/away" className="btn btn-secondary btn-block">
+        I will be away
+      </Link>
+      {awayCards(false)}
+    </section>
+  );
 
   if (!day.checked_in_at && !awayToday) {
     return (
       <SeniorPage>
         <header className="senior-head">
           <h1 className="hello">{greeting}</h1>
-          <p className="sub">How are you today?</p>
+          <p id="checkin-question" className="sub">
+            How are you today?
+          </p>
         </header>
-        <div className="senior-stack">
+        <div className="senior-stack" role="group" aria-labelledby="checkin-question">
           {checkinFailed && (
             <p className="alert" role="alert">
               We could not check you in. Please try again
@@ -222,9 +230,8 @@ export default function SeniorHome() {
           >
             {sending === "not_good" ? "Checking you in…" : "I don't feel well"}
           </button>
-          {awayLink}
         </div>
-        {awayCards(false)}
+        {awayOffer}
       </SeniorPage>
     );
   }
@@ -274,9 +281,8 @@ export default function SeniorHome() {
         <Link to="/senior/items" className="btn btn-secondary btn-block">
           Ask for items
         </Link>
-        {!awayToday && awayLink}
       </div>
-      {awayCards(false)}
+      {awayOffer}
 
       <section className="today" aria-labelledby="today-title">
         <h2 id="today-title">Today</h2>

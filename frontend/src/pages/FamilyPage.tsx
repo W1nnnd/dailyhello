@@ -116,6 +116,7 @@ export default function FamilyPage() {
         sending={sending?.id === s.senior_id ? sending.reply : null}
         onAnswer={(id, reply) => answer(s, id, reply)}
         centreDay={clock === undefined ? null : todayOn(clock)}
+        named={seniors.length > 1}
       />
     ));
   }
@@ -135,12 +136,14 @@ function SeniorCard({
   sending,
   onAnswer,
   centreDay,
+  named,
 }: {
   senior: FamilySeniorOut;
   outcome: Outcome | undefined;
   sending: FamilyReply | null;
   onAnswer: (escalationId: number, reply: FamilyReply) => void;
   centreDay: string | null; // the centre's date, once its clock is known
+  named: boolean; // more than one senior: the away card says whose dates they are
 }) {
   const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
   const openId = senior.open_escalation_id;
@@ -251,7 +254,13 @@ function SeniorCard({
         )}
       </section>
       {centreDay !== null && (
-        <FamilyAway seniorId={senior.senior_id} name={senior.name} today={centreDay} quiet={asking} />
+        <FamilyAway
+          seniorId={senior.senior_id}
+          name={senior.name}
+          named={named}
+          today={centreDay}
+          quiet={asking}
+        />
       )}
     </div>
   );
@@ -261,11 +270,13 @@ function SeniorCard({
 function FamilyAway({
   seniorId,
   name,
+  named,
   today,
   quiet,
 }: {
   seniorId: number;
   name: string;
+  named: boolean;
   today: string;
   quiet: boolean; // the missed check-in question is showing: its answer is the screen's one primary
 }) {
@@ -307,12 +318,14 @@ function FamilyAway({
             setAdding(false);
           }}
           onChanged={load}
+          quiet={quiet}
         />
         {adding ? (
           <AwayForm
             seniorId={seniorId}
             today={today}
             quiet={quiet}
+            refusalWords={{ case_open: "Reply to today's missed check-in first" }}
             onCancel={close}
             onSaved={async () => {
               await load();
@@ -341,9 +354,7 @@ function FamilyAway({
 
   return (
     <section className="card away-dates-card" aria-label={`Away dates for ${name}`}>
-      <h2 className="away-dates-title">
-        Away dates
-      </h2>
+      <h2 className="away-dates-title">{named ? `Away dates for ${name}` : "Away dates"}</h2>
       {body}
     </section>
   );

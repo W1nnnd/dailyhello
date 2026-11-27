@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
@@ -317,9 +317,10 @@ test("away dates: adding saves through the absences routes only, never asking fo
   const away = section("Away dates");
   await userEvent.click(await away.findByRole("button", { name: "Add" }));
   expect(away.getByLabelText("First day away")).toHaveValue("2026-12-01");
-  await userEvent.clear(away.getByLabelText("First day away"));
-  await userEvent.type(away.getByLabelText("First day away"), "2026-12-10");
-  await userEvent.type(away.getByLabelText("Last day away"), "2026-12-12");
+  expect(away.getByLabelText("Last day away")).toHaveValue("2026-12-01");
+  fireEvent.change(away.getByLabelText("First day away"), { target: { value: "2026-12-10" } });
+  expect(away.getByLabelText("Last day away")).toHaveValue("2026-12-10"); // it follows the first day
+  fireEvent.change(away.getByLabelText("Last day away"), { target: { value: "2026-12-12" } });
   await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
 
   expect(await away.findByText(days("10 Dec to 12 Dec"))).toBeInTheDocument();
@@ -370,8 +371,18 @@ test("away dates: a period that overlaps a saved one is refused in words beside 
   await open();
   const away = section("Away dates");
   await userEvent.click(await away.findByRole("button", { name: "Add" }));
-  await userEvent.type(away.getByLabelText("Last day away"), "2026-12-02");
+  fireEvent.change(away.getByLabelText("Last day away"), { target: { value: "2026-12-02" } });
   await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
   const last = away.getByLabelText("Last day away");
   await waitFor(() => expect(last).toHaveAccessibleDescription("These dates overlap an away period that is already saved"));
+});
+
+test("away dates: an away day from today waits until today's case is closed", async () => {
+  recordApi({ "POST /api/seniors/739/absences": reply(409, { error: "case_open", message: "refused" }) });
+  await open();
+  const away = section("Away dates");
+  await userEvent.click(await away.findByRole("button", { name: "Add" }));
+  await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
+  const first = away.getByLabelText("First day away");
+  await waitFor(() => expect(first).toHaveAccessibleDescription("Close today's case first"));
 });

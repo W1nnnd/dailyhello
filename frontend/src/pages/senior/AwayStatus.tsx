@@ -87,7 +87,8 @@ export function AwayStatus({
                     </>
                   )}
                 </h2>
-                <p>{endsToday ? "Check-ins start again tomorrow" : "Check-ins start again the day after"}</p>
+                {/* while "I am back" is asked about, its own line says when check-ins start: one line, not two */}
+                {!asking && <p>{endsToday ? "Check-ins start again tomorrow" : "Check-ins start again the day after"}</p>}
                 {!endsToday &&
                   (asking ? (
                     <div className="away-ask">

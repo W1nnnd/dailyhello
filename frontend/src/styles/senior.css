@@ -403,8 +403,19 @@
 
 /* Away dates on the home: the period in progress in the away tint, one still to come in a plain card. Each card's
    own buttons sit under its words; "I am back" and "Remove" ask first, in words, in the same place. */
+/* "I will be away", set a block apart from the answers or the day's actions, under its own lead-in */
+.away-offer {
+  display: grid;
+  gap: var(--space-md);
+}
+.away-lead {
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-wrap: balance;
+}
 .away-card {
   scroll-margin-top: var(--space-xl);
+  border: 1px solid var(--state-away-bg); /* the same 1px edge as the card to come, so both put icon and title on one line */
 }
 .away-card:focus {
   outline: none;
@@ -438,12 +449,16 @@
   gap: var(--space-md);
   margin-top: var(--space-sm);
 }
+/* A question in words: neutral, never the alert tints. White inside the grey card, grey inside the white one. */
 .away-confirm {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
-  background: var(--state-family-bg);
-  color: var(--color-ink); /* 15:1 on peach */
+  background: var(--state-away-bg);
+  color: var(--color-ink); /* 15.6:1 on the gray tint */
   font-weight: 600;
+}
+.state-away .away-confirm {
+  background: var(--color-canvas);
 }
 .away-actions {
   display: flex;
@@ -499,6 +514,13 @@
 .away-field input[aria-invalid="true"] {
   border-color: var(--error-ink-senior);
 }
+.away-title:focus,
+.away-title:focus-visible {
+  outline: none; /* the focus lands here when the step opens, for screen readers; the heading is not a control */
+}
+.away-why {
+  text-wrap: balance; /* "Why? You can leave this out" never leaves "out" alone on its line */
+}
 .away-reasons {
   display: grid;
   gap: var(--space-xs);
@@ -536,6 +558,15 @@
   .checked-in,
   .away-later {
     padding: var(--space-lg);
+  }
+  /* On a phone a card's buttons stack full width, as on the other senior steps */
+  .away-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .away-actions .btn {
+    width: 100%;
+    white-space: normal;
   }
   .today-row {
     grid-template-columns: auto minmax(0, 1fr);
