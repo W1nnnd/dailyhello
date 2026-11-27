@@ -53,8 +53,9 @@ rebuilds it, and sets the demo clock to 08:00 Singapore time today. It prints th
 Today is nearly empty, so the demo script can run from the start: everyone except Mdm Tan and Mr Lim has already
 checked in (Chen Mei Hua is away in hospital), Mr Goh answered "not good" so there is one call-back for staff, no case is
 open and no meal is ordered. The 28 days before it hold check-ins, past cases, delivered meals and donation stock.
-The secrets in the table are for the demo only; they are written in the seed file
-(`services/core-api/app/seed/demo.py`) and here, nowhere else.
+The secrets in the table are for the demo only. The code has them in one place, the seed file
+(`services/core-api/app/seed/demo.py`); no test or other source file repeats them. They are written out here and
+in the development plan (`docs/开发计划.md`).
 
 ### The demo clock
 
@@ -81,7 +82,8 @@ This sets the language for that Chrome process only; no system setting is change
 ./run_tests.sh
 ```
 
-It builds the images, starts a test database, runs the core-api tests (domain coverage at least 80%) and the
+It builds the images, starts a test database, applies the migrations to an empty database and checks that the
+models match them (`alembic check`), runs the core-api tests (domain coverage at least 80%) and the
 hawker-directory tests, then type-checks, tests and builds the frontend. The last line is `ALL TESTS PASSED`
 when everything passes. Tests run in their own Docker Compose project (`dailyhello-test`), so they never touch
 your local data.
@@ -94,11 +96,28 @@ until at least 28 February 2027 (submission, Q&A and the marking period).
 ### 1. Neon database
 
 1. Create a Neon project in **AWS Asia Pacific (Singapore)**. The region cannot be changed later.
-2. In the Neon console, create a role named exactly `dailyhello_app` (the migrations grant permissions to this name).
-3. Copy two connection strings and change the prefix from `postgresql://` to `postgresql+psycopg://`;
-   keep `?sslmode=require` (and anything else Neon puts after the `?`):
+2. Create the runtime role with SQL, in Neon's **SQL Editor**, signed in as the owner role. Name it exactly
+   `dailyhello_app`: the migrations grant permissions to this name. Choose a password and keep it for step 3.
+
+   ```sql
+   CREATE ROLE dailyhello_app LOGIN PASSWORD '<a password you choose>';
+   GRANT CONNECT ON DATABASE <database> TO dailyhello_app;
+   GRANT USAGE ON SCHEMA public TO dailyhello_app;
+   ```
+
+   `<database>` is the database name in the connection string (Neon's first database is `neondb`).
+
+   Do not create this role with the console's "New role" button. A role made there is a member of
+   `neon_superuser`, which may write every table, so taking UPDATE and DELETE on the audit log away from it would
+   have no effect. A role made with `CREATE ROLE` has only what it is granted. Nothing else is granted by hand: as
+   on a local database, the first migration gives `dailyhello_app` read and write on the tables and their sequences
+   (also for tables added later) and then takes UPDATE, DELETE and TRUNCATE on `audit_entries` away from it. The two
+   `GRANT` lines above are PostgreSQL's defaults, written out so the setup does not depend on them.
+3. Two connection strings go to Render. Take the owner's from the Neon console, change its prefix from
+   `postgresql://` to `postgresql+psycopg://` and keep `?sslmode=require` (and anything else Neon puts after the `?`):
    - the owner role (for example `neondb_owner`) → `DATABASE_OWNER_URL`
-   - `dailyhello_app` → `DATABASE_URL`
+   - the same string with the user and password replaced by `dailyhello_app` and the password from step 2 →
+     `DATABASE_URL`
 
 Render's own free PostgreSQL is not used: it expires 30 days after creation.
 
@@ -156,6 +175,19 @@ curl https://dailyhello-hawker-directory.onrender.com/health
 
 Both return `{"status":"ok"}`. Then open the frontend URL and sign in as `staff@example.com`.
 
+Check once that the audit log is protected on the deployed database: connect as the runtime role and try to change
+it. Use the `dailyhello_app` connection string with the plain `postgresql://` prefix:
+
+```bash
+psql "postgresql://dailyhello_app:<password>@<host>/<database>?sslmode=require" -c "UPDATE audit_entries SET action = action WHERE false"
+```
+
+It must answer `ERROR:  permission denied for table audit_entries`. (The statement would change no row even if it
+were allowed.) If it answers `UPDATE 0` instead, the role has more rights than it should: it was probably created in
+the console. Drop it, create it again with the SQL under "1. Neon database", and then run, as the owner, the grant
+and revoke statements at the end of `upgrade()` in the first migration
+(`services/core-api/migrations/versions/0001_accounts.py`): a migration that has already run is not run again.
+
 Free services sleep after 15 minutes without traffic; the first request after that can take up to a minute.
 Render counts free instance hours per workspace, so they are shared with any other free service in the same
 workspace (for example another coursework project).
@@ -170,7 +202,7 @@ Two GitHub Actions workflows call core-api with the `X-Service-Token` header:
 
 | Workflow | File | When (UTC) | Singapore time | What it does |
 |---|---|---|---|---|
-| Tick | `.github/workflows/tick.yml` | `*/10 0-7 * * *` | every 10 minutes, 08:00 to 15:59 | `POST /api/internal/tick`: tells family about a missed check-in, alerts the centre when family has not replied in 60 minutes, voids stale pledges |
+| Tick | `.github/workflows/tick.yml` | `*/10 0-7 * * *` | every 10 minutes, 08:00 to 15:59 | `POST /api/internal/tick`: tells family about a missed check-in, alerts the centre when family has not replied in 60 minutes, opens a case for a missed check-in of the last three days that no run reached, voids stale pledges |
 | Reset demo data | `.github/workflows/reset-demo.yml` | `55 23 * * *` | 07:55 every day | `POST /api/internal/reset-demo`: rebuilds the demo centre with its clock at 08:00 |
 
 So each morning the demo starts again at 08:00 with only Mdm Tan and Mr Lim still to check in, and a visitor during
@@ -183,7 +215,14 @@ service awake all day.
 
 Limits:
 
-- A check-in missed outside 08:00 to 16:00 Singapore time is not escalated until the next morning's first run.
+- A check-in window that ends after the last run of the day (15:50 Singapore time) gets no alert that day, and
+  neither does any missed check-in on a day the scheduler does not run. The next run, normally 08:00 the next
+  morning, opens that day's case and alerts the centre directly, naming the day; the family is not asked a day late.
+  The case shows on the board as "Open from an earlier day". A run looks back three days, so a missed check-in is
+  dropped only if no tick runs for more than three days after it.
+- A family that is asked in the last hour of the tick's day (a window ending between 14:50 and 15:50) and does not
+  reply is not followed by the centre's alert message that day: no run is left to send it. The case stays open and
+  is on the next morning's board as "Open from an earlier day".
 - GitHub may start scheduled runs several minutes late. The tick is safe to run late or twice: a case never gets a
   second family message or a second centre alert.
 - In a public repository, GitHub turns off scheduled workflows when the repository has had no activity for 60 days.
@@ -213,3 +252,7 @@ off and remove the reset workflow.
 - Text messages are simulated (see the Outbox).
 - A senior's SVY21 coordinates are typed in by hand, from OneMap.
 - The scheduled tick runs only from 08:00 to 16:00 Singapore time (see above).
+- A family contact cannot be removed or replaced once added. A contact linked by mistake keeps seeing that senior's
+  check-ins until the link is deleted in the database.
+- The activity log shows the latest 200 entries only, and cannot be filtered by senior or by action. A centre with
+  many seniors fills that in less than a day.
