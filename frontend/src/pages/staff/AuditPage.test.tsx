@@ -54,6 +54,22 @@ test("action codes become plain sentences", () => {
   );
 });
 
+test("a case opened for an earlier day names that day; one opened on its own day does not", () => {
+  // The tick found, at 08:05 on 1 Dec, that 30 Nov's missed check-in had never been followed up
+  const late = { entity_type: "escalation", actor_name: null, at: "2026-12-01T00:05:00Z" };
+  expect(auditSentence(entry("escalation.opened", { ...late, detail: { senior_id: 739, day: "2026-11-30" } }))).toBe(
+    "Opened a case: Lim Boon Huat had not checked in on 30 Nov",
+  );
+  expect(auditSentence(entry("escalation.centre_alerted", { ...late, detail: { day: "2026-11-30" } }))).toBe(
+    "Alerted the centre: Lim Boon Huat did not check in on 30 Nov",
+  );
+  const sameDay = { entity_type: "escalation", actor_name: null, at: "2026-12-01T02:00:00Z" };
+  expect(auditSentence(entry("escalation.opened", { ...sameDay, detail: { senior_id: 739, day: "2026-12-01" } }))).toBe(
+    "Opened a case: Lim Boon Huat had not checked in",
+  );
+  expect(auditSentence(entry("escalation.centre_alerted", sameDay))).toBe("Alerted the centre: no word from Lim Boon Huat");
+});
+
 test("away periods read in plain words, with their days and reason", () => {
   const days = { start_day: "2026-11-26", end_day: "2026-12-03" };
   expect(auditSentence(entry("absence.added", { subject: "Chen Mei Hua", detail: { ...days, reason: "In hospital" } }))).toBe(

@@ -1,6 +1,8 @@
 """A task finished with "No. I did not see them, or they were not well" when the senior has no open case today gives
 staff a call-back on the today board, with the volunteer's words. With an open case, the case already asks for staff."""
 
+from datetime import timedelta
+
 from sqlalchemy import select
 
 from app.models import AuditEntry, Escalation, FollowUp, Task
@@ -159,6 +161,8 @@ def test_the_mood_item_is_offered_before_a_concern_waiting_on_an_earlier_case(cl
     """Fix round 3: the row's main call-back is the mood item before the concern, whichever came first."""
     centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
     vol, vol_h = make_volunteer(db, centre)
+    senior.user.created_at -= timedelta(days=1)  # enrolled before yesterday's window
+    db.commit()
     clock.advance(days=-1)
     escalation = open_escalation(db, centre, clock)  # yesterday's case, still open
     r = client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": vol.id}, headers=staff_h)

@@ -69,7 +69,7 @@ def test_moving_the_demo_clock_runs_the_tick_for_that_centre(client, db, clock):
     assert escalation.centre_alerted_at - clock.now() == timedelta(hours=3, minutes=1)
     assert [m.body for m in messages(db, staff, "in_app")][-1].startswith("Mdm Tan has not checked in today")
     # Nothing is left for the scheduled tick, and it never sends a second notice.
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0, "pledges_voided": 0}
+    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0, "pledges_voided": 0, "failed": 0}
     assert len(messages(db, family, "sms")) == 1
 
 
@@ -147,7 +147,7 @@ def test_tick_uses_real_time_for_a_real_centre_beside_a_demo_one(client, db, clo
     scene(db)
     clock.advance(hours=-2)
     set_clock(client, staff_h, clock.now() + timedelta(hours=2))  # the demo centre ticks here
-    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0, "pledges_voided": 0}
+    assert client.post("/api/internal/tick", headers=TICK).json() == {"family_notified": 0, "centre_alerted": 0, "pledges_voided": 0, "failed": 0}
     db.expire_all()
     escalation = db.scalars(select(Escalation)).one()  # only the demo centre's senior escalated
     assert escalation.senior_id == demo_senior.user_id

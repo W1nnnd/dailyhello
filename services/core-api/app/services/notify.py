@@ -1,6 +1,6 @@
-"""Messages and the two escalation notices. Everything here only adds to the session; the caller commits."""
+"""Messages and the escalation notices. Everything here only adds to the session; the caller commits."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -37,6 +37,17 @@ def notify_family(session: Session, escalation: Escalation, senior: Senior, now:
     return True
 
 
+def _tell_centre(session: Session, escalation: Escalation, senior: Senior, body: str, now: datetime,
+                 detail: dict | None = None) -> None:
+    centre_id = senior.user.centre_id
+    for staff_id in session.scalars(select(User.id).where(User.centre_id == centre_id, User.role == "staff")
+                                   .order_by(User.id)):
+        send_message(session, staff_id, "in_app", body, now)
+    escalation.centre_alerted_at = now
+    record_audit(session, actor_id=None, centre_id=centre_id, action="escalation.centre_alerted",
+                 entity_type="escalation", entity_id=escalation.id, at=now, detail=detail)
+
+
 def alert_centre(session: Session, escalation: Escalation, senior: Senior, now: datetime) -> bool:
     """Tell every staff user of the centre, once. Shared by the tick and the family's "not reached" reply."""
     if escalation.centre_alerted_at is not None:
@@ -46,11 +57,14 @@ def alert_centre(session: Session, escalation: Escalation, senior: Senior, now: 
         body = f"{name} has not checked in today and their family has not confirmed they are safe. Please follow up."
     else:
         body = f"{name} has not checked in today and has no family contact. Please follow up."
-    centre_id = senior.user.centre_id
-    for staff_id in session.scalars(select(User.id).where(User.centre_id == centre_id, User.role == "staff")
-                                   .order_by(User.id)):
-        send_message(session, staff_id, "in_app", body, now)
-    escalation.centre_alerted_at = now
-    record_audit(session, actor_id=None, centre_id=centre_id, action="escalation.centre_alerted",
-                 entity_type="escalation", entity_id=escalation.id, at=now)
+    _tell_centre(session, escalation, senior, body, now)
     return True
+
+
+def alert_centre_for_earlier_day(session: Session, escalation: Escalation, senior: Senior, day: date,
+                                 now: datetime) -> None:
+    """The notice for a missed check-in found a day or more late (the tick did not run in time): the centre is told
+    directly, and both the notice and the log entry name the day."""
+    body = (f"{senior.user.name} did not check in on {day:%a} {day.day} {day:%b} and no one was alerted that day. "
+            "Please follow up.")
+    _tell_centre(session, escalation, senior, body, now, detail={"day": day.isoformat()})

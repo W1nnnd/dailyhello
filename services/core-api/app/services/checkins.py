@@ -1,5 +1,6 @@
 """Check-ins, escalations and the tick. Day states come from app.domain.checkins; this module loads the data."""
 
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -11,15 +12,18 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.centre_clock import centre_now
 from app.clock import Clock
-from app.domain.checkins import DaySnapshot, TickAction, day_state, tick_actions
+from app.domain.checkins import (SETTLE_DAYS_BACK, DaySnapshot, TickAction, day_state, earlier_day_missed,
+                                 tick_actions)
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
 from app.schemas import FamilyDayOut, FamilySeniorOut
 from app.security.access import family_senior_ids
 from app.services.donations import void_stale_pledges
 from app.services.follow_ups import open_for_mood
-from app.services.notify import alert_centre, notify_family, send_message
+from app.services.notify import alert_centre, alert_centre_for_earlier_day, notify_family, send_message
 from app.sgt import sgt_datetime, sgt_day
+
+logger = logging.getLogger(__name__)
 
 STAFF_OUTCOMES = ("ok_forgot", "volunteer_seen_well", "unwell_referred", "away_unannounced",
                   "unreachable_emergency")
@@ -31,11 +35,13 @@ class TickReport:
     family_notified: int = 0
     centre_alerted: int = 0
     pledges_voided: int = 0
+    failed: int = 0  # seniors whose turn raised an error: rolled back, logged, and tried again by the next tick
 
     def add(self, other: "TickReport") -> None:
         self.family_notified += other.family_notified
         self.centre_alerted += other.centre_alerted
         self.pledges_voided += other.pledges_voided
+        self.failed += other.failed
 
 
 def make_snapshot(senior: Senior, day: date, *, checkin: Checkin | None, away: bool, has_family: bool,
@@ -47,7 +53,8 @@ def make_snapshot(senior: Senior, day: date, *, checkin: Checkin | None, away: b
         family_reply=escalation.family_reply if escalation else None,
         family_reply_at=escalation.family_reply_at if escalation else None,
         closed_at=escalation.closed_at if escalation else None,
-        centre_alerted_at=escalation.centre_alerted_at if escalation else None)
+        centre_alerted_at=escalation.centre_alerted_at if escalation else None,
+        enrolled_at=senior.user.created_at)
 
 
 def _load_snapshot(session: Session, senior: Senior, day: date) -> tuple[DaySnapshot, Escalation | None]:
@@ -197,6 +204,52 @@ def close_escalation(session: Session, escalation: Escalation, staff: User, outc
 
 # --- tick ---------------------------------------------------------------------------------------------------------
 
+def _unsettled_earlier_days(session: Session, senior: Senior, today: date) -> list[date]:
+    """The days before today, oldest first, that the tick never reached (see `earlier_day_missed`)."""
+    first, last = today - timedelta(days=SETTLE_DAYS_BACK), today - timedelta(days=1)
+    sid = senior.user_id
+    checked = set(session.scalars(select(Checkin.day).where(Checkin.senior_id == sid, Checkin.day >= first,
+                                                            Checkin.day <= last)))
+    cases = set(session.scalars(select(Escalation.day).where(Escalation.senior_id == sid, Escalation.day >= first,
+                                                             Escalation.day <= last)))
+    absences = session.execute(select(Absence.start_day, Absence.end_day).where(
+        Absence.senior_id == sid, Absence.start_day <= last, Absence.end_day >= first)).all()
+    return [day for day in (first + timedelta(days=n) for n in range(SETTLE_DAYS_BACK))
+            if earlier_day_missed(checked_in=day in checked, away=any(a <= day <= b for a, b in absences),
+                                  has_case=day in cases, enrolled_at=senior.user.created_at,
+                                  window_end=sgt_datetime(day, senior.checkin_end))]
+
+
+def _settle_earlier_days(session: Session, senior: Senior, now: datetime) -> int:
+    """Open a case, with the centre alerted directly, for each recent day whose missed check-in no tick caught: the
+    scheduler was down, or the window ended after its last run of the day. Returns how many cases it opened.
+
+    Safe to run twice: the days are read again under the senior's lock, and a day that has a case is skipped."""
+    today = sgt_day(now)
+    if not _unsettled_earlier_days(session, senior, today):
+        session.rollback()
+        return 0
+    if session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id)
+                       .with_for_update(skip_locked=True)).first() is None:
+        session.rollback()  # a check-in or another tick holds the lock: leave this senior to the next tick
+        return 0
+    opened = 0
+    for day in _unsettled_earlier_days(session, senior, today):
+        escalation_id = session.execute(insert(Escalation).values(senior_id=senior.user_id, day=day, opened_at=now)
+                                        .on_conflict_do_nothing(constraint="uq_escalations_senior_day")
+                                        .returning(Escalation.id)).scalar()
+        if escalation_id is None:
+            continue
+        escalation = session.get(Escalation, escalation_id)
+        record_audit(session, actor_id=None, centre_id=senior.user.centre_id, action="escalation.opened",
+                     entity_type="escalation", entity_id=escalation.id, at=now,
+                     detail={"senior_id": senior.user_id, "day": day.isoformat()})
+        alert_centre_for_earlier_day(session, escalation, senior, day, now)
+        opened += 1
+    session.commit()
+    return opened
+
+
 def _tick_senior(session: Session, senior: Senior, now: datetime) -> TickReport:
     report = TickReport()
     day = sgt_day(now)
@@ -241,13 +294,25 @@ def _tick_senior(session: Session, senior: Senior, now: datetime) -> TickReport:
 
 
 def run_tick(session: Session, centre: Centre, now: datetime) -> TickReport:
-    """Evaluate today for every senior of the centre and send the notices that are due, then void the centre's
-    stale pledges. Safe to run twice."""
+    """For every senior of the centre: settle the earlier days no tick reached, then evaluate today and send the
+    notices that are due. Then void the centre's stale pledges. Safe to run twice.
+
+    Each senior is their own transaction: one that fails is rolled back, logged and counted, and the seniors after
+    it are still handled."""
     report = TickReport()
-    seniors = list(session.scalars(select(Senior).join(User, User.id == Senior.user_id)
-                                   .where(User.centre_id == centre.id).order_by(Senior.user_id)))
-    for senior in seniors:
-        report.add(_tick_senior(session, senior, now))
+    senior_ids = list(session.scalars(select(Senior.user_id).join(User, User.id == Senior.user_id)
+                                      .where(User.centre_id == centre.id).order_by(Senior.user_id)))
+    for senior_id in senior_ids:
+        try:
+            senior = session.get(Senior, senior_id)
+            if senior is None:  # removed since the list was read (a demo reset)
+                continue
+            report.centre_alerted += _settle_earlier_days(session, senior, now)
+            report.add(_tick_senior(session, senior, now))
+        except Exception:
+            session.rollback()
+            logger.exception("tick: senior %s failed and is left to the next tick", senior_id)  # the id, no name
+            report.failed += 1
     report.pledges_voided = void_stale_pledges(session, centre.id, now)
     return report
 

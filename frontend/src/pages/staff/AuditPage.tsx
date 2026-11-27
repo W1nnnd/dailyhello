@@ -5,7 +5,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { AuditOut, Outcome } from "../../api/types";
-import { awayDays, formatSgt, formatSgtTime, sgtDate } from "../../utils/time";
+import { awayDays, dayParts, formatSgt, formatSgtTime, sgtDate } from "../../utils/time";
 import { EmptyState, LoadFailed, outcomeWords } from "./shared";
 
 const PAGE = 50;
@@ -37,6 +37,13 @@ function changedWhat(detail: Record<string, unknown>): string {
 function awayFor(e: AuditOut): string {
   const { start_day: start, end_day: end } = e.detail;
   return typeof start === "string" && typeof end === "string" ? awayDays(start, end, sgtDate(e.at)) : "";
+}
+
+/** " on 30 Nov" when the entry is about an earlier day than the one it was written on: a missed check-in the
+ *  scheduled check reached a day or more late. Empty for an entry about its own day. */
+function onEarlierDay(e: AuditOut): string {
+  const day = e.detail.day;
+  return typeof day === "string" && day !== sgtDate(e.at) ? ` on ${dayParts(day).short}` : "";
 }
 
 const KIND_WORDS: Record<string, string> = { visit: "a home visit", meal: "a meal delivery", goods: "a goods delivery" };
@@ -74,7 +81,7 @@ export function auditSentence(e: AuditOut): string {
       if (d.source === "volunteer") return `Saw ${who} on a visit, which counts as a check-in`;
       return `Recorded a check-in for ${who}`;
     case "escalation.opened":
-      return `Opened a case: ${who} had not checked in`;
+      return `Opened a case: ${who} had not checked in${onEarlierDay(e)}`;
     case "escalation.family_notified":
       return `Texted ${who}'s family`;
     case "escalation.family_reply":
@@ -82,7 +89,9 @@ export function auditSentence(e: AuditOut): string {
         ? `Replied: reached ${who} and they are safe`
         : `Replied: could not reach ${who}`;
     case "escalation.centre_alerted":
-      return `Alerted the centre: no word from ${who}`;
+      return onEarlierDay(e)
+        ? `Alerted the centre: ${who} did not check in${onEarlierDay(e)}`
+        : `Alerted the centre: no word from ${who}`;
     case "escalation.closed":
       return text("outcome") ? `Closed a case: ${outcomeWords(text("outcome") as Outcome)}` : "Closed a case";
     case "task.created":

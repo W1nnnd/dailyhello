@@ -139,6 +139,20 @@ def test_seed_today_only_tan_and_lim_are_still_to_check_in(owner_session):
     assert [e.senior_id for e in s.scalars(select(Escalation).where(Escalation.day == today))] == [lim.id]
 
 
+def test_seed_first_tick_of_the_morning_opens_no_case_and_sends_no_message(owner_session):
+    """The tick also settles earlier days it never reached: the seeded history must leave it nothing to settle."""
+    s = owner_session
+    centre = _demo(s)
+    count = lambda model: s.scalar(select(func.count(model.id)))
+    before = {model: count(model) for model in (Escalation, Message, AuditEntry, FollowUp)}
+    report = run_tick(s, centre, DEMO_NOW + timedelta(minutes=5))  # 08:05
+    assert (report.family_notified, report.centre_alerted, report.pledges_voided, report.failed) == (0, 0, 0, 0)
+    assert {model: count(model) for model in before} == before
+    board = today_board(s, s.scalars(select(User).where(User.email == "staff@example.com")).one(),
+                        DEMO_NOW + timedelta(minutes=5))
+    assert sum(1 for r in board.rows if r.unclosed_earlier > 0) == 1  # Rajan's, as seeded
+
+
 def test_seed_history_covers_four_weeks_and_is_consistent(owner_session):
     s = owner_session
     centre = _demo(s)

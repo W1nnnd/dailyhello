@@ -336,6 +336,7 @@ class TickReportOut(BaseModel):
     family_notified: int
     centre_alerted: int
     pledges_voided: int
+    failed: int  # seniors whose turn raised an error; they are tried again by the next tick
 
 
 class FamilyDayOut(BaseModel):

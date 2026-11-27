@@ -2,10 +2,12 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from app.domain.checkins import (
     FAMILY_GRACE,
+    SETTLE_DAYS_BACK,
     DaySnapshot,
     DayState,
     TickAction,
     day_state,
+    earlier_day_missed,
     tick_actions,
 )
 from app.sgt import sgt_datetime
@@ -29,6 +31,7 @@ def snap(**kw) -> DaySnapshot:
         family_reply_at=None,
         closed_at=None,
         centre_alerted_at=None,
+        enrolled_at=at(0),  # enrolled before the day's window
     )
     base.update(kw)
     return DaySnapshot(**base)
@@ -131,3 +134,28 @@ def test_late_tick_notifies_only_then_alerts_after_full_grace():
 def test_state_uses_window_end_when_family_not_yet_notified():
     assert day_state(snap(), at(11)) == DayState.CENTRE_ALERTED
     assert day_state(snap(), at(10, 59)) == DayState.FAMILY_ALERTED
+
+
+def test_enrolled_after_the_window_is_not_a_missed_check_in():
+    s = snap(enrolled_at=at(14))
+    assert day_state(s, at(14, 1)) == DayState.NOT_YET
+    assert day_state(s, at(23, 59)) == DayState.NOT_YET
+    assert tick_actions(s, at(14, 1)) == []
+    # Enrolled as the window ends: nothing was missed. A minute before it ends: that day counts.
+    assert day_state(snap(enrolled_at=at(10)), at(10, 30)) == DayState.NOT_YET
+    assert day_state(snap(enrolled_at=at(9, 59)), at(10, 30)) == DayState.FAMILY_ALERTED
+    assert tick_actions(snap(enrolled_at=at(9, 59)), at(10, 30)) == [TickAction.OPEN_NOTIFY_FAMILY]
+    # A check-in or an away day on the enrolment day still shows as itself.
+    assert day_state(snap(enrolled_at=at(14), checked_in_at=at(15)), at(16)) == DayState.CHECKED_IN
+    assert day_state(snap(enrolled_at=at(14), away=True), at(16)) == DayState.AWAY
+
+
+def test_an_earlier_day_is_missed_only_with_no_check_in_no_absence_no_case_and_enrolment_before_its_window_ended():
+    assert SETTLE_DAYS_BACK == 3
+    base = dict(checked_in=False, away=False, has_case=False, enrolled_at=at(0), window_end=at(10))
+    assert earlier_day_missed(**base)
+    assert not earlier_day_missed(**base | {"checked_in": True})
+    assert not earlier_day_missed(**base | {"away": True})
+    assert not earlier_day_missed(**base | {"has_case": True})
+    assert not earlier_day_missed(**base | {"enrolled_at": at(10)})  # enrolled as the window ended, or later
+    assert earlier_day_missed(**base | {"enrolled_at": at(9, 59)})

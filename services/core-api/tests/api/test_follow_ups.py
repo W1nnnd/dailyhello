@@ -154,7 +154,7 @@ def test_no_follow_up_or_mood_reaches_volunteers_family_or_the_senior(client, db
     client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
     clock.advance(days=1, hours=1)  # tomorrow 11:00: missed, so the family is asked and a visit can be assigned
     client.post("/api/internal/tick", headers={"X-Service-Token": "test-token"})
-    escalation = db.scalars(select(Escalation)).one()
+    escalation = db.scalars(select(Escalation).where(Escalation.day == date(2026, 12, 2))).one()  # today's case
     client.post(f"/api/escalations/{escalation.id}/family-reply", json={"reply": "not_reached"}, headers=first_h)
     assert client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": volunteer.id},
                        headers=staff_h).status_code == 201

@@ -16,6 +16,9 @@ TEST_PASSWORD = "correct-horse-1"
 TEST_PIN = "123456"
 TEST_SECRET = "test-secret-at-least-32-bytes-long"
 FACTORY_NOW = datetime(2026, 12, 1, 2, 0, tzinfo=UTC)  # same instant as the `clock` fixture
+# Seniors are enrolled at 00:00 SGT on 1 Dec: before that day's check-in window, so 1 Dec is their first day to
+# check in, and after every earlier day's window, so no earlier day counts as missed.
+ENROLLED_AT = datetime(2026, 11, 30, 16, 0, tzinfo=UTC)
 # Tokens made here last a year, so tests can move the clock forward without logging in again.
 _TOKEN_SETTINGS = SimpleNamespace(secret_key=TEST_SECRET, token_ttl_hours=24 * 365)
 
@@ -68,11 +71,12 @@ def make_donor(db: Session, centre: Centre, name: str = "Dan Donor") -> tuple[Us
 
 
 def make_senior(db: Session, centre: Centre, **overrides) -> tuple[Senior, dict]:
-    """A senior with a login (`senior.user`). Overrides apply to the Senior; `name` and `phone` go to the User."""
+    """A senior with a login (`senior.user`). Overrides apply to the Senior; `name`, `phone` and `enrolled_at` (the
+    account's `created_at`) go to the User."""
     n = next(_seq)
     user = User(centre_id=centre.id, role="senior", name=overrides.pop("name", f"Senior {n}"),
                 phone=overrides.pop("phone", f"+65{90000000 + n}"), secret_hash=_hash(TEST_PIN),
-                created_at=FACTORY_NOW)
+                created_at=overrides.pop("enrolled_at", ENROLLED_AT))
     db.add(user)
     db.flush()
     fields = dict(user_id=user.id, address=f"Blk {n} Test Road #01-01", x=30000.0, y=30000.0,

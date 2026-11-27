@@ -13,6 +13,7 @@ from app.errors import Invalid
 
 FAMILY_GRACE = timedelta(minutes=60)
 MAX_AWAY_DAYS = 60  # the longest away period, first and last day included
+SETTLE_DAYS_BACK = 3  # how many days before today the tick looks back for a missed check-in it never reached
 
 Outcome = Literal[
     "ok_forgot",
@@ -53,6 +54,7 @@ class DaySnapshot:
     family_reply_at: datetime | None
     closed_at: datetime | None
     centre_alerted_at: datetime | None
+    enrolled_at: datetime  # when the senior's account was created
 
 
 def _centre_condition(s: DaySnapshot, now: datetime) -> bool:
@@ -66,6 +68,8 @@ def day_state(s: DaySnapshot, now: datetime) -> DayState:
         return DayState.CHECKED_IN
     if s.away:
         return DayState.AWAY
+    if s.enrolled_at >= s.window_end:  # enrolled after this day's window: there was nothing to miss
+        return DayState.NOT_YET
     if now < s.window_start:
         return DayState.NOT_YET
     if now < s.window_end:
@@ -89,6 +93,14 @@ def tick_actions(s: DaySnapshot, now: datetime) -> list[TickAction]:
     ):
         return [TickAction.ALERT_CENTRE]
     return []
+
+
+def earlier_day_missed(*, checked_in: bool, away: bool, has_case: bool, enrolled_at: datetime,
+                       window_end: datetime) -> bool:
+    """A day before today that still needs its case: no check-in, not away, no case yet, and the senior was enrolled
+    before that day's window ended. The tick opens the case and alerts the centre: a family question a day late is
+    stale."""
+    return not (checked_in or away or has_case) and enrolled_at < window_end
 
 
 def validate_absence(start_day: date, end_day: date, today: date) -> None:

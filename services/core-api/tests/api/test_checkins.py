@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import select
 
@@ -18,7 +18,9 @@ def test_family_sees_only_linked_seniors_and_no_private_fields(client, db, clock
     client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
     clock.advance(days=1, hours=1)  # tomorrow 11:00: yesterday was checked in, today was missed
     run_tick(db, centre, clock.now())
-    escalation = db.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id)).one()
+    # Today's case. (The tick also opened one for each of the two days before her check-in that it never reached.)
+    escalation = db.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id,
+                                                     Escalation.day == date(2026, 12, 2))).one()
 
     r = client.get("/api/family/seniors", headers=first_h)
     assert r.status_code == 200

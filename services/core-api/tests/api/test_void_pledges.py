@@ -88,5 +88,5 @@ def test_the_scheduled_tick_reports_the_pledges_it_voided(client, db, clock):
     add_pledge(db, centre, make_donor(db, centre)[0], TODAY - timedelta(days=14))
     tick = {"X-Service-Token": "test-token"}
     assert client.post("/api/internal/tick", headers=tick).json() == {"family_notified": 0, "centre_alerted": 0,
-                                                                     "pledges_voided": 1}
+                                                                     "pledges_voided": 1, "failed": 0}
     assert client.post("/api/internal/tick", headers=tick).json()["pledges_voided"] == 0
