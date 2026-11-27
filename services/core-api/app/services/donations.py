@@ -2,11 +2,11 @@
 
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
-from app.domain.donations import LotView, allocate_fefo, allowance_left, validate_pledge
+from app.domain.donations import PLEDGE_VOID_DAYS, LotView, allocate_fefo, allowance_left, validate_pledge
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Allocation, ItemCategory, ItemRequest, Pledge, Senior, StockLot, Task, User
 from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestOut, PledgeIn, PledgeOut,
@@ -80,6 +80,22 @@ def receive_pledge(session: Session, staff: User, pledge_id: int, qty: int, now:
     _fill_queue(session, pledge.centre_id, pledge.category, staff.id, now)
     session.commit()
     return pledge
+
+
+def void_stale_pledges(session: Session, centre_id: int, now: datetime) -> int:
+    """Void this centre's pledges still not received PLEDGE_VOID_DAYS after their drop-off date; commits.
+
+    One UPDATE that re-checks `status = 'pledged'` row by row, so a receive or a second tick running at the same time
+    never makes a pledge both received and void, nor voids (and logs) it twice."""
+    last_drop_off = sgt_day(now) - timedelta(days=PLEDGE_VOID_DAYS)  # pledge_is_stale, as a query
+    voided = session.execute(update(Pledge).where(Pledge.centre_id == centre_id, Pledge.status == "pledged",
+                                                  Pledge.drop_off_date <= last_drop_off)
+                             .values(status="void").returning(Pledge.id, Pledge.drop_off_date)).all()
+    for pledge_id, drop_off in voided:
+        record_audit(session, actor_id=None, centre_id=centre_id, action="pledge.voided", entity_type="pledge",
+                     entity_id=pledge_id, at=now, detail={"drop_off_date": drop_off.isoformat()})
+    session.commit()
+    return len(voided)
 
 
 # ---- allocation ----

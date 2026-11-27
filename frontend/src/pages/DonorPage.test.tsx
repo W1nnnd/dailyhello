@@ -205,11 +205,16 @@ test("my donations: newest first, the item's name, status in words and the four 
   ]);
   const cells = rows.map((r) => within(r).getAllByRole("cell").map((c) => c.querySelector(".cell-value")?.textContent));
   expect(cells).toEqual([
-    ["Electric kettle", "1", "Not received", "0", "0", "0", "0"],
+    ["Electric kettle", "1", "Void", "0", "0", "0", "0"],
     ["Adult diapers (pack)", "10", "To drop off", "0", "0", "0", "0"],
     ["Cooking oil (2 L)", "12", "Received", "10", "2", "7", "1"],
     ["Rice (5 kg bag)", "3", "Received", "3", "2", "1", "0"],
   ]);
+  // A void pledge says why, in words with an icon; no other pledge has that line.
+  expect(rows[0]).toHaveTextContent("Not dropped off within 14 days of the date you gave");
+  expect(within(rows[0]).getByText("Not dropped off within 14 days of the date you gave").querySelector("svg")).not.toBeNull();
+  expect(within(rows[0]).getByText("Void").querySelector("svg")).not.toBeNull();
+  for (const row of rows.slice(1)) expect(row).not.toHaveTextContent("Not dropped off");
   // Numbers are right-aligned with tabular figures.
   for (const cell of within(rows[0]).getAllByRole("cell").slice(3)) expect(cell).toHaveClass("n");
 });

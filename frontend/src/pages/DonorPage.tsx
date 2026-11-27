@@ -4,7 +4,7 @@ import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
-import { IconCheck, IconClock, IconInbox, IconMinus } from "../components/icons";
+import { IconCheck, IconClock, IconInbox, IconInfo, IconMinus } from "../components/icons";
 import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
 import { formatDay, sgtDate } from "../utils/time";
 
@@ -21,7 +21,7 @@ const ERROR_TEXT: Record<string, string> = {
 const STATUS: Record<DonorPledgeOut["status"], { word: string; tint: string; icon: () => ReactNode }> = {
   pledged: { word: "To drop off", tint: "state-waiting", icon: IconClock },
   received: { word: "Received", tint: "state-ok", icon: IconCheck },
-  void: { word: "Not received", tint: "state-away", icon: IconMinus },
+  void: { word: "Void", tint: "state-away", icon: IconMinus },
 };
 
 export default function DonorPage() {
@@ -111,6 +111,12 @@ function PledgeTable({ pledges, nameOf }: { pledges: DonorPledgeOut[]; nameOf: (
             <tr key={p.id}>
               <td className="pledge-item">
                 <span className="cell-value">{nameOf(p.category)}</span>
+                {p.status === "void" && (
+                  <span className="pledge-why">
+                    <IconInfo />
+                    Not dropped off within 14 days of the date you gave
+                  </span>
+                )}
               </td>
               <td className="n">
                 <span className="cell-label" aria-hidden="true">

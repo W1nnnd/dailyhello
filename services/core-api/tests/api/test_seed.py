@@ -174,6 +174,14 @@ def test_seed_history_covers_four_weeks_and_is_consistent(owner_session):
     donor = s.scalars(select(User).where(User.email == "donor@example.com")).one()
     views = donor_pledges(s, donor)
     assert any(v.distributed > 0 for v in views) and any(v.status == "pledged" for v in views)
+    # One of her pledges was never dropped off and is void, logged as the tick logs it.
+    [void] = [p for p in s.scalars(select(Pledge).where(Pledge.donor_id == donor.id, Pledge.status == "void"))]
+    assert void.received_qty is None and void.drop_off_date <= today - timedelta(days=14)
+    entry = s.scalars(select(AuditEntry).where(AuditEntry.action == "pledge.voided")).one()
+    assert (entry.actor_id, entry.entity_id, entry.centre_id) == (None, str(void.id), centre.id)
+    assert sgt_day(entry.at) == void.drop_off_date + timedelta(days=14)
+    # Nothing else is overdue: the first tick of the demo voids nothing.
+    assert run_tick(s, centre, DEMO_NOW).pledges_voided == 0
 
 
 def test_demo_seniors_sit_near_seeded_stalls(owner_session):

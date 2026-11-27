@@ -98,9 +98,9 @@ def test_tick_requires_service_token(client, db, clock):
     assert client.post("/api/internal/tick", headers={"X-Service-Token": "wrong"}).status_code == 401
     assert db.scalars(select(Message)).first() is None
     ok = client.post("/api/internal/tick", headers={"X-Service-Token": "test-token"})
-    assert ok.status_code == 200 and ok.json() == {"family_notified": 1, "centre_alerted": 0}
+    assert ok.status_code == 200 and ok.json() == {"family_notified": 1, "centre_alerted": 0, "pledges_voided": 0}
     assert client.post("/api/internal/tick", headers={"X-Service-Token": "test-token"}).json() == {
-        "family_notified": 0, "centre_alerted": 0}
+        "family_notified": 0, "centre_alerted": 0, "pledges_voided": 0}
 
 
 def test_empty_configured_token_fails_closed(settings, clock, clean_db):

@@ -76,6 +76,11 @@ test("a call-back reads in plain words", () => {
   expect(auditSentence(entry("follow_up.done", about))).toBe("Called Goh Kim Seng back");
 });
 
+test("a void pledge reads in plain words", () => {
+  const voided = entry("pledge.voided", { actor_name: null, entity_type: "pledge", subject: "Milk powder (tin) × 2 from Grace Chua" });
+  expect(auditSentence(voided)).toBe("A pledge was not dropped off within 14 days and is now void");
+});
+
 test("an unknown action shows its code, so nothing is hidden", () => {
   expect(auditSentence(entry("report.exported"))).toBe("report.exported");
 });

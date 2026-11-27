@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from app.errors import Invalid
 
 MIN_SHELF_DAYS = 30
+PLEDGE_VOID_DAYS = 14  # a pledge not received this many days after its drop-off date is void
 
 
 def validate_pledge(category, qty: int, expiry_date: date | None, condition: str, drop_off_date: date) -> None:
@@ -19,6 +20,11 @@ def validate_pledge(category, qty: int, expiry_date: date | None, condition: str
             raise Invalid("short_shelf_life", f"Food needs at least {MIN_SHELF_DAYS} days of shelf life")
     if category.is_appliance and condition != "new":
         raise Invalid("appliance_must_be_new", "Appliances must be new")
+
+
+def pledge_is_stale(drop_off_date: date, today: date) -> bool:
+    """Void from the Singapore date `drop_off_date + 14 days` on, if it has not been received by then."""
+    return today >= drop_off_date + timedelta(days=PLEDGE_VOID_DAYS)
 
 
 def allowance_left(limit: int, already_this_month: int) -> int:

@@ -103,6 +103,8 @@ export function auditSentence(e: AuditOut): string {
       return `Cancelled a ${d.meal === "dinner" ? "dinner" : "lunch"} order`;
     case "pledge.created":
       return "Pledged a donation";
+    case "pledge.voided":
+      return "A pledge was not dropped off within 14 days and is now void";
     case "pledge.received":
       return typeof d.qty === "number" ? `Received a donation, ${d.qty} counted in` : "Received a donation";
     case "item_request.created":

@@ -335,6 +335,7 @@ class OutboxOut(BaseModel):
 class TickReportOut(BaseModel):
     family_notified: int
     centre_alerted: int
+    pledges_voided: int
 
 
 class FamilyDayOut(BaseModel):

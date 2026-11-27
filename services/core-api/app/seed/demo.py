@@ -342,6 +342,10 @@ def _donations(b: _Build) -> None:
     _, diapers = _pledge(b, "heng", "adult_diapers", 20, None, "new", 18, 20)
     _pledge(b, "heng", "canned", 12, -6, "new", 50, 12)  # expired, not yet written off
     _pledge(b, "grace", "wet_wipes", 10, None, "new", -3, None)  # promised for the day after tomorrow
+    # Promised for 14 days ago and never dropped off: the first tick today (00:10) made it void.
+    void, _ = _pledge(b, "grace", "milk_powder", 2, 120, "new", 14, None)
+    void.status = "void"
+    b.log(b.at(0, 0, 10), None, "pledge.voided", "pledge", void.id, drop_off_date=void.drop_off_date.isoformat())
     for senior, ago in (("wong", 24), ("yusof", 22), ("goh", 20), ("ng", 18)):
         _request(b, senior, rice1, "rice", 1, "collect", "collected", ago)
     for senior, ago in (("rajan", 11), ("lim", 10), ("chen", 9)):

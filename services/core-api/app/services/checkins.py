@@ -16,6 +16,7 @@ from app.errors import Conflict, Invalid, NotFound
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
 from app.schemas import FamilyDayOut, FamilySeniorOut
 from app.security.access import family_senior_ids
+from app.services.donations import void_stale_pledges
 from app.services.follow_ups import open_for_mood
 from app.services.notify import alert_centre, notify_family, send_message
 from app.sgt import sgt_datetime, sgt_day
@@ -29,10 +30,12 @@ FAMILY_VIEW_DAYS = 14
 class TickReport:
     family_notified: int = 0
     centre_alerted: int = 0
+    pledges_voided: int = 0
 
     def add(self, other: "TickReport") -> None:
         self.family_notified += other.family_notified
         self.centre_alerted += other.centre_alerted
+        self.pledges_voided += other.pledges_voided
 
 
 def make_snapshot(senior: Senior, day: date, *, checkin: Checkin | None, away: bool, has_family: bool,
@@ -238,12 +241,14 @@ def _tick_senior(session: Session, senior: Senior, now: datetime) -> TickReport:
 
 
 def run_tick(session: Session, centre: Centre, now: datetime) -> TickReport:
-    """Evaluate today for every senior of the centre and send the notices that are due. Safe to run twice."""
+    """Evaluate today for every senior of the centre and send the notices that are due, then void the centre's
+    stale pledges. Safe to run twice."""
     report = TickReport()
     seniors = list(session.scalars(select(Senior).join(User, User.id == Senior.user_id)
                                    .where(User.centre_id == centre.id).order_by(Senior.user_id)))
     for senior in seniors:
         report.add(_tick_senior(session, senior, now))
+    report.pledges_voided = void_stale_pledges(session, centre.id, now)
     return report
 
 
