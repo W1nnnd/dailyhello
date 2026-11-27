@@ -49,13 +49,17 @@ def open_concerns(session: Session, senior_ids: list[int], day: date) -> dict[in
 
 
 def todays_follow_ups(session: Session, senior_ids: list[int], day: date) -> dict[int, FollowUp]:
-    """The one call-back the board shows per senior: an open one first (the earliest), else the latest done one.
-    When the first is marked called, the next open one shows."""
+    """The one call-back the board's row shows per senior: an open one first, the mood item before a concern (a mood
+    call-back can always be made; a concern may be waiting on a case), else the latest done one. When the first is
+    marked called, the next open one shows."""
+    def rank(f: FollowUp) -> tuple:
+        if f.done_at is None:
+            return (0, 0 if f.reason == MOOD_NOT_GOOD else 1, f.created_at, f.id)
+        return (1, -f.done_at.timestamp(), 0, f.id)
+
     shown: dict[int, FollowUp] = {}
-    for f in session.scalars(select(FollowUp).where(FollowUp.senior_id.in_(senior_ids), FollowUp.day == day)
-                             .order_by(FollowUp.created_at, FollowUp.id)):
-        current = shown.get(f.senior_id)
-        if current is None or (current.done_at is not None and (f.done_at is None or f.done_at > current.done_at)):
+    for f in session.scalars(select(FollowUp).where(FollowUp.senior_id.in_(senior_ids), FollowUp.day == day)):
+        if f.senior_id not in shown or rank(f) < rank(shown[f.senior_id]):
             shown[f.senior_id] = f
     return shown
 

@@ -772,3 +772,61 @@ test("the panel's timeline gives a visit recorded as 'No' with the volunteer's w
   expect(item).toHaveTextContent("11:02");
   expect(item).toHaveTextContent("“No answer at the door”");
 });
+
+// --- Fix round 3 ---------------------------------------------------------------------------------------------------
+
+test("the concern's words line spans the visible columns: five, and four while the panel is open", async () => {
+  board(() => [ELEVEN[0], { ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }, ...ELEVEN.slice(1)]);
+  renderAt("/staff");
+  await rowOf("Wong Siew Lan");
+  expect(concernLine().closest("td")).toHaveAttribute("colspan", "5");
+  await openPanel();
+  expect(concernLine().closest("td")).toHaveAttribute("colspan", "4");
+});
+
+test("a row with a concern is marked has-concern, not has-form, until its form opens", async () => {
+  board(() => [{ ...WONG_UNWELL, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveClass("has-concern");
+  expect(wong).not.toHaveClass("has-form");
+  await userEvent.click(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  expect(await rowOf("Wong Siew Lan")).toHaveClass("has-form");
+});
+
+test("a concern waiting on an earlier case: the mood item is offered, the strip counts only what can be called now", async () => {
+  const waiting = row("Tan Ah Mei", 354, {
+    checked_in_at: sgt("08:10"),
+    escalation_id: 90,
+    unclosed_earlier: 1,
+    follow_up: { ...OPEN_CALL, id: 80 },
+    concern: { ...CONCERN_WORDS, id: 81, words: "No answer at the door" },
+  });
+  const onlyConcern = row("Goh Kim Seng", 360, {
+    escalation_id: 91,
+    unclosed_earlier: 1,
+    follow_up: { ...CONCERN, id: 82 },
+    concern: { ...CONCERN_WORDS, id: 82 },
+  });
+  board(() => [waiting, onlyConcern]);
+  renderAt("/staff");
+  const tan = await rowOf("Tan Ah Mei");
+  expect(tan).toHaveTextContent("Not feeling well. Call them");
+  expect(within(tan).getByRole("button", { name: "Mark called: Tan Ah Mei" })).toBeInTheDocument();
+  expect((tan.nextElementSibling as HTMLElement).querySelector(".concern-words")).toHaveTextContent("No answer at the door");
+  const goh = await rowOf("Goh Kim Seng");
+  expect(within(goh).queryByRole("button", { name: /Mark called/ })).not.toBeInTheDocument();
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
+  expect(main().getByRole("heading", { level: 1 }).closest("header")).toHaveTextContent("1 senior to call back");
+});
+
+test("a delivery line keeps its status whole: the item and its comma, then the status that never breaks", async () => {
+  board(() => [GOH]);
+  renderAt("/staff");
+  const goh = await rowOf("Goh Kim Seng");
+  const status = within(goh).getByText(/^(to assign|on its way|delivered|not delivered)$/);
+  expect(status).toHaveClass("delivery-status");
+  expect(status.previousElementSibling?.textContent).toBe("Adult diapers (pack) × 2,");
+  expect(status.parentElement).toHaveTextContent("Adult diapers (pack) × 2, to assign");
+});

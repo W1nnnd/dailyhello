@@ -28,15 +28,16 @@ function hasOpenCase(r: TodayRow): boolean {
 
 const notYet = (r: TodayRow) => r.state === "WAITING" || r.state === "NOT_YET";
 
-/** A call-back not yet made: said "I don't feel well" this morning, or a volunteer's concern. */
-const toCallBack = (r: TodayRow) => r.follow_up !== null && r.follow_up.done_at === null;
-
-/** The call-back the row's "Mark called" acts on. A volunteer's concern waits while a case is open: the case's
- *  "Follow up" is the row's action then, and the concern's words show under the row. */
+/** The call-back the row's "Mark called" acts on: the row's open item (the server puts a mood item before a
+ *  concern). A mood call-back can always be made; a volunteer's concern waits while a case is open, when the case's
+ *  "Follow up" is the row's action and the concern's words show under the row. */
 function actionableCall(r: TodayRow): FollowUpOut | null {
-  if (!toCallBack(r) || r.follow_up === null) return null;
+  if (r.follow_up === null || r.follow_up.done_at !== null) return null;
   return r.follow_up.reason === "volunteer_concern" && hasOpenCase(r) ? null : r.follow_up;
 }
+
+/** A call-back that can be made now. A concern waiting on its case is counted through the case. */
+const toCallBack = (r: TodayRow) => actionableCall(r) !== null;
 
 /** "Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. */
 function concernWords(c: ConcernOut): string {
@@ -97,10 +98,21 @@ function stageCell(r: TodayRow): ReactNode {
   const callLine =
     call.done_at === null ? (
       call.reason === "volunteer_concern" ? (
-        <span className="stage stage-call">
-          <IconPhone />
-          {hasOpenCase(r) ? "Volunteer has a concern" : "Volunteer has a concern. Call them"}
-        </span>
+        hasOpenCase(r) ? (
+          <span className="stage stage-call concern-waiting">
+            <IconPhone />
+            Volunteer has a concern
+          </span>
+        ) : (
+          <span className="stage stage-call">
+            <IconPhone />
+            {/* Beside the panel the Case column is 130px: the short words show, the full ones are still read out */}
+            <span className="phrase-long">Volunteer has a concern. Call them</span>
+            <span className="phrase-short" aria-hidden="true">
+              Concern. Call them
+            </span>
+          </span>
+        )
       ) : (
         <span className="stage stage-call">
           <IconPhone />
@@ -166,14 +178,17 @@ const GOODS_WORD: Record<string, string> = {
   failed: "not delivered",
 };
 
-function mealLine(m: TodayMeal): string {
+/** A delivery as [what, where it stands]: the status never breaks, and a wrapped line breaks before it. */
+type DeliveryLine = [string, string];
+
+function mealLine(m: TodayMeal): DeliveryLine {
   const name = m.meal === "lunch" ? "Lunch" : "Dinner";
-  if (m.status === "placed") return `${name} ${formatSgtTime(m.window_start)} to ${formatSgtTime(m.window_end)}`;
-  return `${name} ${MEAL_WORD[m.status]}`;
+  if (m.status === "placed") return [name, `${formatSgtTime(m.window_start)} to ${formatSgtTime(m.window_end)}`];
+  return [name, MEAL_WORD[m.status]];
 }
 
-function goodsLine(g: TodayGoods): string {
-  return `${g.category_name} × ${g.qty}, ${GOODS_WORD[g.task_status] ?? g.task_status}`;
+function goodsLine(g: TodayGoods): DeliveryLine {
+  return [`${g.category_name} × ${g.qty},`, GOODS_WORD[g.task_status] ?? g.task_status];
 }
 
 function deliveries(r: TodayRow): ReactNode {
@@ -181,8 +196,10 @@ function deliveries(r: TodayRow): ReactNode {
   if (lines.length === 0 && r.overdue_deliveries === 0) return <span className="dash" aria-label="None">—</span>;
   return (
     <div className="deliveries">
-      {lines.map((line, i) => (
-        <span key={i}>{line}</span>
+      {lines.map(([what, status], i) => (
+        <span key={i} className="delivery">
+          <span>{what}</span> <span className="delivery-status">{status}</span>
+        </span>
       ))}
       {r.overdue_deliveries > 0 && (
         <span className="stage stage-family">
@@ -396,7 +413,8 @@ export default function TodayPage() {
                         className={[
                           r.state === "CENTRE_ALERTED" ? "row-centre" : "",
                           isOpen || isCalling ? "row-selected" : "",
-                          isCalling || r.concern ? "has-form" : "",
+                          isCalling ? "has-form" : "",
+                          r.concern ? "has-concern" : "",
                         ]
                           .filter(Boolean)
                           .join(" ")}
@@ -467,7 +485,7 @@ export default function TodayPage() {
                       </tr>
                       {r.concern && (
                         <tr className={isCalling ? "row-concern has-form" : "row-concern"}>
-                          <td colSpan={COLUMNS}>
+                          <td colSpan={open ? COLUMNS - 1 : COLUMNS /* "Meals and goods" folds away beside the panel */}>
                             <p className="concern-words">{concernWords(r.concern)}</p>
                           </td>
                         </tr>

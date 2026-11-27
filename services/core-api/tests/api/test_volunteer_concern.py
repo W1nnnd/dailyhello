@@ -153,3 +153,22 @@ def test_the_board_shows_an_open_call_back_before_a_done_one(client, db, clock):
     done(client, delivery(client, db, centre, senior, staff_h, vol), vol_h, False, "Coughing badly")
     row = board_row(client, staff_h, "Mdm Tan")
     assert (row["follow_up"]["reason"], row["follow_up"]["done_at"]) == ("volunteer_concern", None)
+
+
+def test_the_mood_item_is_offered_before_a_concern_waiting_on_an_earlier_case(client, db, clock):
+    """Fix round 3: the row's main call-back is the mood item before the concern, whichever came first."""
+    centre, staff, staff_h, senior, senior_h, first, first_h, _ = scene(db)
+    vol, vol_h = make_volunteer(db, centre)
+    clock.advance(days=-1)
+    escalation = open_escalation(db, centre, clock)  # yesterday's case, still open
+    r = client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": vol.id}, headers=staff_h)
+    clock.advance(days=1, hours=-2, minutes=-30)  # this morning, 07:30
+    done(client, r.json()["id"], vol_h, False, "No answer at the door")  # the concern first, today
+    clock.advance(minutes=30)
+    client.post("/api/me/checkin", json={"mood": "not_good"}, headers=senior_h)
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["unclosed_earlier"] == 1
+    assert row["follow_up"]["reason"] == "mood_not_good" and row["concern"]["words"] == "No answer at the door"
+    client.post(f"/api/follow-ups/{row['follow_up']['id']}/done", json={}, headers=staff_h)
+    row = board_row(client, staff_h, "Mdm Tan")
+    assert row["follow_up"]["reason"] == "volunteer_concern" and row["follow_up"]["done_at"] is None

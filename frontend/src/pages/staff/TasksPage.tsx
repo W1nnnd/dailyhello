@@ -10,7 +10,7 @@ import { TASK_KIND } from "../../components/taskKinds";
 import { sgtDate } from "../../utils/time";
 import { Badge, formatWindow, Look, plural, TASK_LOOK } from "./shared";
 
-const DONE_WITH_CONCERN: Look = { word: "Done, with a concern", tint: "state-family", icon: IconAlert };
+const DONE_WITH_CONCERN: Look = { word: "Concern raised", tint: "state-family", icon: IconAlert };
 
 type Scope = "todo" | "today";
 

@@ -985,22 +985,20 @@
   }
 }
 
-/* "Done, with a concern" is wider than the Task column (and than the space beside the kind on a phone): the badge
-   may wrap inside itself, its icon on the first line, rather than run into the next column. */
-.tasks .col-status .badge {
-  flex: initial;
-  align-items: flex-start;
-  max-width: 100%;
-  padding-top: var(--space-xxs);
-  padding-bottom: var(--space-xxs);
-  white-space: normal;
+/* A delivery line: what, then where it stands. The status never breaks; a wrapped line breaks before it, so the item
+   keeps its comma and the status is whole on the next line. */
+.delivery-status {
+  white-space: nowrap;
 }
-.tasks .col-status .badge .icon {
-  flex: none;
-  height: 1lh;
-}
-@container tasks (max-width: 67.99rem) {
-  .tasks .col-status {
-    max-width: 10rem; /* the kind keeps its line; a long status wraps under itself */
+
+/* On the stacked board a phrase may wrap (a narrow card, a larger text size): its icon stays on the first line's
+   centre. On the wide board every phrase is one line and keeps the centred icon. */
+@container board (max-width: 61.49rem) {
+  .board .stage {
+    align-items: flex-start;
+  }
+  .board .stage .icon {
+    flex: none;
+    height: 1lh;
   }
 }
