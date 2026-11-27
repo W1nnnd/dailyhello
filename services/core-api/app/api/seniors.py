@@ -8,7 +8,7 @@ from app.centre_clock import get_now
 from app.db import get_session
 from app.models import User
 from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, ResetPinIn,
-                         SeniorDetailOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
+                         SeniorDetailOut, SeniorListOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
 from app.security.deps import require_staff
 from app.services import seniors as service
 
@@ -34,9 +34,10 @@ def create_senior(data: CreateSeniorIn, staff: User = Depends(require_staff),
     return service.senior_out(service.create_senior(session, staff, data, now))
 
 
-@router.get("/seniors", response_model=list[SeniorOut])
+@router.get("/seniors", response_model=list[SeniorListOut])
 def list_seniors(staff: User = Depends(require_staff), session: Session = Depends(get_session)):
-    return [service.senior_out(s) for s in service.list_seniors(session, staff)]
+    """The register. Not a record view, so it is not audited; it carries no contacts' names."""
+    return service.senior_list(session, staff)
 
 
 @router.get("/seniors/{senior_id}", response_model=SeniorDetailOut)

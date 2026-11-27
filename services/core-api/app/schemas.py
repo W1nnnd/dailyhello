@@ -179,18 +179,27 @@ class SeniorOut(BaseModel):
     care_note: str | None
 
 
+class SeniorListOut(SeniorOut):
+    """A row of the staff register: the senior plus how many family contacts they have, not who."""
+
+    contact_count: int
+
+
 class SeniorDetailOut(SeniorOut):
     contacts: list[ContactOut]
 
 
 class AuditOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """One activity row for staff of the same centre. `actor_name` is None for the scheduled check; `subject` says in
+    plain words whom or what the entry is about (None when that record no longer exists)."""
 
     id: int
     actor_id: int | None
+    actor_name: str | None
     action: str
     entity_type: str
     entity_id: str
+    subject: str | None
     detail: dict
     at: datetime
 

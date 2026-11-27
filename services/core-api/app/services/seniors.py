@@ -1,14 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.models import AuditEntry, Senior, SeniorContact, User
-from app.schemas import (ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, SeniorDetailOut, SeniorOut,
-                         UpdateSeniorIn)
+from app.models import (AuditEntry, Centre, Checkin, Escalation, ItemCategory, ItemRequest, MealOrder, Pledge, Senior,
+                        SeniorContact, StockLot, Task, User)
+from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, SeniorDetailOut, SeniorListOut,
+                         SeniorOut, UpdateSeniorIn)
 from app.security.access import get_senior_for_staff
 from app.security.passwords import hash_password
 from app.security.lockout import register_success
@@ -88,6 +89,14 @@ def list_seniors(session: Session, staff: User) -> list[Senior]:
         .where(User.centre_id == staff.centre_id).order_by(User.name, Senior.user_id)))
 
 
+def senior_list(session: Session, staff: User) -> list[SeniorListOut]:
+    seniors = list_seniors(session, staff)
+    counts = dict(session.execute(
+        select(SeniorContact.senior_id, func.count()).where(SeniorContact.senior_id.in_([s.user_id for s in seniors]))
+        .group_by(SeniorContact.senior_id)).all())
+    return [SeniorListOut(**senior_out(s).model_dump(), contact_count=counts.get(s.user_id, 0)) for s in seniors]
+
+
 def view_senior(session: Session, staff: User, senior_id: int, now: datetime) -> Senior:
     senior = get_senior_for_staff(session, senior_id, staff)
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="senior.viewed",
@@ -135,6 +144,54 @@ def add_contact(session: Session, staff: User, senior_id: int, data: ContactIn, 
     return ContactOut(family_id=family.id, family_name=family.name, priority=data.priority)
 
 
-def list_audit(session: Session, staff: User, limit: int) -> list[AuditEntry]:
-    return list(session.scalars(select(AuditEntry).where(AuditEntry.centre_id == staff.centre_id)
-                                .order_by(AuditEntry.id.desc()).limit(limit)))
+def _name(session: Session, user_id: int | None) -> str | None:
+    user = session.get(User, user_id) if user_id is not None else None
+    return user.name if user else None
+
+
+def _category(session: Session, code: str) -> str:
+    category = session.get(ItemCategory, code)
+    return category.name if category else code
+
+
+def _subject(session: Session, entry: AuditEntry) -> str | None:
+    """Whom or what an entry is about, in words staff read: a person's name, goods and their count, the centre."""
+    try:
+        key = int(entry.entity_id)
+    except ValueError:
+        return None
+    kind = entry.entity_type
+    if kind in ("senior", "user"):
+        return _name(session, key)
+    if kind in ("escalation", "checkin", "meal_order"):
+        row = session.get({"escalation": Escalation, "checkin": Checkin, "meal_order": MealOrder}[kind], key)
+        return _name(session, row.senior_id) if row else None
+    if kind == "task":
+        task = session.get(Task, key)
+        return _name(session, task.senior_id) if task else None
+    if kind == "item_request":
+        request = session.get(ItemRequest, key)
+        if request is None:
+            return None
+        return f"{_category(session, request.category)} × {request.qty} for {_name(session, request.senior_id)}"
+    if kind == "pledge":
+        pledge = session.get(Pledge, key)
+        if pledge is None:
+            return None
+        return f"{_category(session, pledge.category)} × {pledge.qty} from {_name(session, pledge.donor_id)}"
+    if kind == "stock_lot":
+        lot = session.get(StockLot, key)
+        return _category(session, lot.category) if lot else None
+    if kind == "centre":
+        centre = session.get(Centre, key)
+        return centre.name if centre else None
+    return None
+
+
+def list_audit(session: Session, staff: User, limit: int) -> list[AuditOut]:
+    """This centre's entries, newest first. Every name looked up here belongs to a record of the same centre."""
+    entries = session.scalars(select(AuditEntry).where(AuditEntry.centre_id == staff.centre_id)
+                              .order_by(AuditEntry.id.desc()).limit(limit))
+    return [AuditOut(id=e.id, actor_id=e.actor_id, actor_name=_name(session, e.actor_id), action=e.action,
+                     entity_type=e.entity_type, entity_id=e.entity_id, subject=_subject(session, e), detail=e.detail,
+                     at=e.at) for e in entries]

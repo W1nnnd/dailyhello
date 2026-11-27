@@ -2,8 +2,12 @@ from datetime import time
 
 from sqlalchemy import select
 
-from app.models import AuditEntry, SeniorContact, User
-from tests.factories import TEST_PIN, make_centre, make_family, make_senior, make_staff
+from app.audit import record_audit
+from app.models import AuditEntry, Centre, Pledge, SeniorContact, StockLot, User
+from tests.factories import FACTORY_NOW, TEST_PIN, link, make_centre, make_donor, make_family, make_senior, make_staff
+
+SENIOR_KEYS = {"id", "name", "phone", "address", "x", "y", "checkin_start", "checkin_end", "diet_flags",
+               "weekly_meal_credit_cents", "consent_at", "staff_notes", "care_note"}
 
 NEW_SENIOR = {"name": "Mdm Tan", "phone": "+65 9123 4567", "pin": "246810", "address": "Blk 1 Bedok #02-03",
               "x": 38000.5, "y": 33000.25, "consent": True}
@@ -163,6 +167,59 @@ def test_audit_log_lists_own_centre_newest_first(client, db):
     client.post("/api/seniors", json=NEW_SENIOR | {"phone": "+6590000001"}, headers=other_h)
     rows = client.get("/api/audit", headers=h).json()
     assert [r["action"] for r in rows] == ["senior.viewed", "senior.created"]
-    assert set(rows[0]) == {"id", "actor_id", "action", "entity_type", "entity_id", "detail", "at"}
+    assert set(rows[0]) == {"id", "actor_id", "actor_name", "action", "entity_type", "entity_id", "subject", "detail",
+                            "at"}
     assert len(client.get("/api/audit?limit=1", headers=h).json()) == 1
     assert client.get("/api/audit?limit=0", headers=h).status_code == 422
+
+
+def test_listing_counts_family_contacts_without_opening_any_record(client, db):
+    centre = make_centre(db)
+    _, h = make_staff(db, centre)
+    alone, _ = make_senior(db, centre, name="A Alone")
+    linked, _ = make_senior(db, centre, name="B Linked")
+    link(db, linked, make_family(db, centre, "Fiona")[0], 1)
+    link(db, linked, make_family(db, centre, "Fred")[0], 2)
+    rows = client.get("/api/seniors", headers=h).json()
+    assert [(r["id"], r["contact_count"]) for r in rows] == [(alone.user_id, 0), (linked.user_id, 2)]
+    assert set(rows[0]) == SENIOR_KEYS | {"contact_count"}
+    # The register is not a record view: listing writes no `senior.viewed` entry.
+    assert db.scalars(select(AuditEntry).where(AuditEntry.action == "senior.viewed")).first() is None
+
+
+def _log(db, centre, actor, action, entity_type, entity_id, **detail):
+    record_audit(db, actor_id=actor.id if actor else None, centre_id=centre.id, action=action,
+                 entity_type=entity_type, entity_id=entity_id, at=FACTORY_NOW, detail=detail)
+    db.commit()
+
+
+def test_audit_rows_name_who_did_it_and_what_it_was_about(client, db):
+    centre = make_centre(db)
+    staff, h = make_staff(db, centre, "Priya Nair")
+    senior, _ = make_senior(db, centre, name="Lim Boon Huat")
+    donor, _ = make_donor(db, centre, "Dora Tan")
+    family, _ = make_family(db, centre, "Lim Mei Ling")
+    pledge = Pledge(centre_id=centre.id, donor_id=donor.id, category="rice", qty=10, condition="new",
+                    drop_off_date=FACTORY_NOW.date(), status="received", created_at=FACTORY_NOW)
+    db.add(pledge)
+    db.commit()
+    lot = StockLot(centre_id=centre.id, category="rice", pledge_id=pledge.id, qty_received=10, qty_remaining=10,
+                   received_at=FACTORY_NOW)
+    db.add(lot)
+    db.commit()
+    _log(db, centre, staff, "senior.viewed", "senior", senior.user_id)
+    _log(db, centre, staff, "user.created", "user", family.id, role="family")
+    _log(db, centre, staff, "pledge.received", "pledge", pledge.id, qty=10)
+    _log(db, centre, staff, "lot.written_off", "stock_lot", lot.id, qty=1, reason="Torn bag")
+    _log(db, centre, staff, "demo_clock.set", "centre", centre.id)
+    _log(db, centre, None, "escalation.centre_alerted", "escalation", 999_999)  # a case since removed
+    rows = client.get("/api/audit", headers=h).json()
+    got = [(r["action"], r["actor_name"], r["subject"]) for r in rows]
+    assert got == [
+        ("escalation.centre_alerted", None, None),
+        ("demo_clock.set", "Priya Nair", db.get(Centre, centre.id).name),
+        ("lot.written_off", "Priya Nair", "Rice (5 kg bag)"),
+        ("pledge.received", "Priya Nair", "Rice (5 kg bag) × 10 from Dora Tan"),
+        ("user.created", "Priya Nair", "Lim Mei Ling"),
+        ("senior.viewed", "Priya Nair", "Lim Boon Huat"),
+    ]
