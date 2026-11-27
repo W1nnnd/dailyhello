@@ -65,14 +65,14 @@ h2 {
 .sub {
   margin-top: var(--space-xs);
   max-width: 68ch;
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 .muted {
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 .loading {
   padding: var(--space-xxl) 0;
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 
 /* Cards and panels */
@@ -118,7 +118,7 @@ h2 {
   padding: var(--space-xs) 0;
 }
 .side-note {
-  color: var(--color-slate);
+  color: var(--text-secondary);
   font-size: var(--text-small);
   line-height: var(--lh-small);
 }
@@ -135,7 +135,7 @@ h2 {
   border: 1px solid var(--color-control-line); /* 3:1 or more, like inputs */
   border-radius: var(--radius-full);
   background: var(--color-canvas);
-  color: var(--color-slate); /* steel is 4.48:1 on white, under the 4.5:1 floor */
+  color: var(--text-secondary); /* steel is 4.48:1 on white, under the 4.5:1 floor */
   font: inherit;
   font-size: var(--text-button);
   font-weight: var(--weight-button);
@@ -166,7 +166,7 @@ h2 {
   font-weight: 500;
 }
 .hint {
-  color: var(--color-slate);
+  color: var(--text-secondary);
   font-size: var(--text-small);
   line-height: var(--lh-small);
 }
@@ -360,7 +360,7 @@ select:disabled {
   padding: var(--space-sm) var(--space-md);
   border: 1px dashed var(--color-hairline-strong);
   border-radius: var(--radius-md);
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 
 @media (max-width: 640px) {

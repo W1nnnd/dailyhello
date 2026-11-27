@@ -148,6 +148,7 @@
   --text-small: var(--font-size-body-sm);
   --lh-small: 1.5;
   --text-button: var(--font-size-button-md);
+  --text-secondary: var(--color-slate); /* 6.9:1 on white, 6.3:1 on surface */
   --weight-button: var(--font-weight-button);
   --control-height: var(--control-height-standard);
   --button-height: var(--control-height-standard);
@@ -168,6 +169,7 @@
   --text-small: var(--font-size-senior-small);
   --lh-small: 1.45;
   --text-button: var(--font-size-senior-body);
+  --text-secondary: var(--color-charcoal); /* rule 1: 7:1 or more for senior text; 12.5:1 on white, 11.4:1 on surface */
   --weight-button: var(--font-weight-button-senior);
   --control-height: var(--control-height-large);
   --button-height: var(--control-height-large);

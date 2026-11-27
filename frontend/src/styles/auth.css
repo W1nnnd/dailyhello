@@ -14,6 +14,7 @@
 .greeting .sub {
   font-size: var(--text-subtitle);
   line-height: 1.5;
+  text-wrap: pretty; /* no word alone on the last line */
 }
 /* The two blocks share a bottom edge: the side panel's rows share out the height the form needs. */
 .auth-grid {
@@ -32,13 +33,18 @@
 }
 .side-panel .schedule {
   flex: 1;
-  grid-auto-rows: 1fr;
+}
+.side-panel .schedule dd {
+  text-wrap: pretty;
 }
 .side-panel .schedule-row {
   align-content: center; /* the row sits in the middle of its share of the height */
   align-items: baseline; /* term and value share a first baseline */
 }
 @media (min-width: 1025px) {
+  .side-panel .schedule {
+    grid-auto-rows: 1fr; /* beside the form only: the rows share out its height, so the two blocks end level */
+  }
   .auth.senior .auth-panel,
   .auth.senior .side-panel {
     grid-column: span 6; /* the larger type needs the side panel wider, so the two end level */
@@ -75,7 +81,7 @@
   letter-spacing: 0.4em;
 }
 .auth-foot {
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 .auth-foot a {
   display: inline-flex;
@@ -97,6 +103,10 @@
   }
 }
 @media (max-width: 640px) {
+  /* On a phone the main button spans the card, like the tabs and inputs above it, so the form has one right edge */
+  .auth-panel .form .btn-primary {
+    justify-self: stretch;
+  }
   .greeting {
     margin-bottom: var(--space-xxl);
   }

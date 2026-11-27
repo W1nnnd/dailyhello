@@ -17,6 +17,12 @@
   display: grid;
   gap: var(--space-xs);
 }
+.senior h1,
+.senior h2,
+.checked-in-title,
+.confirm-title {
+  text-wrap: balance; /* a wrapped heading splits evenly, with no word alone on its last line */
+}
 .senior-head .sub {
   margin-top: 0;
   font-size: var(--text-subtitle);
@@ -108,7 +114,7 @@
   padding: var(--space-sm) var(--space-lg);
   border-radius: var(--radius-md);
   background: var(--state-away-bg);
-  color: var(--state-away-ink);
+  color: var(--color-charcoal); /* 10.6:1 on the gray tint; the state ink (slate) is under 7:1 */
   font-weight: 500;
 }
 
@@ -186,14 +192,14 @@
   gap: var(--space-xxs);
 }
 .step-context {
-  color: var(--color-slate);
+  color: var(--text-secondary);
 }
 .credit {
   justify-self: start;
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-md);
   background: var(--state-waiting-bg);
-  color: var(--state-waiting-ink);
+  color: var(--color-charcoal); /* 10.9:1 on sky; the state ink is 5.65:1, under the 7:1 senior floor */
   font-weight: 500;
   text-wrap: balance; /* "this week" never leaves one word alone on the second line */
 }
@@ -238,7 +244,7 @@
 }
 .pick-row:disabled .pick-title,
 .pick-row:disabled .pick-meta {
-  color: var(--color-slate);
+  color: var(--text-secondary); /* still words a senior reads: 7:1 or more; the grey ground and edge show it is used up */
 }
 .pick-row > .icon {
   color: var(--color-slate);
@@ -255,9 +261,10 @@
 }
 .pick-title {
   font-weight: 600;
+  text-wrap: balance; /* "Minced pork mee pok" or "Fishball noodle soup" never leaves one word alone on the second line */
 }
 .pick-meta {
-  color: var(--color-slate);
+  color: var(--text-secondary);
   font-size: var(--text-small);
   line-height: var(--lh-small);
 }
