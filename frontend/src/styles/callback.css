@@ -73,6 +73,7 @@
   min-width: 0;
 }
 .called-note {
+  padding-left: calc(1em + var(--space-xs)); /* under the words, past the check icon (1em) and its 8px gap */
   color: var(--color-slate);
   font-size: var(--font-size-body-sm);
   line-height: 1.5;
