@@ -1058,3 +1058,26 @@ test("an alerted row that has no case yet offers Check in; with its case it offe
   );
   expect(within(await rowOf("Tan Ah Mei")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]);
 });
+
+test("a case from an earlier day offers Send and Close with outcome, and no Record check-in", async () => {
+  // "Record check-in" records today's check-in: it cannot close an earlier day's case, and when the senior has
+  // already checked in today (as Rajan has) it would change nothing on screen
+  const earlier = { ...CASE, id: 96, senior_id: 357, senior_name: "Rajan Pillai", day: "2026-11-30" };
+  board(() => [LIM_CENTRE, RAJAN], {
+    "GET /api/escalations/96": earlier,
+    "GET /api/seniors/357": { ...LIM, id: 357, name: "Rajan Pillai", contacts: [] },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Rajan Pillai")).getByRole("button", { name: "Follow up" }));
+  const rajan = within(await screen.findByRole("region", { name: "Follow up: Rajan Pillai" }));
+  expect(await rajan.findByText("Case from Mon 30 Nov")).toBeInTheDocument();
+  const actions = within(rajan.getByRole("group", { name: "What to do" }));
+  expect(actions.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send", "Close with outcome"]);
+  expect(actions.getByRole("button", { name: "Send" })).toHaveClass("btn-primary"); // still the one primary
+
+  // Today's case keeps all three
+  const lim = await openPanel();
+  await lim.findByText("Centre alerted");
+  const todays = within(lim.getByRole("group", { name: "What to do" }));
+  expect(todays.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send", "Record check-in", "Close with outcome"]);
+});

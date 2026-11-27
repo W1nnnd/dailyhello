@@ -458,14 +458,18 @@ export default function EscalationPanel({
         )}
       </form>
       <div className="case-buttons">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={recordCheckin}
-        >
-          Record check-in
-        </button>
+        {/* It records today's check-in, which closes today's case. It cannot close a case from an earlier day,
+            so it is not offered there: "Close with outcome" is that case's way out */}
+        {!earlierDay && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={recordCheckin}
+          >
+            Record check-in
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-secondary"
