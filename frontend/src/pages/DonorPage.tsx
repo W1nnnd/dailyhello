@@ -1,6 +1,6 @@
 // Donations: pledge goods with the centre's rules beside the fields, and see what became of each pledge in
 // counts only. Who received anything is never sent to a donor, and this page shows only the fields it names.
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
@@ -175,6 +175,11 @@ function PledgeForm({
   const [error, setError] = useState<string | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const thanksRef = useRef<HTMLParagraphElement>(null);
+  // The pledge button is disabled while saving, so the focus would drop to <body>: it goes to the thanks instead.
+  useEffect(() => {
+    if (thanks) thanksRef.current?.focus();
+  }, [thanks]);
   const today = todayOn(useCentreClock());
   const dropOff = draft.dropOff ?? today;
   const chosen = categories?.find((c) => c.code === draft.category);
@@ -326,7 +331,7 @@ function PledgeForm({
             </p>
           )}
           {thanks && (
-            <p className="member-done state-ok" role="status">
+            <p ref={thanksRef} className="member-done state-ok" role="status" tabIndex={-1}>
               <IconCheck />
               {thanks}
             </p>

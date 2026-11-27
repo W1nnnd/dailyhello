@@ -217,3 +217,18 @@ test("an item keeps its count on its own line", async () => {
   const [goods] = await rowsOf();
   expect(within(goods).getByText(/Adult diapers/).textContent).toBe("Adult diapers (pack)\u00a0×\u00a02");
 });
+
+// Task 16 (W4): a task done with "No. I did not see them, or they were not well" says so in the row, with what the
+// volunteer found, for a visit and for a delivery.
+test.each([
+  ["visit", { ...VISIT, escalation_id: null }],
+  ["meal delivery", MEAL],
+])("a %s done as 'not seen, or not well' shows those words and what was found", async (_, base) => {
+  const done: StaffTaskOut = { ...base, status: "done", seen_well: false, note: "Feverish, could not stand", completed_at: sgt("12:20") };
+  tasksApi(() => [], () => [done]);
+  renderAt("/staff/tasks");
+  await userEvent.click(await main().findByRole("tab", { name: "Today" }));
+  const [row] = await rowsOf();
+  expect(row).toHaveTextContent("Did not see them, or they were not well");
+  expect(row).toHaveTextContent("Feverish, could not stand");
+});

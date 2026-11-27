@@ -278,3 +278,83 @@ test("nothing to receive is a designed empty state", async () => {
   expect(await main().findByText("Nothing to receive")).toBeInTheDocument();
   expect(await tab(/^To receive 0$/)).toBeInTheDocument();
 });
+
+// Task 16 (W5, W1): each stock action says in words that it worked, in a line above the table that takes the focus
+// and stays until the next action or a tab change.
+function doneLine() {
+  return main().getByText((_, el) => el?.classList.contains("stock-done") ?? false);
+}
+
+test("after a receive a status line says what came into stock and takes the focus, until the tab changes", async () => {
+  let pledged = [WIPES, MILK];
+  stockApi({
+    "GET /api/pledges?status=pledged": () => pledged,
+    "POST /api/pledges/189/receive": () => {
+      pledged = [MILK];
+      return { ...WIPES, status: "received" };
+    },
+  });
+  renderAt("/staff/stock");
+  const [wipes] = await rowsOf("To receive");
+  await userEvent.click(within(wipes).getByRole("button", { name: "Receive" }));
+  await userEvent.click(main().getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("Received 10 × Wet wipes (pack) into stock"));
+  const line = doneLine();
+  expect(line).toHaveAttribute("role", "status");
+  expect(line).toHaveAttribute("tabindex", "-1");
+  expect(line.querySelector("svg")).not.toBeNull(); // the icon beside the words
+  // above the table, in the panel
+  const table = main().getByRole("table", { name: "To receive" });
+  expect(line.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await waitFor(() => expect(line).toHaveFocus());
+
+  await userEvent.click(await tab(/^In stock/));
+  expect(main().queryByText(/Received 10/)).not.toBeInTheDocument();
+});
+
+test("after a write-off the line says how many of what were written off, focused", async () => {
+  stockApi({ "POST /api/lots/155/write-off": { ...CANNED, qty_remaining: 0 } });
+  renderAt("/staff/stock");
+  await userEvent.click(await tab(/^In stock/));
+  const [, canned] = await rowsOf("Stock lots");
+  await userEvent.click(within(canned).getByRole("button", { name: "Write off" }));
+  await userEvent.type(main().getByLabelText("Reason"), "Past its expiry date");
+  await userEvent.click(main().getByRole("button", { name: "Confirm write-off" }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("Wrote off 12 × Canned food (can)"));
+  await waitFor(() => expect(doneLine()).toHaveFocus());
+});
+
+test("after 'Mark collected' the line says what was collected by whom, focused, and the next action replaces it", async () => {
+  let requests = [COLLECTED, QUEUED, READY, DELIVERING];
+  stockApi({
+    "GET /api/item-requests": () => requests,
+    "POST /api/item-requests/381/collected": () => {
+      requests = requests.map((r) => (r.id === 381 ? { ...r, status: "collected" } : r));
+      return { ...READY, status: "collected" };
+    },
+  });
+  renderAt("/staff/stock");
+  await userEvent.click(await tab(/^Requests/));
+  await userEvent.click(await main().findByRole("button", { name: /Mark collected: Rajan Pillai/ }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("Marked Cooking oil (2 L) as collected by Rajan Pillai"));
+  await waitFor(() => expect(doneLine()).toHaveFocus());
+});
+
+test("opening the next action's form clears the last status line", async () => {
+  let pledged = [WIPES, MILK];
+  stockApi({
+    "GET /api/pledges?status=pledged": () => pledged,
+    "POST /api/pledges/189/receive": () => {
+      pledged = [MILK];
+      return { ...WIPES, status: "received" };
+    },
+  });
+  renderAt("/staff/stock");
+  const [wipes] = await rowsOf("To receive");
+  await userEvent.click(within(wipes).getByRole("button", { name: "Receive" }));
+  await userEvent.click(main().getByRole("button", { name: "Confirm" }));
+  await waitFor(() => expect(doneLine()).toBeInTheDocument());
+  const [milk] = await rowsOf("To receive");
+  await userEvent.click(within(milk).getByRole("button", { name: "Receive" }));
+  expect(main().queryByText(/Received 10/)).not.toBeInTheDocument();
+});

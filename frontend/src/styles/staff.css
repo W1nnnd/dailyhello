@@ -570,37 +570,98 @@
   color: var(--color-ink);
 }
 
-/* Fixed columns, so both tabs put each column at the same x. Measured at 16px plus 2 x 16 padding: kind 172
-   ("Goods delivery" and its icon), senior 168, when 152 (a one-day window on one line; a two-day one breaks after
-   "to"), status 136 (the widest badge), volunteer 264 (select, 8, Assign). 172 + 168 + 152 + 136 + 264 = 892
-   (55.75rem), and What takes the other 208 of 1100; in rem, so they grow with the text. Below 68rem of width the
-   table becomes stacked rows. Rows are 60px or more (a 44px control + 2 x 8, plus the rule). */
-@media (min-width: 1025px) {
-  .tasks {
-    table-layout: fixed;
+/* The wide table: four columns, each row in two lines, so "What" has the room. Kind with its status under it;
+   the senior with the time under it; What takes all the width left (a long meal line wraps once, not five times);
+   Volunteer as wide as its select and Assign need. Measured at 16px with 2 x 12 padding: kind 164 ("Goods delivery"
+   and its icon; the widest badge fits under it), senior and time 260 ("26 Nov 10:15 to 28 Nov 18:00" on one line),
+   volunteer 256 (select 146, 8, Assign 78). 164 + 260 + 256 = 680 (42.5rem), so What gets 420 of 1100: the longest
+   meal line ("Fishball noodle soup from Redhill Fishball Noodles, Redhill Lane Blk 85 (Redhill Food Centre)", 696px)
+   takes two lines, where five columns left it 206px and five lines.
+   The rows are CSS grids with the same tracks, so every column keeps one x; the table and its cells keep their
+   roles, and the When and Status headers stay for screen readers. Below 68rem of width the rows stack instead. */
+@container tasks (min-width: 68rem) {
+  .tasks,
+  .tasks thead,
+  .tasks tbody {
+    display: block;
+  }
+  .tasks tr {
+    display: grid;
+    grid-template-columns: 10.25rem 16.25rem minmax(0, 1fr) 16rem;
+  }
+  .tasks thead tr {
+    grid-template-areas: "kind name what volunteer";
+    border-bottom: 1px solid var(--color-hairline);
+  }
+  .tasks th,
+  .tasks td {
+    padding-right: var(--space-sm);
+    padding-left: var(--space-sm);
+  }
+  .tasks thead th {
+    border-bottom: 0;
+  }
+  .tasks thead .col-when,
+  .tasks thead .col-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tasks tbody tr {
+    grid-template-areas:
+      "kind name what volunteer"
+      "status when what volunteer";
+    align-content: center;
+    row-gap: var(--space-xxs);
+    min-height: 61px; /* the 60px row floor, plus its rule */
+    padding: var(--space-xs) 0;
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .tasks tbody tr:last-child {
+    border-bottom: 0;
   }
   .tasks tbody th,
   .tasks tbody td {
-    height: 61px;
+    height: auto; /* the 60px floor is the row's */
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
   .tasks .col-kind {
-    width: 10.75rem;
+    grid-area: kind;
   }
   .tasks .col-name {
-    width: 10.5rem;
+    grid-area: name;
+    white-space: normal;
+  }
+  .tasks .col-what {
+    grid-area: what;
+    align-self: center;
   }
   .tasks .col-when {
-    width: 9.5rem;
-    white-space: normal;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-xs);
+    grid-area: when;
+    white-space: normal; /* a window wider than its 236px breaks after "to" rather than run into What */
+  }
+  .tasks .col-when .stage {
+    margin-top: 0;
   }
   .tasks .col-status {
-    width: 8.5rem;
+    grid-area: status;
+    width: auto;
+  }
+  .tasks .col-kind,
+  .tasks .col-status {
+    width: auto;
   }
   .tasks .col-volunteer {
-    width: 16.5rem;
-  }
-  .tasks tbody .col-name {
-    white-space: normal;
+    grid-area: volunteer;
+    align-self: center;
   }
   .tasks .assign select {
     min-width: 0;
@@ -639,7 +700,9 @@
 /* ---------- the strip's width: each label on one line ----------
    The board's strip holds six to eight counts. On a wide page each cell is at least as wide as its label, so
    "Needs follow-up" never breaks; the eight labels and their padding need about 63rem. When the page is narrower than
-   that (a smaller window, or a larger text size) the counts go into rows of three, as on a tablet. */
+   that (a smaller window, a tablet, or a larger text size) the counts wrap into rows of four while each cell still
+   holds its label on one line (41rem: four cells of 10rem), else three, and two on a phone. The cells of the last row
+   grow to fill it, whatever the count: the strip never ends in empty cells, and seven counts read 4 + 3, not 3 + 3 + 1. */
 .today-page {
   container: today / inline-size;
 }
@@ -650,28 +713,16 @@
 }
 @container today (max-width: 63.99rem) {
   .strip {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
   }
-  .strip-cell:last-child:nth-child(3n + 1) {
-    grid-column: 1 / -1;
-  }
-  .strip-cell:last-child:nth-child(3n + 2) {
-    grid-column: span 2;
+  .strip-cell {
+    flex: 1 0 calc((100% - 2px) / 3 - 0.5px); /* three to a row (two 1px dividers); the last row's cells grow */
   }
 }
-
-/* ---------- tablet: the strip in three columns ---------- */
-@media (max-width: 1024px) {
-  .strip {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .strip-cell:last-child:nth-child(3n + 1) {
-    grid-column: 1 / -1;
-  }
-  .strip-cell:last-child:nth-child(3n + 2) {
-    grid-column: span 2;
+@container today (min-width: 41rem) and (max-width: 63.99rem) {
+  .strip-cell {
+    flex-basis: calc((100% - 3px) / 4 - 0.5px); /* four to a row */
   }
 }
 
@@ -681,17 +732,8 @@
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
   }
-  .strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .strip-cell:last-child:nth-child(3n + 1),
-  .strip-cell:last-child:nth-child(3n + 2) {
-    grid-column: auto;
-  }
-  .strip-cell:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
   .strip-cell {
+    flex-basis: calc((100% - 1px) / 2 - 0.5px); /* two to a row; an odd last cell fills its row */
     padding: var(--space-sm) var(--space-md);
   }
 }

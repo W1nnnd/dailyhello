@@ -155,7 +155,9 @@ test("opening the step from the home puts the focus on its heading", async () =>
   signedInAsSenior("08:30", { "GET /api/me/today": CHECKED_IN_DAY });
   renderAt("/senior");
   await userEvent.click(await main().findByRole("link", { name: "I will be away" }));
-  await waitFor(() => expect(main().getByRole("heading", { level: 1, name: "I will be away" })).toHaveFocus());
+  // Task 16 (S2): one rule for every senior step: the step's own heading, as on the meal and items steps.
+  await waitFor(() => expect(main().getByRole("heading", { level: 2, name: "When will you be away?" })).toHaveFocus());
+  expect(main().getByRole("heading", { level: 1, name: "I will be away" })).not.toHaveAttribute("tabindex");
 });
 
 test("the reasons' lead-in is balanced, so no word is left alone on its line", async () => {

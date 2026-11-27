@@ -172,3 +172,11 @@ test("a double tap on 'Ask for this' asks once", async () => {
   await main().findByText("A volunteer will bring it");
   expect(requestsTo(fetchMock, "POST /api/me/item-requests")).toHaveLength(1);
 });
+
+// Task 16 (S2): the first step takes the focus when it opens from the home.
+test("opening the items step from the home puts the focus on 'What would you like?'", async () => {
+  signedInAsSenior("08:40", itemRoutes({ "GET /api/me/today": { ...EMPTY_DAY, checked_in_at: sgt("08:31") } }));
+  renderAt("/senior");
+  await userEvent.click(await main().findByRole("link", { name: "Ask for items" }));
+  await waitFor(() => expect(main().getByRole("heading", { name: "What would you like?" })).toHaveFocus());
+});

@@ -151,3 +151,43 @@ def test_failed_task_needs_a_reason(client, db, clock):
     assert messages(db, staff2, "in_app")[-1].body == expected
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "task.failed")).one().actor_id == vol.id
     assert client.post(f"/api/tasks/{task_id}/failed", json={"reason": "again"}, headers=vol_h).status_code == 409
+
+
+def test_not_seen_or_not_well_needs_what_was_found_and_keeps_the_case_open(client, db, clock):
+    """Task 16 (W4): "No. I did not see them, or they were not well" needs a note; the case stays open for staff."""
+    centre, staff, staff_h, senior, _, _, _, _ = scene(db)
+    vol, vol_h = make_volunteer(db, centre)
+    escalation = open_escalation(db, centre, clock)
+    task_id = assign_visit(client, escalation, vol, staff_h)["id"]
+    for body in ({"seen_well": False}, {"seen_well": False, "note": "  "}):
+        r = client.post(f"/api/tasks/{task_id}/done", json=body, headers=vol_h)
+        assert r.status_code == 422 and r.json()["error"] == "note_required", body
+    db.expire_all()
+    assert db.get(Task, task_id).status == "assigned"
+    r = client.post(f"/api/tasks/{task_id}/done", json={"seen_well": False, "note": "Feverish, could not stand"},
+                    headers=vol_h)
+    assert r.status_code == 200 and r.json()["status"] == "done"
+    db.expire_all()
+    assert db.get(Task, task_id).note == "Feverish, could not stand"
+    assert db.scalars(select(Checkin)).first() is None
+    assert db.get(Escalation, escalation.id).closed_at is None  # still the centre's case, on the board
+    detail = client.get(f"/api/escalations/{escalation.id}", headers=staff_h).json()
+    assert detail["closed_at"] is None
+    assert [(v["status"], v["seen_well"], v["note"]) for v in detail["visits"]] == [
+        ("done", False, "Feverish, could not stand")]
+
+
+def test_open_send_close_writes_one_record_view(client, db, clock):
+    """Task 16 (W6): the panel's opening reads the record once; its case reloads and actions write no view."""
+    centre, staff, staff_h, senior, _, _, _, _ = scene(db)
+    vol, _ = make_volunteer(db, centre)
+    escalation = open_escalation(db, centre, clock)
+    assert client.get(f"/api/seniors/{senior.user_id}", headers=staff_h).status_code == 200  # the panel opens
+    client.get(f"/api/escalations/{escalation.id}", headers=staff_h)
+    assign_visit(client, escalation, vol, staff_h)  # Send
+    client.get(f"/api/escalations/{escalation.id}", headers=staff_h)  # the panel reloads its case
+    r = client.post(f"/api/escalations/{escalation.id}/close", json={"outcome": "ok_forgot"}, headers=staff_h)
+    assert r.status_code == 200
+    client.get(f"/api/escalations/{escalation.id}", headers=staff_h)
+    views = db.scalars(select(AuditEntry).where(AuditEntry.action == "senior.viewed")).all()
+    assert [(v.actor_id, v.entity_id) for v in views] == [(staff.id, str(senior.user_id))]

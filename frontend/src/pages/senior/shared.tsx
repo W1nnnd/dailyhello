@@ -1,5 +1,5 @@
 // Pieces the three senior pages share: the centre's clock, money and meal words, the icons and the page frame.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { DemoClockOut, MealKind } from "../../api/types";
@@ -52,18 +52,20 @@ export function greetingFor(clock: CentreClock | null): string {
 }
 
 /**
- * Moves the focus to the element with `targetId` (a step heading, or an outcome) whenever `stepKey` changes after
- * the senior has acted. A chosen row unmounts with its step, so without this the focus would fall to <body>.
- * Returns the function to call when the senior acts; the first render keeps the focus where the browser put it.
+ * One rule for every senior step: when a step opens, the focus moves to its heading (or, after the last step, to the
+ * outcome), so a screen reader reads where the senior is. `stepKey` names the step; the element with `targetId` is
+ * focused once per step, as soon as it is drawn (a step that is still loading has no heading yet, so the focus waits
+ * for it). A chosen row unmounts with its step, so without this the focus would fall to <body>.
  */
-export function useStepFocus(stepKey: string, targetId: string): () => void {
-  const acted = useRef(false);
+export function useStepFocus(stepKey: string, targetId: string): void {
+  const focused = useRef<string | null>(null);
   useEffect(() => {
-    if (acted.current) document.getElementById(targetId)?.focus();
-  }, [stepKey, targetId]);
-  return useCallback(() => {
-    acted.current = true;
-  }, []);
+    if (focused.current === stepKey) return;
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    target.focus();
+    focused.current = stepKey;
+  });
 }
 
 /** The page frame: a narrow, single column that every senior page shares. */

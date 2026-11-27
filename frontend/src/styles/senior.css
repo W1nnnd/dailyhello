@@ -185,7 +185,14 @@
   gap: var(--space-md);
 }
 .senior-step h2 {
+  justify-self: start; /* as wide as its words, so the keyboard focus ring hugs the heading, not the whole column */
+  max-width: 100%;
   font-size: var(--font-size-heading-3);
+}
+/* The focus lands on the step heading when a step opens, for screen readers. The ring shows for keyboard users
+   only, the standard 2px primary ring with its offset (base.css); a pointer user sees no ring on a heading. */
+.senior-step h2:focus:not(:focus-visible) {
+  outline: none;
 }
 .step-head {
   display: grid;
@@ -471,7 +478,8 @@
 .checked-in-text > .away-actions {
   margin-top: var(--space-sm);
 }
-.away-done {
+.away-done,
+.done-line {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -482,13 +490,18 @@
   color: var(--color-ink);
   font-weight: 500;
 }
-.away-done .icon {
+.away-done .icon,
+.done-line .icon {
   color: var(--state-ok-ink);
 }
-.away-done:focus {
+.away-done:focus,
+.done-line:focus,
+.checked-in:focus {
   outline: none;
 }
-.away-done:focus-visible {
+.away-done:focus-visible,
+.done-line:focus-visible,
+.checked-in:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -523,10 +536,6 @@
 }
 .away-field input[aria-invalid="true"] {
   border-color: var(--error-ink-senior);
-}
-.away-title:focus,
-.away-title:focus-visible {
-  outline: none; /* the focus lands here when the step opens, for screen readers; the heading is not a control */
 }
 .away-why {
   text-wrap: balance; /* "Why? You can leave this out" never leaves "out" alone on its line */

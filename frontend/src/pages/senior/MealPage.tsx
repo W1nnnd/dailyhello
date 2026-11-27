@@ -103,10 +103,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
         : !dish
           ? "dishes"
           : "confirm";
-  const acted = useStepFocus(stepKey, "step-title");
+  useStepFocus(stepKey, "step-title");
 
   function go(next: Record<string, string | null>) {
-    acted();
     const p = new URLSearchParams({ meal });
     for (const key of ["centre", "stall", "dish"]) {
       const value = key in next ? next[key] : params.get(key);
@@ -117,7 +116,6 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   }
 
   function back() {
-    acted();
     if (dish) go({ dish: null });
     else if (stall) go({ stall: null, dish: null });
     else if (centre) go({ centre: null, stall: null, dish: null });
@@ -130,8 +128,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
     setOrderError(null);
     try {
       const body: MealIn = { dish_id: dish.id, meal };
-      await postJson<MealOrderOut>("/api/me/meals", body);
-      navigate("/senior");
+      const out = await postJson<MealOrderOut>("/api/me/meals", body);
+      // The home says what was ordered in a line under Today, and the focus goes there (the button is gone).
+      navigate("/senior", { state: { mealOrdered: { meal, dish: out.dish_name } } });
     } catch (err) {
       setOrderError(orderText(err, meal, options));
       setOrdering(false);

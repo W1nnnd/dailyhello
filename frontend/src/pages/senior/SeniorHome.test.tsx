@@ -358,3 +358,41 @@ test("after check-in 'I will be away' is set apart from the day's actions", asyn
   expect(order.parentElement).not.toContainElement(away);
   expect(away.closest(".away-offer")).toHaveTextContent("Going away for a day or more?");
 });
+
+// Task 16 (W1): an action that removes the pressed control moves the focus to the line that says what happened.
+test("'I'm OK' moves the focus to the check-in confirmation", async () => {
+  signedInAsSenior("08:30", dayThatChecksIn());
+  renderAt("/senior");
+  await userEvent.click(await screen.findByRole("button", { name: "I'm OK" }));
+  const done = (await screen.findByText(/You checked in at/)).closest(".checked-in") as HTMLElement;
+  expect(done).toHaveAttribute("role", "status");
+  expect(done).toHaveAttribute("tabindex", "-1");
+  await waitFor(() => expect(done).toHaveFocus());
+});
+
+test("'I don't feel well' moves the focus to the check-in confirmation", async () => {
+  signedInAsSenior("08:30", dayThatChecksIn());
+  renderAt("/senior");
+  await userEvent.click(await screen.findByRole("button", { name: "I don't feel well" }));
+  const done = (await screen.findByText(/You checked in at/)).closest(".checked-in") as HTMLElement;
+  await waitFor(() => expect(done).toHaveFocus());
+  expect(done).toHaveTextContent("We have told the centre");
+});
+
+test("cancelling an order says so in a status line under Today, which takes the focus", async () => {
+  let meals = [LUNCH_ORDER];
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": () => ({ ...CHECKED_IN, meals }),
+    "POST /api/meals/7/cancel": () => {
+      meals = [];
+      return { ...LUNCH_ORDER, status: "cancelled" };
+    },
+  });
+  renderAt("/senior");
+  await userEvent.click(await screen.findByRole("button", { name: "Cancel order" }));
+  const today = within(await main().findByRole("region", { name: "Today" }));
+  const line = await today.findByRole("status");
+  expect(line).toHaveTextContent("Your lunch order is cancelled");
+  expect(line).toHaveAttribute("tabindex", "-1");
+  await waitFor(() => expect(line).toHaveFocus());
+});

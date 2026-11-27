@@ -8,7 +8,7 @@ import { postJson } from "../../api/client";
 import type { AbsenceIn, AbsenceOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, todayOn, withFirstDay } from "../awayDates";
-import { IconBack, IconCheck, SeniorPage, useCentreClock } from "./shared";
+import { IconBack, IconCheck, SeniorPage, useCentreClock, useStepFocus } from "./shared";
 
 const LABEL: Record<AwayField, string> = { start_day: "First day away", end_day: "Last day away" };
 const MISSING: Record<AwayField, string> = {
@@ -27,11 +27,10 @@ export default function AwayPage() {
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<AwayField | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // A new page: the focus starts on its heading, so a screen reader reads where the senior is (the browser would
-  // otherwise leave it on <body> after the link from the home).
-  useEffect(() => headingRef.current?.focus(), []);
+  // The step's heading takes the focus once the form is drawn (the browser would otherwise leave it on <body> after
+  // the link from the home): the same rule as every senior step.
+  useStepFocus(dates === null ? "loading" : "dates", "step-title");
 
   // The first day starts as today on the centre's clock, once the clock is known.
   useEffect(() => {
@@ -82,9 +81,7 @@ export default function AwayPage() {
         Back
       </button>
       <header className="senior-head">
-        <h1 ref={headingRef} className="away-title" tabIndex={-1}>
-          I will be away
-        </h1>
+        <h1>I will be away</h1>
         <p className="sub">We will not ask you to check in on these days</p>
       </header>
       {dates === null ? (

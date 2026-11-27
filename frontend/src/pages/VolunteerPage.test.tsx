@@ -92,8 +92,13 @@ test("one card per task, earliest first, with the kind, who, where, when, what t
     "Rice (5 kg bag) × 1",
     "Cooking oil (2 L) × 1",
   ]);
+  // One primary on the screen: the first card's Done, the task to do next (Task 16, W3).
+  expect(within(visit).getByRole("button", { name: "Done" })).toHaveClass("btn-primary");
+  for (const card of [meal, goods]) {
+    expect(within(card).getByRole("button", { name: "Done" })).toHaveClass("btn-secondary");
+    expect(within(card).getByRole("button", { name: "Done" })).not.toHaveClass("btn-primary");
+  }
   for (const card of [visit, meal, goods]) {
-    expect(within(card).getByRole("button", { name: "Done" })).toHaveClass("btn-primary");
     expect(within(card).getByRole("button", { name: "Couldn't finish" })).toHaveClass("btn-secondary");
   }
 });
@@ -109,9 +114,9 @@ test("a delivery window that runs over several days gives its last day", async (
 });
 
 test.each([
-  ["Yes, I saw them and they were well", true],
-  ["No, I did not see them", false],
-])("Done, then “%s”, posts seen_well %s with the note, and the card leaves the list", async (answer, seenWell) => {
+  ["Yes, I saw them and they were well", true, "Note (optional)"],
+  ["No. I did not see them, or they were not well", false, "What you found"],
+])("Done, then “%s”, posts seen_well %s with the note, and the card leaves the list", async (answer, seenWell, noteLabel) => {
   let tasks = [VISIT, MEAL];
   const fetchMock = withTasks(() => tasks, {
     "POST /api/tasks/32/done": () => {
@@ -125,7 +130,7 @@ test.each([
 
   const question = within(visit).getByRole("group", { name: "Did you see them, and were they well?" });
   await userEvent.click(within(question).getByRole("radio", { name: answer }));
-  await userEvent.type(within(visit).getByLabelText("Note (optional)"), "Phone was flat");
+  await userEvent.type(within(visit).getByLabelText(noteLabel), "Phone was flat");
   await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
 
   expect(await main().findByText("Saved. Thank you")).toBeInTheDocument();
@@ -205,7 +210,7 @@ test.each([404, 409])("a task that is no longer theirs (%s) says so and reloads 
   renderAt("/volunteer");
   const [visit] = await cards();
   await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
-  await userEvent.click(within(visit).getByRole("radio", { name: "No, I did not see them" }));
+  await userEvent.click(within(visit).getByRole("radio", { name: "Yes, I saw them and they were well" }));
   await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
 
   expect(await main().findByText("This task has changed")).toBeInTheDocument();
@@ -247,4 +252,103 @@ test("a failed load says so and can be tried again", async () => {
   fail = false;
   await userEvent.click(main().getByRole("button", { name: "Try again" }));
   expect(await cards()).toHaveLength(1);
+});
+
+// --- Task 16: one primary per screen state (W3); "No" covers "not seen" and "not well", with a required note (W4) ---
+
+function primaries() {
+  return main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"));
+}
+
+test("one task: its Done is the one primary button", async () => {
+  withTasks(() => [VISIT]);
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  expect(primaries()).toEqual([within(visit).getByRole("button", { name: "Done" })]);
+});
+
+test("two tasks: only the first card's Done is primary; the second's is the standard button", async () => {
+  withTasks(() => [MEAL, VISIT]);
+  renderAt("/volunteer");
+  const [visit, meal] = await cards();
+  expect(primaries()).toEqual([within(visit).getByRole("button", { name: "Done" })]);
+  expect(within(meal).getByRole("button", { name: "Done" })).toHaveClass("btn", "btn-secondary");
+});
+
+test.each([
+  ["first", "Done"],
+  ["second", "Done"],
+  ["second", "Couldn't finish"],
+])("a %s card in its %s step: that step's Save is the only primary on the page", async (which, action) => {
+  withTasks(() => [VISIT, MEAL]);
+  renderAt("/volunteer");
+  const list = await cards();
+  const card = which === "first" ? list[0] : list[1];
+  await userEvent.click(within(card).getByRole("button", { name: action }));
+  expect(primaries()).toEqual([within(card).getByRole("button", { name: "Save" })]);
+});
+
+test("the answers are 'Yes, I saw them and they were well' and 'No. I did not see them, or they were not well'", async () => {
+  withTasks(() => [VISIT]);
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  const question = within(visit).getByRole("group", { name: "Did you see them, and were they well?" });
+  expect(within(question).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
+    "Yes, I saw them and they were well",
+    "No. I did not see them, or they were not well",
+  ]);
+});
+
+test("'No' makes the note 'What you found' and required: empty, Save says 'Say what you found' beside it", async () => {
+  let tasks = [VISIT];
+  const fetchMock = withTasks(() => tasks, {
+    "POST /api/tasks/32/done": () => {
+      tasks = [];
+      return { ...VISIT, status: "done" };
+    },
+  });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  expect(within(visit).getByLabelText("Note (optional)")).not.toBeRequired();
+  await userEvent.click(within(visit).getByRole("radio", { name: "No. I did not see them, or they were not well" }));
+  const note = within(visit).getByLabelText("What you found");
+  expect(note).toBeRequired();
+  expect(within(visit).queryByLabelText("Note (optional)")).not.toBeInTheDocument();
+
+  await userEvent.type(note, "   ");
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  expect(note).toHaveAccessibleDescription("Say what you found");
+  expect(note).toHaveAttribute("aria-invalid", "true");
+  expect(note).toHaveFocus();
+  expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([]);
+
+  await userEvent.clear(note);
+  await userEvent.type(note, "Feverish, called the centre");
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([
+      { seen_well: false, note: "Feverish, called the centre" },
+    ]),
+  );
+});
+
+test("'Yes' keeps the note optional", async () => {
+  const fetchMock = withTasks(() => [VISIT], { "POST /api/tasks/32/done": { ...VISIT, status: "done" } });
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  await userEvent.click(within(visit).getByRole("radio", { name: "Yes, I saw them and they were well" }));
+  expect(within(visit).getByLabelText("Note (optional)")).not.toBeRequired();
+  await userEvent.click(within(visit).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(requestsTo(fetchMock, "POST /api/tasks/32/done")).toEqual([{ seen_well: true }]));
+});
+
+test("a meal delivery's done step asks the same question, which reads for a delivery too", async () => {
+  withTasks(() => [MEAL]);
+  renderAt("/volunteer");
+  const [meal] = await cards();
+  await userEvent.click(within(meal).getByRole("button", { name: "Done" }));
+  expect(within(meal).getByRole("group", { name: "Did you see them, and were they well?" })).toBeInTheDocument();
 });

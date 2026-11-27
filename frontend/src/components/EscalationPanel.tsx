@@ -109,7 +109,7 @@ export function timeline(
         at: v.completed_at,
         text: v.seen_well
           ? `${name} saw them and they are well`
-          : `${name} visited but did not see them`,
+          : `${name} did not see them, or they were not well`,
         note: v.note,
       });
     } else if (v.status === "failed" && v.completed_at) {
@@ -207,7 +207,12 @@ export default function EscalationPanel({
     }
   }, [seniorId]);
 
+  // Once per opening, even when the effect runs twice (StrictMode mounts effects twice in development): each read
+  // of the record writes an "Opened … record" entry in the activity log. "Try again" calls loadOnce itself.
+  const recordRead = useRef(false);
   useEffect(() => {
+    if (recordRead.current) return;
+    recordRead.current = true;
     loadOnce();
   }, [loadOnce]);
 

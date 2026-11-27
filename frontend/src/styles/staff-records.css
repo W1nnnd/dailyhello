@@ -1008,3 +1008,8 @@ textarea[aria-invalid="true"] {
     text-align: left;
   }
 }
+
+/* Stock: the line that says what the last action did, above the table, 16px off it like the other stacked blocks */
+.stock-done {
+  margin-bottom: var(--space-md);
+}

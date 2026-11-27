@@ -88,6 +88,9 @@ export default function StockPage() {
   const [openRow, setOpenRow] = useState<OpenRow>(null);
   const [collecting, setCollecting] = useState<number | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  // What the last action did, in words above the table: it stays until the next action or a tab change.
+  const [done, setDone] = useState<string | null>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
   const latest = useRef({ pledges: 0, stock: 0, requests: 0 });
 
   /** Fetch one source; only the newest answer for it may land, and a failed refresh keeps what is on screen. */
@@ -121,17 +124,30 @@ export default function StockPage() {
       .catch(() => setToday(sgtDate(new Date().toISOString())));
   }, [loadAll]);
 
-  async function changed() {
+  // The row (or its button) that was used is gone after an action, so the focus goes to the line that says so.
+  useEffect(() => {
+    if (done) doneRef.current?.focus();
+  }, [done]);
+
+  function openForm(row: OpenRow) {
+    setOpenRow(row);
+    setDone(null);
+  }
+
+  async function changed(words: string) {
     setOpenRow(null);
     await loadAll();
+    setDone(words);
   }
 
   async function markCollected(r: StaffItemRequestOut) {
     setCollecting(r.id);
     setRowError(null);
+    setDone(null);
     try {
       await postJson(`/api/item-requests/${r.id}/collected`, {});
       await loadAll();
+      setDone(`Marked ${r.name} as collected by ${r.senior_name}`);
     } catch (err) {
       setRowError(`We could not mark ${r.senior_name}'s ${r.name} as collected. ${errorText(err)}`);
     } finally {
@@ -217,7 +233,7 @@ export default function StockPage() {
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-small"
-                                onClick={() => setOpenRow({ kind: "receive", id: p.id })}
+                                onClick={() => openForm({ kind: "receive", id: p.id })}
                               >
                                 Receive
                               </button>
@@ -225,7 +241,13 @@ export default function StockPage() {
                           </td>
                         </>
                       }
-                      form={<ReceiveForm pledge={p} onDone={changed} onCancel={() => setOpenRow(null)} />}
+                      form={
+                        <ReceiveForm
+                          pledge={p}
+                          onDone={(n) => changed(`Received ${n} × ${p.category_name} into stock`)}
+                          onCancel={() => setOpenRow(null)}
+                        />
+                      }
                     />
                   );
                 })}
@@ -280,7 +302,7 @@ export default function StockPage() {
                         <button
                           type="button"
                           className="btn btn-secondary btn-small"
-                          onClick={() => setOpenRow({ kind: "writeoff", id: l.id })}
+                          onClick={() => openForm({ kind: "writeoff", id: l.id })}
                         >
                           Write off
                         </button>
@@ -288,7 +310,13 @@ export default function StockPage() {
                     </td>
                   </>
                 }
-                form={<WriteOffForm lot={l} onDone={changed} onCancel={() => setOpenRow(null)} />}
+                form={
+                  <WriteOffForm
+                    lot={l}
+                    onDone={(n) => changed(`Wrote off ${n} × ${l.name}`)}
+                    onCancel={() => setOpenRow(null)}
+                  />
+                }
               />
             );
           };
@@ -439,6 +467,7 @@ export default function StockPage() {
               setTab(value);
               setOpenRow(null);
               setRowError(null);
+              setDone(null);
             }}
           >
             {label}
@@ -452,6 +481,12 @@ export default function StockPage() {
         ))}
       </div>
       <div id="stock-panel" role="tabpanel" aria-labelledby={`stock-tab-${tab}`} className="records-panel">
+        {done && (
+          <p ref={doneRef} className="member-done state-ok stock-done" role="status" tabIndex={-1}>
+            <IconCheck />
+            {done}
+          </p>
+        )}
         {body}
       </div>
     </div>
@@ -519,7 +554,7 @@ function quantityError(err: unknown, most: number): string | null {
   return err instanceof ApiError && err.error === "bad_quantity" ? `Enter a number from 1 to ${most}` : null;
 }
 
-function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onDone: () => Promise<void>; onCancel: () => void }) {
+function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onDone: (qty: number) => Promise<void>; onCancel: () => void }) {
   const [qty, setQty] = useState(String(pledge.qty));
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -543,7 +578,7 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
     try {
       const body: ReceiveIn = { qty: n };
       await postJson(`/api/pledges/${pledge.id}/receive`, body); // the server checks the range: 422 bad_quantity
-      await onDone();
+      await onDone(n);
     } catch (err) {
       const words = quantityError(err, pledge.qty);
       if (words) {
@@ -593,7 +628,7 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
   );
 }
 
-function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: () => Promise<void>; onCancel: () => void }) {
+function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qty: number) => Promise<void>; onCancel: () => void }) {
   const [qty, setQty] = useState(String(lot.qty_remaining));
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<{ qty?: string; reason?: string }>({});
@@ -623,7 +658,7 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: () 
     try {
       const body: WriteOffIn = { qty: n, reason: reason.trim() };
       await postJson(`/api/lots/${lot.id}/write-off`, body);
-      await onDone();
+      await onDone(n);
     } catch (err) {
       if (err instanceof ApiError && err.error === "reason_required") setErrors({ reason: "Say why it is written off" });
       else if (quantityError(err, lot.qty_remaining)) setErrors({ qty: range });

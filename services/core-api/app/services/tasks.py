@@ -189,7 +189,13 @@ def _item_request_of(session: Session, task: Task) -> ItemRequest | None:
 
 def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bool, note: str | None,
                   now: datetime) -> Task:
-    """One transaction: the task, its meal order, the check-in and the closed case are saved together or not at all."""
+    """One transaction: the task, its meal order, the check-in and the closed case are saved together or not at all.
+
+    "No" (`seen_well` false) means "I did not see them, or they were not well": the volunteer must say what they found,
+    no check-in is recorded, and an open case stays open for staff."""
+    note = (note or "").strip() or None
+    if not seen_well and note is None:
+        raise Invalid("note_required", "Say what you found")
     task = _own_assigned_task(session, volunteer, task_id)
     task.status = "done"
     task.seen_well = seen_well

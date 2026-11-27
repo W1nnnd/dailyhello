@@ -345,3 +345,34 @@ test("tags show in one fixed order on the dish list and the confirm step", async
     "Less oil and salt",
   ]);
 });
+
+// Task 16 (S2, W1): the first step takes the focus when it opens from the home; ordering returns home and the focus
+// goes to the line under Today that says the order is placed.
+test("opening the meal step from the home puts the focus on 'Choose a food centre'", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior");
+  await userEvent.click(await main().findByRole("link", { name: "Order lunch" }));
+  await waitFor(() => expect(main().getByRole("heading", { name: "Choose a food centre" })).toHaveFocus());
+});
+
+test("ordering returns home, where a status line under Today says what was ordered and takes the focus", async () => {
+  signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": reply(201, ORDER) }));
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+  await userEvent.click(await main().findByRole("button", { name: "Order this lunch" }));
+  const today = within(await main().findByRole("region", { name: "Today" }));
+  const line = await today.findByRole("status");
+  expect(line).toHaveTextContent("Lunch ordered: Fishball noodle soup");
+  expect(line).toHaveAttribute("tabindex", "-1");
+  await waitFor(() => expect(line).toHaveFocus());
+});
+
+test("ordering dinner says so the same way", async () => {
+  signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": reply(201, { ...ORDER, meal: "dinner" }) }));
+  renderAt("/senior/meal?meal=dinner");
+  await chooseFishballSoup();
+  await userEvent.click(await main().findByRole("button", { name: "Order this dinner" }));
+  const line = await within(await main().findByRole("region", { name: "Today" })).findByRole("status");
+  expect(line).toHaveTextContent("Dinner ordered: Fishball noodle soup");
+  await waitFor(() => expect(line).toHaveFocus());
+});

@@ -274,3 +274,17 @@ test("a date the donor chose is kept when the centre's clock arrives", async () 
   await new Promise((r) => setTimeout(r, 20));
   expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-09");
 });
+
+// Task 16 (W1): the pressed button is disabled while saving, so the focus would drop to <body>; it goes to the thanks.
+test("after a pledge the focus moves to the thank-you line", async () => {
+  donorRoutes({
+    "POST /api/pledges": reply(201, { id: 56, category: "adult_diapers", qty: 1, status: "pledged", expiry_date: null, condition: "new", drop_off_date: "2026-12-05" }),
+  });
+  renderAt("/donor");
+  const f = await choose("Adult diapers (pack)");
+  await userEvent.click(f.getByRole("button", { name: "Pledge these items" }));
+  const thanks = await f.findByRole("status");
+  expect(thanks).toHaveTextContent("Thank you. Please bring it to the centre on 5 Dec 2026");
+  expect(thanks).toHaveAttribute("tabindex", "-1");
+  await waitFor(() => expect(thanks).toHaveFocus());
+});

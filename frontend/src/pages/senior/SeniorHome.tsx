@@ -21,6 +21,8 @@ import {
 } from "./shared";
 
 const MEALS: MealKind[] = ["lunch", "dinner"];
+const CHECKED_IN_ID = "checked-in";
+const TODAY_NOTE_ID = "today-note";
 const FIXED_CUTOFF: Record<MealKind, string> = { lunch: "10:30", dinner: "15:30" };
 
 type Cutoffs = Record<MealKind, number>;
@@ -63,9 +65,17 @@ export default function SeniorHome() {
   const [absences, setAbsences] = useState<AbsenceOut[] | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [removed, setRemoved] = useState(false);
-  // Where the focus goes once the page has drawn: the period just saved on the away step, or the card just changed.
-  const saved = (location.state as { awaySaved?: number } | null)?.awaySaved;
-  const [focusTo, setFocusTo] = useState<string | null>(saved ? awayCardId(saved) : null);
+  // Where the focus goes once the page has drawn: the period just saved on the away step, the line saying a meal
+  // was just ordered, or the card or line that an action here has just changed.
+  const arrived = location.state as { awaySaved?: number; mealOrdered?: { meal: MealKind; dish: string } } | null;
+  const saved = arrived?.awaySaved;
+  // What the senior's last action on the day did, in words under Today: stays until the next action.
+  const [todayNote, setTodayNote] = useState<string | null>(
+    arrived?.mealOrdered ? `${MEAL_WORD[arrived.mealOrdered.meal].title} ordered: ${arrived.mealOrdered.dish}` : null,
+  );
+  const [focusTo, setFocusTo] = useState<string | null>(
+    saved ? awayCardId(saved) : arrived?.mealOrdered ? TODAY_NOTE_ID : null,
+  );
   const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [sending, setSending] = useState<Mood | null>(null);
@@ -95,7 +105,7 @@ export default function SeniorHome() {
     if (!ready || focusTo === null) return;
     document.getElementById(focusTo)?.focus();
     setFocusTo(null);
-  }, [ready, focusTo, absences, confirming, removed]);
+  }, [ready, focusTo, absences, confirming, removed, day, todayNote]);
 
   function confirm(id: number | null, focusAfter?: string) {
     setConfirming(id);
@@ -116,6 +126,7 @@ export default function SeniorHome() {
     try {
       await postJson<CheckinOut>("/api/me/checkin", { mood: chosen });
       await loadDay();
+      setFocusTo(CHECKED_IN_ID); // the buttons are gone: the focus goes to the line that says so
     } catch {
       setCheckinFailed(true);
     } finally {
@@ -126,9 +137,12 @@ export default function SeniorHome() {
   async function cancel(order: SeniorMealOut) {
     setCancelling(order.id);
     setCancelError(null);
+    setTodayNote(null);
     try {
       await postJson(`/api/meals/${order.id}/cancel`, {});
       await loadDay();
+      setTodayNote(`Your ${MEAL_WORD[order.meal].lower} order is cancelled`);
+      setFocusTo(TODAY_NOTE_ID); // the row and its button are gone
     } catch (err) {
       const text =
         err instanceof ApiError && err.error === "order_closed"
@@ -251,7 +265,7 @@ export default function SeniorHome() {
       </header>
 
       {day.checked_in_at && (
-        <div className="checked-in state-ok" role="status">
+        <div id={CHECKED_IN_ID} className="checked-in state-ok" role="status" tabIndex={-1}>
           <span className="checked-in-icon">
             <IconCheck />
           </span>
@@ -291,6 +305,12 @@ export default function SeniorHome() {
 
       <section className="today" aria-labelledby="today-title">
         <h2 id="today-title">Today</h2>
+        {todayNote && (
+          <p id={TODAY_NOTE_ID} className="done-line" role="status" tabIndex={-1}>
+            <IconCheck />
+            {todayNote}
+          </p>
+        )}
         {nothingPlanned ? (
           <p className="empty">Nothing is planned for today</p>
         ) : (

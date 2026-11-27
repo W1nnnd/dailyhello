@@ -310,7 +310,7 @@ def test_meal_not_delivered_by_window_end_shows_on_today_board(client, db, clock
     assert client.get("/api/today", headers=staff_h).json()["rows"][0]["overdue_deliveries"] == 0
     clock.advance(minutes=2)  # 13:01
     assert client.get("/api/today", headers=staff_h).json()["rows"][0]["overdue_deliveries"] == 1
-    client.post(f"/api/tasks/{task.id}/done", json={"seen_well": False}, headers=vol_h)
+    client.post(f"/api/tasks/{task.id}/done", json={"seen_well": False, "note": "Left at the door"}, headers=vol_h)
     assert client.get("/api/today", headers=staff_h).json()["rows"][0]["overdue_deliveries"] == 0
 
 

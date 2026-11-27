@@ -86,10 +86,11 @@ export default function VolunteerPage() {
   } else {
     body = (
       <ul className="task-list" aria-labelledby="tasks-title">
-        {tasks.map((t) => (
+        {tasks.map((t, i) => (
           <li key={t.id}>
             <TaskCard
               task={t}
+              next={i === 0 && answering === null}
               mode={answering?.id === t.id ? answering.mode : null}
               locked={answering !== null && answering.id !== t.id}
               onOpen={(mode) => open(t.id, mode)}
@@ -127,6 +128,7 @@ export default function VolunteerPage() {
 
 function TaskCard({
   task,
+  next,
   mode,
   locked,
   onOpen,
@@ -134,6 +136,9 @@ function TaskCard({
   onFinished,
 }: {
   task: VolunteerTaskOut;
+  // The earliest task, the one to do next, while no card is answering: its Done is the screen's one primary button.
+  // While a card answers, that step's Save is the only primary.
+  next: boolean;
   mode: Mode | null;
   locked: boolean; // another card is answering: this one waits, so a half-typed answer is never thrown away
   onOpen: (mode: Mode) => void;
@@ -187,7 +192,12 @@ function TaskCard({
 
       {mode === null ? (
         <div className="task-actions">
-          <button type="button" className="btn btn-primary" disabled={locked} onClick={() => onOpen("done")}>
+          <button
+            type="button"
+            className={next ? "btn btn-primary" : "btn btn-secondary"}
+            disabled={locked}
+            onClick={() => onOpen("done")}
+          >
             Done
           </button>
           <button type="button" className="btn btn-secondary" disabled={locked} onClick={() => onOpen("failed")}>
@@ -201,10 +211,13 @@ function TaskCard({
   );
 }
 
+// "No" covers both ways a visit can go wrong: not seen at all, or seen and not well. Either way the volunteer says
+// what they found, and the server keeps the case open for staff (no check-in is recorded).
 const SEEN = [
   { value: "yes", label: "Yes, I saw them and they were well" },
-  { value: "no", label: "No, I did not see them" },
+  { value: "no", label: "No. I did not see them, or they were not well" },
 ];
+const FOUND_MISSING = "Say what you found";
 
 function AnswerStep({
   task,
@@ -220,9 +233,12 @@ function AnswerStep({
   const [seen, setSeen] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const stepRef = useRef<HTMLFormElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const id = `step-${task.id}`;
+  const found = seen === "no"; // the note is "What you found", and required
 
   useEffect(() => {
     stepRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
@@ -234,6 +250,12 @@ function AnswerStep({
     if (mode === "done" && seen === null) return setError("Please choose one");
     if (mode === "failed" && !words) return setError("Please say what happened");
     setError(null);
+    if (mode === "done" && found && !words) {
+      setNoteError(FOUND_MISSING);
+      noteRef.current?.focus();
+      return;
+    }
+    setNoteError(null);
     setSaving(true);
     try {
       if (mode === "done") {
@@ -248,6 +270,10 @@ function AnswerStep({
       setSaving(false);
       if (err instanceof ApiError && (err.status === 404 || err.status === 409)) return onFinished("changed");
       if (err instanceof ApiError && err.error === "reason_required") return setError("Please say what happened");
+      if (err instanceof ApiError && err.error === "note_required") {
+        setNoteError(FOUND_MISSING);
+        return noteRef.current?.focus();
+      }
       setError("We could not save this. Please try again");
     }
   }
@@ -266,7 +292,11 @@ function AnswerStep({
                     name={`${id}-seen`}
                     value={o.value}
                     checked={seen === o.value}
-                    onChange={() => setSeen(o.value)}
+                    onChange={() => {
+                      setSeen(o.value);
+                      setNoteError(null);
+                      setError(null);
+                    }}
                   />
                   {o.label}
                 </label>
@@ -274,8 +304,22 @@ function AnswerStep({
             </div>
           </fieldset>
           <div className="field">
-            <label htmlFor={`${id}-note`}>Note (optional)</label>
-            <textarea id={`${id}-note`} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
+            <label htmlFor={`${id}-note`}>{found ? "What you found" : "Note (optional)"}</label>
+            <textarea
+              ref={noteRef}
+              id={`${id}-note`}
+              required={found}
+              aria-invalid={noteError ? true : undefined}
+              aria-describedby={noteError ? `${id}-note-error` : undefined}
+              value={text}
+              maxLength={1000}
+              onChange={(e) => setText(e.target.value)}
+            />
+            {noteError && (
+              <p id={`${id}-note-error`} className="field-error">
+                {noteError}
+              </p>
+            )}
           </div>
         </>
       ) : (

@@ -233,8 +233,10 @@ function TaskRow({
         {task.kind === "visit" && task.escalation_id !== null ? "Follow-up on a missed check-in" : keepCounts(task.what)}
         {/* The volunteer's reason sits with what was to be done, where there is room to read it */}
         {task.status === "failed" && task.note && <span className="task-reason">{task.note}</span>}
-        {task.status === "done" && task.kind === "visit" && task.seen_well === false && (
-          <span className="task-reason">Did not see them</span>
+        {task.status === "done" && task.seen_well === false && (
+          <span className="task-reason">
+            Did not see them, or they were not well{task.note ? `: ${task.note}` : ""}
+          </span>
         )}
       </td>
       <td className="col-when">

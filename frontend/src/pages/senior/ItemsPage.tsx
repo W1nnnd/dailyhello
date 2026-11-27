@@ -52,10 +52,9 @@ export default function ItemsPage() {
   const chosen = items?.find((i) => i.category === params.get("item") && i.allowance_left > 0) ?? null;
 
   const stepKey = outcome ? "outcome" : chosen ? "confirm" : items ? "list" : "loading";
-  const acted = useStepFocus(stepKey, stepKey === "outcome" ? "outcome" : "step-title");
+  useStepFocus(stepKey, stepKey === "outcome" ? "outcome" : "step-title");
 
   function choose(item: ItemOut | null) {
-    acted();
     setQty(1);
     setDelivery("deliver");
     setError(null);
@@ -69,7 +68,6 @@ export default function ItemsPage() {
 
   async function ask() {
     if (!chosen) return;
-    acted();
     setSending(true);
     setError(null);
     try {

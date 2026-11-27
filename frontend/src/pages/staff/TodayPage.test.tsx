@@ -9,7 +9,7 @@ import type {
   TodayRow,
   UserOut,
 } from "../../api/types";
-import { renderAt, signedInAs } from "../../test/app";
+import { renderAt, renderStrictAt, signedInAs } from "../../test/app";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -626,4 +626,32 @@ test("a call-back saved without a note shows only the time", async () => {
   const wong = await rowOf("Wong Siew Lan");
   expect(wong).toHaveTextContent("Called back at 09:40");
   expect(wong.querySelector(".called-note")).toBeNull();
+});
+
+// Task 16 (W6): reading a senior's record is audited, so one opening of the panel reads it once: not again after the
+// panel's own actions, and not twice when the app mounts effects twice (StrictMode in development, as in main.tsx).
+test("open, send a visit and close: the senior's record is read once", async () => {
+  let detail = CASE;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => detail,
+    "POST /api/escalations/97/visit": () => {
+      detail = VISITING;
+      return reply(201, {});
+    },
+    "POST /api/escalations/97/close": () => {
+      detail = CLOSED;
+      return {};
+    },
+  });
+  renderStrictAt("/staff");
+  const panel = await openPanel();
+  await userEvent.selectOptions(await panel.findByRole("combobox", { name: "Send a visit" }), "Ong Wei Jie");
+  await userEvent.click(panel.getByRole("button", { name: "Send" }));
+  expect(await panel.findByText("Ahmad Ismail sent to visit, due by 13:05")).toBeInTheDocument();
+  await userEvent.click(panel.getByRole("button", { name: "Close with outcome" }));
+  await userEvent.click(panel.getByLabelText("A volunteer saw them and they are well"));
+  await userEvent.click(panel.getByRole("button", { name: "Close case" }));
+  expect(await panel.findByText("Case closed: a volunteer saw them and they are well")).toBeInTheDocument();
+  await userEvent.click(panel.getByRole("button", { name: "Done" }));
+  expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
 });
