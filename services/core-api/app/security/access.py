@@ -18,3 +18,16 @@ def get_senior_for_staff(session: Session, senior_id: int, user: User) -> Senior
 def family_senior_ids(session: Session, user: User) -> set[int]:
     """Ids of the seniors this family member is a contact for."""
     return set(session.scalars(select(SeniorContact.senior_id).where(SeniorContact.family_id == user.id)))
+
+
+def get_senior_for_carer(session: Session, senior_id: int, user: User) -> Senior:
+    """The senior, if `user` is staff of the senior's centre, a family member linked to them, or the senior;
+    otherwise 404."""
+    if user.role == "staff":
+        return get_senior_for_staff(session, senior_id, user)
+    senior = session.get(Senior, senior_id)
+    allowed = (user.role == "senior" and user.id == senior_id) or (
+        user.role == "family" and senior_id in family_senior_ids(session, user))
+    if senior is None or not allowed:
+        raise NotFound("not_found", "Not found")
+    return senior

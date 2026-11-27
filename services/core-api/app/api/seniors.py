@@ -7,12 +7,16 @@ from sqlalchemy.orm import Session
 from app.centre_clock import get_now
 from app.db import get_session
 from app.models import User
-from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, ResetPinIn,
-                         SeniorDetailOut, SeniorListOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
-from app.security.deps import require_staff
+from app.schemas import (AbsenceIn, AbsenceOut, AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn,
+                         ResetPinIn, SeniorDetailOut, SeniorListOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
+from app.security.access import get_senior_for_carer
+from app.security.deps import get_current_user, require_staff
+from app.services import absences
 from app.services import seniors as service
 
 router = APIRouter(prefix="/api", tags=["seniors"], dependencies=[Depends(require_staff)])
+# Away periods: staff of the senior's centre, a family member linked to them, or the senior. Anyone else gets 404.
+absences_router = APIRouter(prefix="/api/seniors/{senior_id}/absences", tags=["seniors"])
 
 
 @router.post("/users", status_code=201, response_model=UserOut)
@@ -73,3 +77,22 @@ def add_contact(senior_id: int, data: ContactIn, staff: User = Depends(require_s
 def list_audit(limit: int = Query(50, ge=1, le=200), staff: User = Depends(require_staff),
                session: Session = Depends(get_session)):
     return service.list_audit(session, staff, limit)
+
+
+@absences_router.post("", status_code=201, response_model=AbsenceOut)
+def add_absence(senior_id: int, data: AbsenceIn, user: User = Depends(get_current_user),
+                session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    return absences.add_absence(session, user, get_senior_for_carer(session, senior_id, user), data, now)
+
+
+@absences_router.get("", response_model=list[AbsenceOut])
+def list_absences(senior_id: int, user: User = Depends(get_current_user), session: Session = Depends(get_session),
+                  now: datetime = Depends(get_now)):
+    return absences.list_absences(session, get_senior_for_carer(session, senior_id, user), now)
+
+
+@absences_router.delete("/{absence_id}", status_code=204)
+def remove_absence(senior_id: int, absence_id: int, user: User = Depends(get_current_user),
+                   session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    absences.remove_absence(session, user, get_senior_for_carer(session, senior_id, user), absence_id, now)
+    return Response(status_code=204)

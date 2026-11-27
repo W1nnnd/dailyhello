@@ -29,6 +29,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
     app.include_router(auth.router)
     app.include_router(auth.centres_router)
     app.include_router(seniors.router)
+    app.include_router(seniors.absences_router)
     app.include_router(checkins.router)
     app.include_router(tasks.router)
     app.include_router(today.router)

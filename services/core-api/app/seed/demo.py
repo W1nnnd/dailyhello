@@ -186,7 +186,8 @@ def _history(b: _Build) -> None:
                                          ("chen", 1, -4, "In hospital (knee surgery)", "daniel")):
         s.add(Absence(senior_id=b.users[key].id, start_day=b.day(start), end_day=b.day(end), reason=reason,
                       created_by=b.users[who].id))
-        b.log(b.at(max(start, 1), 9, 30), who, "senior.updated", "senior", b.users[key].id, absence=reason)
+        b.log(b.at(max(start, 1), 9, 30), who, "absence.added", "senior", b.users[key].id,
+              start_day=b.day(start).isoformat(), end_day=b.day(end).isoformat(), reason=reason)
     s.flush()
     skip = {k: set(v) for k, v in ESCALATION_DAYS.items()}
     for k in ("ng",):

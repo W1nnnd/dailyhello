@@ -48,6 +48,13 @@ def test_seed_has_every_case_the_demo_needs(owner_session):
                       for sr in seniors}
     assert 2 in contact_counts.values() and 0 in contact_counts.values()
     assert s.scalars(select(Absence).where(Absence.start_day <= today, Absence.end_day >= today)).first()
+    # Each away period is logged the way the app logs one, with its days and reason.
+    logged = {e.detail["reason"]: e for e in s.scalars(select(AuditEntry).where(AuditEntry.action == "absence.added"))}
+    for absence in s.scalars(select(Absence)):
+        entry = logged[absence.reason]
+        assert (entry.entity_type, entry.entity_id) == ("senior", str(absence.senior_id))
+        assert (entry.detail["start_day"], entry.detail["end_day"]) == (absence.start_day.isoformat(),
+                                                                        absence.end_day.isoformat())
     assert any(sr.diet_flags for sr in seniors)
     outcomes = set(s.scalars(select(Escalation.outcome).where(Escalation.closed_at.is_not(None))))
     assert {"family_confirmed_ok", "volunteer_seen_well", "late_checkin"} <= outcomes

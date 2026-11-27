@@ -5,11 +5,14 @@ before the 10-minute tick has sent anything.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Literal
 
+from app.errors import Invalid
+
 FAMILY_GRACE = timedelta(minutes=60)
+MAX_AWAY_DAYS = 60  # the longest away period, first and last day included
 
 Outcome = Literal[
     "ok_forgot",
@@ -86,3 +89,13 @@ def tick_actions(s: DaySnapshot, now: datetime) -> list[TickAction]:
     ):
         return [TickAction.ALERT_CENTRE]
     return []
+
+
+def validate_absence(start_day: date, end_day: date, today: date) -> None:
+    """An away period starts today or later, ends on or after its first day, and lasts at most MAX_AWAY_DAYS."""
+    if start_day < today:
+        raise Invalid("start_in_past", "The first day cannot be in the past")
+    if end_day < start_day:
+        raise Invalid("bad_range", "The last day must be on or after the first day")
+    if (end_day - start_day).days + 1 > MAX_AWAY_DAYS:
+        raise Invalid("too_long", f"Choose {MAX_AWAY_DAYS} days or fewer")

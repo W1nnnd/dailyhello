@@ -224,6 +224,31 @@ class CheckinOut(BaseModel):
     mood: Mood | None
 
 
+def _blank_to_none(v):
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v
+
+
+class AbsenceIn(BaseModel):
+    """An away period. The date rules (not in the past, in order, not too long) are checked in the service."""
+
+    start_day: date
+    end_day: date
+    reason: Annotated[Annotated[str, Field(max_length=255)] | None, BeforeValidator(_blank_to_none)] = None  # trimmed
+
+
+class AbsenceOut(BaseModel):
+    """One away period, as the senior, their family and staff all see it: no names, no one who recorded it."""
+
+    id: int
+    start_day: date
+    end_day: date
+    reason: str | None
+    in_progress: bool  # it has started: removing it now ends it today
+
+
 class FamilyReplyIn(BaseModel):
     reply: Literal["reached_ok", "not_reached"]
 
