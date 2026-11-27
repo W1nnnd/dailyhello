@@ -39,6 +39,10 @@ function actionableCall(r: TodayRow): FollowUpOut | null {
 /** A call-back that can be made now. A concern waiting on its case is counted through the case. */
 const toCallBack = (r: TodayRow) => actionableCall(r) !== null;
 
+/** The instruction of a call-back line, held together by a no-break space: where a phrase wraps, it breaks after
+ *  its full stop ("Volunteer has a concern." / "Call them"), never between "Call" and "them". */
+const CALL_THEM = "Call\u00a0them";
+
 /** "Concern from Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. The
  *  line says what it is, so it explains itself wherever it shows: under a wide row, beside the panel, in a card. */
 function concernWords(c: ConcernOut): string {
@@ -108,18 +112,17 @@ function stageCell(r: TodayRow): ReactNode {
           <span className="stage stage-call">
             <IconPhone />
             {/* On the folded board (beside the panel) the Case column is 130px: the short words show there, as two
-                whole lines, "Concern raised." then "Call them" (a no-break space holds the instruction together).
-                The full phrase is still the one that is read out */}
-            <span className="phrase-long">Volunteer has a concern. Call them</span>
+                whole lines, "Concern raised." then "Call them". The full phrase is still the one that is read out */}
+            <span className="phrase-long">{`Volunteer has a concern. ${CALL_THEM}`}</span>
             <span className="phrase-short" aria-hidden="true">
-              {"Concern raised. Call\u00a0them"}
+              {`Concern raised. ${CALL_THEM}`}
             </span>
           </span>
         )
       ) : (
         <span className="stage stage-call">
           <IconPhone />
-          Not feeling well. Call them
+          {`Not feeling well. ${CALL_THEM}`}
         </span>
       )
     ) : (

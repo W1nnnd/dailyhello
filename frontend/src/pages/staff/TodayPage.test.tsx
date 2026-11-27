@@ -925,7 +925,7 @@ test("a concern to call: the full phrase is read once, and the short one for the
   const wong = await rowOf("Wong Siew Lan");
   const full = wong.querySelector(".phrase-long") as HTMLElement;
   const short = wong.querySelector(".phrase-short") as HTMLElement;
-  expect(full.textContent).toBe("Volunteer has a concern. Call them");
+  expect(full.textContent).toBe("Volunteer has a concern. Call\u00a0them");
   expect(full.closest("[aria-hidden]")).toBeNull();
   expect(short).toHaveAttribute("aria-hidden", "true");
   // "Concern raised." then "Call them", held together by a no-break space: two clean lines in the narrow Case column
@@ -948,4 +948,19 @@ test("a case closed today with a concern to call: 'Closed today' is marked, so t
   const hal = await rowOf("Hal Closed");
   expect(hal.querySelector(".stage-lines")).toBeNull();
   expect(within(hal).getByText("Closed today")).toHaveClass("stage-closed");
+});
+
+// --- Fix round 4, part 2 -------------------------------------------------------------------------------------------
+
+test("'Call them' never splits: a no-break space holds it in the full concern phrase and in the mood phrase", async () => {
+  board(() => [WONG_UNWELL, { ...GOH, follow_up: CONCERN, concern: CONCERN_WORDS }]);
+  renderAt("/staff");
+  const mood = (await rowOf("Wong Siew Lan")).querySelector(".stage-call") as HTMLElement;
+  const concern = (await rowOf("Goh Kim Seng")).querySelector(".phrase-long") as HTMLElement;
+  // A wrap can only fall after the full stop: "Not feeling well." / "Call them"
+  expect(mood.textContent).toBe("Not feeling well. Call\u00a0them");
+  expect(concern.textContent).toBe("Volunteer has a concern. Call\u00a0them");
+  // Read and matched as the plain words: a no-break space is still a space
+  expect(mood).toHaveTextContent("Not feeling well. Call them");
+  expect(concern).toHaveTextContent("Volunteer has a concern. Call them");
 });

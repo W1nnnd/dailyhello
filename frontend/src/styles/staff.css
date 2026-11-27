@@ -198,8 +198,10 @@
     padding-right: var(--space-sm);
     padding-left: var(--space-sm);
   }
-  .board tbody tr:not(.row-concern):not(.row-form) > th,
-  .board tbody tr:not(.row-concern):not(.row-form) > td {
+  /* :where() keeps this at the weight of one class, so the stacked cards' "height: auto" (further down) still wins
+     when a wide window shows cards (a large text size): the pitch is the table row's, never a card line's */
+  .board tbody tr:where(:not(.row-concern):not(.row-form)) > th,
+  .board tbody tr:where(:not(.row-concern):not(.row-form)) > td {
     height: 65px;
   }
   .board .col-name {
@@ -588,14 +590,16 @@
 
 /* The wide table: four columns, each row in two lines, so "What" has the room. Kind with its status under it;
    the senior with the time under it; What takes all the width left (a long meal line wraps once, not five times);
-   Volunteer as wide as its select and Assign need. Measured at 16px with 2 x 12 padding: kind 164 ("Goods delivery"
-   and its icon; the widest badge fits under it), senior and time 260 ("26 Nov 10:15 to 28 Nov 18:00" on one line),
-   volunteer 256 (select 146, 8, Assign 78). 164 + 260 + 256 = 680 (42.5rem), so What gets 420 of 1100: the longest
-   meal line ("Fishball noodle soup from Redhill Fishball Noodles, Redhill Lane Blk 85 (Redhill Food Centre)", 696px)
-   takes two lines, where five columns left it 206px and five lines.
+   Volunteer as wide as its select and Assign need. Measured at 16px with 2 x 12 padding: kind 172 ("Goods delivery"
+   and its icon; the widest badge, "Concern raised" at 146, sits under it inside the cell's 148 of content), senior
+   and time 260 ("26 Nov 10:15 to 28 Nov 18:00" on one line), volunteer 256 (select 146, 8, Assign 78).
+   172 + 260 + 256 = 688 (43rem), so What gets 410 of 1100: the longest meal line ("Fishball noodle soup from Redhill
+   Fishball Noodles, Redhill Lane Blk 85 (Redhill Food Centre)", 696px) takes two lines (it does down to 406), where
+   five columns left it 206px and five lines.
    The rows are CSS grids with the same tracks, so every column keeps one x; the table and its cells keep their
-   roles, and the When and Status headers stay for screen readers. Below 68rem of width the rows stack instead. */
-@container tasks (min-width: 68rem) {
+   roles, and the When and Status headers stay for screen readers. Below 68.5rem of width (the 688 of the fixed
+   columns, the 406 What needs for two lines and the 2 of the borders) the rows stack instead. */
+@container tasks (min-width: 68.5rem) {
   .tasks,
   .tasks thead,
   .tasks tbody {
@@ -603,7 +607,7 @@
   }
   .tasks tr {
     display: grid;
-    grid-template-columns: 10.25rem 16.25rem minmax(0, 1fr) 16rem;
+    grid-template-columns: 10.75rem 16.25rem minmax(0, 1fr) 16rem;
   }
   .tasks thead tr {
     grid-template-areas: "kind name what volunteer";
@@ -759,8 +763,8 @@
 }
 
 /* ---------- stacked rows: when a table's own container is narrower than its columns need ----------
-   The board needs 61.5rem without the panel (984px at 100%) and 38rem beside it (608px); the tasks table 68rem
-   (1088px). In rem, so the same rule stacks the rows on a tablet, on a phone and at a larger text size. */
+   The board needs 61.5rem without the panel (984px at 100%) and 38rem beside it (608px); the tasks table 68.5rem
+   (1096px). In rem, so the same rule stacks the rows on a tablet, on a phone and at a larger text size. */
 @container board (max-width: 61.49rem) {
   .board-layout:not(.has-panel) .board thead {
     position: absolute;
@@ -882,6 +886,7 @@
   }
   .has-panel .board tbody th.col-name {
     align-self: center;
+    width: auto; /* the card's width, not the folded table's 9rem name column: a name wraps only when it must */
   }
   .has-panel .board .row-centre {
     background: var(--state-centre-bg);
@@ -910,7 +915,7 @@
 #tasks-panel {
   container: tasks / inline-size;
 }
-@container tasks (max-width: 67.99rem) {
+@container tasks (max-width: 68.49rem) {
   .tasks thead {
     position: absolute;
     width: 1px;
@@ -953,13 +958,27 @@
   .tasks .col-volunteer {
     width: auto;
   }
+  /* The kind and its badge share the card's first line. Where the two do not fit (a phone at a large text size, the
+     widest badge on a narrow phone), the kind wraps ("Goods" / "delivery") with its icon on the first line's centre,
+     and the badge keeps its one line and its own height at the top of the line: no two texts overlap.
+     The icon keeps its 1em box and takes the margin that "center" gave it in a one-line kind, so a kind that does
+     not wrap is drawn exactly as before. */
   .tasks .col-kind {
     grid-area: kind;
+    white-space: normal;
+  }
+  .tasks .kind {
+    align-items: flex-start;
+    white-space: normal;
+  }
+  .tasks .kind .icon {
+    margin-top: calc((1lh - 1em) / 2);
   }
   .tasks .col-status {
     grid-area: status;
     display: grid;
     justify-items: end;
+    align-items: start;
     white-space: normal;
   }
   .tasks .col-name {
