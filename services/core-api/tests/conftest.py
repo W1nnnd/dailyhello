@@ -66,6 +66,7 @@ def settings():
         secret_key=TEST_SECRET,
         hawker_directory_url="http://hawker-directory.test",
         service_token="test-token",
+        demo_mode=False,  # explicit: the test container sets DEMO_MODE=true like the dev stack
     )
 
 

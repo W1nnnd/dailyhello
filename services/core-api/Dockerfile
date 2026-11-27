@@ -13,4 +13,5 @@ print('\n'.join(p['dependencies'] + p['optional-dependencies']['dev']))" > /tmp/
 COPY . .
 EXPOSE 8000
 # Migrations run as the owner role (DATABASE_OWNER_URL); the app itself connects as the runtime role (DATABASE_URL).
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}"]
+# With DEMO_MODE on (the deployed demo), the demo centre is built if there is none; with it off, nothing is seeded.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.reset_demo --if-missing --if-demo-mode && uvicorn app.main:create_app --factory --host 0.0.0.0 --port ${PORT:-8000}"]

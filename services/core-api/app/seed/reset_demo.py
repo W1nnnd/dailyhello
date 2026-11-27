@@ -1,8 +1,9 @@
 """Delete the demo centre (and everything that belongs to it) and build it again. Other centres are never touched.
 
 Runs as the database OWNER: the runtime role may not delete audit entries.
-Usage:  python -m app.seed.reset_demo [--if-missing]
-        (--if-missing builds the demo centre only when there is none: used at start-up.)
+Usage:  python -m app.seed.reset_demo [--if-missing] [--if-demo-mode]
+        (--if-missing builds the demo centre only when there is none: used at start-up.
+         --if-demo-mode does nothing unless the DEMO_MODE setting is on: used by the image's start command.)
 The demo clock is set so that the demo centre's "now" is 08:00 SGT on today's date.
 """
 
@@ -14,6 +15,7 @@ from sqlalchemy import create_engine, delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.clock import SystemClock
+from app.config import Settings
 from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
                         Message, Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.seed.demo import DEMO_PASSWORD, DEMO_PIN, build_demo, demo_logins
@@ -55,6 +57,9 @@ def reset_demo(session: Session, real_now: datetime) -> Centre:
 
 
 def main() -> None:
+    if "--if-demo-mode" in sys.argv and not Settings().demo_mode:
+        print("DEMO_MODE is off: no demo data built.")
+        return
     engine = create_engine(os.environ["DATABASE_OWNER_URL"])
     with Session(engine) as session:
         if "--if-missing" in sys.argv and session.scalars(select(Centre.id).where(Centre.is_demo)).first():

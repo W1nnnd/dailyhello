@@ -35,6 +35,7 @@ services:
       HAWKER_DIRECTORY_URL: http://hawker-directory:8000
       SERVICE_TOKEN: dev-service-token
       FRONTEND_ORIGIN: http://localhost:5174
+      DEMO_MODE: "true"
 
   hawker-directory:
     build: ./services/hawker-directory
