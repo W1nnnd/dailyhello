@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { DishTag, StallOut } from "../../api/types";
+import type { DietWarning, DishTag, StallOut } from "../../api/types";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -15,10 +15,34 @@ const STALLS: StallOut[] = [
     id: "redhill-85-s1",
     name: "Redhill Fishball Noodles",
     dishes: [
-      { id: "redhill-85-s1-d1", name: "Fishball noodle soup", price_cents: 400, tags: ["less_oil_salt", "soft"] },
-      { id: "redhill-85-s1-d2", name: "Beef ball kway teow soup", price_cents: 500, tags: ["beef", "soft"] },
-      { id: "redhill-85-s1-d3", name: "Minced pork mee pok", price_cents: 420, tags: ["pork"] },
-      { id: "redhill-85-s1-d4", name: "Halal fish soup", price_cents: 450, tags: ["soft", "halal" as DishTag] },
+      {
+        id: "redhill-85-s1-d1",
+        name: "Fishball noodle soup",
+        price_cents: 400,
+        tags: ["less_oil_salt", "soft"],
+        diet_warnings: [],
+      },
+      {
+        id: "redhill-85-s1-d2",
+        name: "Beef ball kway teow soup",
+        price_cents: 500,
+        tags: ["beef", "soft"],
+        diet_warnings: ["has_beef", "not_less_oil_salt"],
+      },
+      {
+        id: "redhill-85-s1-d3",
+        name: "Minced pork mee pok",
+        price_cents: 420,
+        tags: ["pork"],
+        diet_warnings: ["not_soft", "fried" as DietWarning],
+      },
+      {
+        id: "redhill-85-s1-d4",
+        name: "Halal fish soup",
+        price_cents: 450,
+        tags: ["soft", "halal" as DishTag],
+        diet_warnings: [],
+      },
     ],
   },
   { id: "redhill-85-s2", name: "Auntie Mei Kueh", dishes: [] },
@@ -226,4 +250,82 @@ test("a double tap on 'Order this lunch' orders once", async () => {
   fireEvent.click(order);
   await waitFor(() => expect(window.location.pathname).toBe("/senior"));
   expect(requestsTo(fetchMock, "POST /api/me/meals")).toHaveLength(1);
+});
+
+// --- diet warnings ------------------------------------------------------------------------------------------------
+
+async function toDishes() {
+  await pick(/Redhill Food Centre/);
+  await pick(/Redhill Fishball Noodles/);
+  return within(main().getByRole("list", { name: "Dishes" }));
+}
+
+test("a dish that clashes with the senior's diet notes says so under its name, in words", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  const dishes = await toDishes();
+  const beef = dishes.getByRole("button", { name: /Beef ball kway teow soup/ });
+  const lines = within(beef)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(lines).toEqual(["Has beef. Your notes say no beef", "Not less oil and salt"]);
+  expect(within(beef).getByRole("list")).toHaveClass("diet-warnings");
+  // An unknown code is left out, never shown as a code.
+  const pork = dishes.getByRole("button", { name: /Minced pork mee pok/ });
+  expect(within(pork).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Not soft food"]);
+  expect(pork).not.toHaveTextContent("fried");
+  // A dish with nothing to warn about has no warning list.
+  expect(within(dishes.getByRole("button", { name: /Fishball noodle soup/ })).queryByRole("list")).toBeNull();
+});
+
+test("each warning has its own words", async () => {
+  const words: [DietWarning, string][] = [
+    ["has_beef", "Has beef. Your notes say no beef"],
+    ["has_pork", "Has pork. Your notes say no pork"],
+    ["not_soft", "Not soft food"],
+    ["not_less_oil_salt", "Not less oil and salt"],
+  ];
+  const dish = STALLS[0].dishes[0];
+  signedInAsSenior(
+    "08:40",
+    mealRoutes({
+      "GET /api/me/meal-options/redhill-85/stalls": [
+        { ...STALLS[0], dishes: [{ ...dish, diet_warnings: words.map(([code]) => code) }] },
+      ],
+    }),
+  );
+  renderAt("/senior/meal?meal=lunch");
+  const dishes = await toDishes();
+  const row = dishes.getByRole("button", { name: /Fishball noodle soup/ });
+  expect(within(row).getAllByRole("listitem").map((li) => li.textContent)).toEqual(words.map(([, w]) => w));
+});
+
+test("the confirm step repeats the warning above the order button, which stays the one primary and enabled", async () => {
+  const fetchMock = signedInAsSenior("08:40", mealRoutes({ "POST /api/me/meals": reply(201, ORDER) }));
+  renderAt("/senior/meal?meal=lunch");
+  await toDishes();
+  await pick(/Beef ball kway teow soup/);
+  const note = await main().findByRole("group", { name: "About your diet notes" });
+  expect(within(note).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "Has beef. Your notes say no beef",
+    "Not less oil and salt",
+  ]);
+  expect(note).toHaveTextContent("You can still order it");
+  const button = main().getByRole("button", { name: "Order this lunch" });
+  expect(button).toBeEnabled();
+  expect(note.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"))).toEqual([button]);
+  await userEvent.click(button);
+  await waitFor(() =>
+    expect(requestsTo(fetchMock, "POST /api/me/meals")).toEqual([{ dish_id: "redhill-85-s1-d2", meal: "lunch" }]),
+  );
+});
+
+test("the confirm step of a dish without a warning has no diet note", async () => {
+  signedInAsSenior("08:40", mealRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await chooseFishballSoup();
+  await main().findByRole("button", { name: "Order this lunch" });
+  expect(main().queryByRole("group", { name: "About your diet notes" })).not.toBeInTheDocument();
+  expect(main().queryByText("You can still order it")).not.toBeInTheDocument();
 });

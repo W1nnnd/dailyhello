@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { DishTag, MealIn, MealKind, MealOptionsOut, MealOrderOut, StallOut } from "../../api/types";
 import { formatSgtTime } from "../../utils/time";
+import { ConfirmWarnings, DishWarnings } from "./DietWarnings";
 import { IconBack, IconNext, isMealKind, MEAL_WORD, money, SeniorPage, useStepFocus } from "./shared";
 
 const TAG_WORD: Record<DishTag, string> = {
@@ -236,6 +237,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
                   <span className="pick-text">
                     <span className="pick-title">{d.name}</span>
                     <Tags tags={d.tags} />
+                    <DishWarnings codes={d.diet_warnings} />
                   </span>
                   <span className="pick-price num">{money(d.price_cents)}</span>
                 </button>
@@ -265,6 +267,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
           </p>
         </div>
         <div className="senior-stack">
+          <ConfirmWarnings codes={dish.diet_warnings} />
           {orderError && (
             <p className="alert" role="alert">
               {orderError}

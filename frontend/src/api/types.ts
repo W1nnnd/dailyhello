@@ -130,11 +130,15 @@ export interface MealOptionsOut {
 
 export type DishTag = "soft" | "less_oil_salt" | "beef" | "pork";
 
+/** Where a dish clashes with the senior's diet notes. Never blocks an order. */
+export type DietWarning = "has_beef" | "has_pork" | "not_soft" | "not_less_oil_salt";
+
 export interface DishOut {
   id: string;
   name: string;
   price_cents: number;
   tags: DishTag[];
+  diet_warnings: DietWarning[]; // in a fixed order; empty when nothing clashes
 }
 
 export interface StallOut {

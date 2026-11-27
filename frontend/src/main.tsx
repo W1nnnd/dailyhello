@@ -8,6 +8,7 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/auth.css";
 import "./styles/senior.css";
+import "./styles/diet.css";
 import "./styles/member.css";
 import "./styles/staff.css";
 import "./styles/staff-records.css";

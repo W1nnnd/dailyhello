@@ -66,6 +66,36 @@ def test_a_dish_from_a_centre_closed_today_is_refused(client, db, hawker):
     assert db.scalars(select(MealOrder)).all() == []
 
 
+DISH_KEYS = {"id", "name", "price_cents", "tags", "diet_warnings"}
+
+
+def test_beef_dish_is_marked_for_a_no_beef_senior(client, db):
+    centre, _, _, senior, senior_h, *_ = scene(db)
+    senior.diet_flags = ["no_beef", "soft"]
+    db.commit()
+    stalls = client.get("/api/me/meal-options/c1/stalls", headers=senior_h).json()
+    dishes = {d["id"]: d for s in stalls for d in s["dishes"]}
+    assert keys(stalls) == {"id", "name", "dishes"} | DISH_KEYS
+    assert dishes["d-beef"]["diet_warnings"] == ["has_beef", "not_soft"]
+    assert dishes["d-porridge"]["diet_warnings"] == []  # soft and no beef: nothing to say
+    assert dishes["d-rice"]["diet_warnings"] == ["not_soft"]
+
+
+def test_a_senior_without_diet_notes_gets_no_warnings(client, db):
+    centre, _, _, senior, senior_h, *_ = scene(db)
+    stalls = client.get("/api/me/meal-options/c1/stalls", headers=senior_h).json()
+    assert all(d["diet_warnings"] == [] for s in stalls for d in s["dishes"])
+
+
+def test_a_warned_dish_can_still_be_ordered(client, db):
+    centre, _, _, senior, senior_h, *_ = scene(db)
+    senior.diet_flags = ["no_beef"]
+    db.commit()
+    r = order(client, senior_h, "d-beef", "lunch")
+    assert r.status_code == 201, r.text
+    assert db.get(MealOrder, r.json()["id"]).dish_name == "Beef hor fun"
+
+
 def test_order_creates_meal_task_with_delivery_window(client, db, clock):
     centre, staff, staff_h, senior, senior_h, *_ = scene(db)
     r = order(client, senior_h, "d-rice", "lunch")

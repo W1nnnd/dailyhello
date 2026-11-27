@@ -35,3 +35,18 @@ def check_order(now: datetime, day: date, meal: str, price_cents: int, spent_cen
         raise Invalid("order_closed", f"Orders for {meal} have closed")
     if spent_cents + price_cents > credit_cents:
         raise Invalid("credit_exceeded", "This is more than the meal credit left this week")
+
+
+# (diet note, dish tag, tag present?, warning): "no beef" warns when the dish has beef; "soft" warns when it is not
+# tagged soft. In this order, always.
+_DIET_RULES = (
+    ("no_beef", "beef", True, "has_beef"),
+    ("no_pork", "pork", True, "has_pork"),
+    ("soft", "soft", False, "not_soft"),
+    ("less_oil_salt", "less_oil_salt", False, "not_less_oil_salt"),
+)
+
+
+def diet_warnings(diet_flags: list[str], tags: list[str]) -> list[str]:
+    """What clashes between a senior's diet notes and a dish's tags. A warning never blocks an order."""
+    return [code for flag, tag, present, code in _DIET_RULES if flag in diet_flags and (tag in tags) == present]

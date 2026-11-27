@@ -1,0 +1,58 @@
+/* Diet warnings on the senior meal page (large scale): the caution tint (peach) with its deep ink, 7.7:1, so the
+   words meet the 7:1 floor for senior text. Icon and words on one line, 8 apart; 4 between two warnings. Under a dish
+   name they take the row's full width, after the tags; on the confirm step they sit in a tinted card above the order
+   button, with "You can still order it" under them. */
+
+.diet-warnings {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diet-warning {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: calc((var(--chip-height-senior) - 1.4em) / 2) var(--space-sm); /* one line is a tag's 40px height */
+  border-radius: var(--radius-sm);
+  background: var(--state-family-bg);
+  color: var(--state-family-ink);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+}
+.diet-warning .icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-top: 0.2em; /* on the first line's centre: (1.4em - 1em) / 2 */
+}
+.pick-row:has(.pick-price) .diet-warnings {
+  grid-column: 1 / -1; /* the row's full width, after the tags when there are any */
+}
+
+.diet-note {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-xxl); /* the order card's inset above it, so the two share one text edge */
+  border: 1px solid var(--state-family-bg);
+  border-radius: var(--radius-lg);
+  background: var(--state-family-bg);
+  color: var(--state-family-ink);
+}
+.diet-note .diet-warning {
+  padding: 0; /* the card carries the tint */
+  font-size: var(--text-body);
+}
+.diet-note-ok {
+  color: var(--color-ink);
+  font-size: var(--text-small);
+}
+@media (max-width: 640px) {
+  .diet-note {
+    padding: var(--space-lg); /* as the card above narrows its inset on a phone */
+  }
+}

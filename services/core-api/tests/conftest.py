@@ -95,6 +95,7 @@ _DISHES = {  # id: (centre, stall, name, price_cents, tags)
     "d-big": ("c1", "Ah Lim Stall", "Banquet set", 3500, []),
     "d-noodle": ("c2", "Beta Noodles", "Fishball noodles", 400, ["less_oil_salt"]),
     "d-far": ("c4", "Far Stall", "Far away rice", 400, []),
+    "d-beef": ("c1", "Ah Lim Stall", "Beef hor fun", 550, ["beef"]),
 }
 
 

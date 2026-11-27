@@ -54,7 +54,10 @@ def stalls(session: Session, client: HawkerClient, user: User, centre_id: str, n
     senior = session.get(Senior, user.id)
     if centre_id not in {c["id"] for c in _nearby(client, senior, sgt_day(now))}:
         raise Invalid("centre_not_nearby", "Choose one of the hawker centres near your home")
-    return client.stalls(centre_id)
+    flags = list(senior.diet_flags)
+    return [{**stall, "dishes": [{**dish, "diet_warnings": rules.diet_warnings(flags, dish["tags"])}
+                                 for dish in stall["dishes"]]}
+            for stall in client.stalls(centre_id)]
 
 
 def place_order(session: Session, client: HawkerClient, user: User, dish_id: str, meal: str, now: datetime) -> MealOrder:

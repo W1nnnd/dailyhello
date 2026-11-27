@@ -53,3 +53,17 @@ def test_cancel_only_before_cutoff():
     assert not meals.can_cancel(sgt(10, 30), DAY, "lunch")
     assert meals.can_cancel(sgt(10, 30), DAY, "dinner")
     assert not meals.can_cancel(sgt(16, 0), DAY, "dinner")
+
+
+def test_diet_warnings_follow_the_senior_notes_in_a_fixed_order():
+    w = meals.diet_warnings
+    assert w([], ["beef", "pork"]) == []
+    assert w(["no_beef"], ["beef"]) == ["has_beef"]
+    assert w(["no_beef"], ["pork"]) == []
+    assert w(["no_pork"], ["pork", "soft"]) == ["has_pork"]
+    assert w(["soft"], ["soft"]) == [] and w(["soft"], []) == ["not_soft"]
+    assert w(["less_oil_salt"], ["less_oil_salt"]) == [] and w(["less_oil_salt"], ["soft"]) == ["not_less_oil_salt"]
+    # Always the same order, whatever order the notes and tags come in.
+    assert w(["less_oil_salt", "soft", "no_pork", "no_beef"], ["pork", "beef"]) == [
+        "has_beef", "has_pork", "not_soft", "not_less_oil_salt"]
+    assert w(["no_beef", "soft"], ["soft", "beef", "less_oil_salt"]) == ["has_beef"]
