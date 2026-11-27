@@ -179,7 +179,7 @@ function SeniorRecord({ id }: { id: number }) {
             ) : (
               <dl className="facts">
                 <Fact label="Phone">
-                  <span className="num">{formatPhone(senior.phone)}</span>
+                  <span className="num phone">{formatPhone(senior.phone)}</span>
                 </Fact>
                 <Fact label="Address">{senior.address}</Fact>
                 <Fact label="Location">
@@ -718,6 +718,8 @@ function PinCard({
     setError(null);
     try {
       await postJson(`/api/seniors/${seniorId}/reset-pin`, { pin });
+      setPin(""); // saved: the new PIN is not kept on the page
+      setConfirming(false);
       setChanged(true);
       onClose();
     } catch (err) {

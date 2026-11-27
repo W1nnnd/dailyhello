@@ -103,7 +103,9 @@ export default function SeniorsPage() {
                   {s.name}
                 </Link>
               </th>
-              <td className="col-phone">{formatPhone(s.phone)}</td>
+              <td className="col-phone">
+                <span className="phone">{formatPhone(s.phone)}</span>
+              </td>
               <td className="col-address">{s.address}</td>
               <td className="col-window">
                 <span className="cell-label" aria-hidden="true">
@@ -127,9 +129,7 @@ export default function SeniorsPage() {
                     ))}
                   </span>
                 ) : (
-                  <span className="dash" aria-label="None">
-                    —
-                  </span>
+                  <span className="dash-word">None</span>
                 )}
               </td>
             </tr>

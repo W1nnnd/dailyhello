@@ -59,6 +59,9 @@ test("the register: the count in a sentence, one row per senior, and no record i
   expect(within(chen).getByText("Soft food")).toBeInTheDocument();
   expect(within(chen).getByText("Less oil and salt")).toBeInTheDocument();
   expect(lim).toHaveTextContent("08:30 to 11:00");
+  // An empty value reads "None" in every column, never a dash
+  expect(within(lim).getByText("None")).toBeInTheDocument();
+  expect(main().queryByText("—")).not.toBeInTheDocument();
   expect(lim).toHaveTextContent("2");
   expect(yusof).toHaveTextContent("None");
   expect(within(yusof).getByText("No pork")).toBeInTheDocument();

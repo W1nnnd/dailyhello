@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
-import type { CheckinOut, MealKind, MealOptionsOut, Mood, SeniorMealOut, SeniorTodayOut } from "../../api/types";
+import type { CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
 import {
@@ -45,6 +45,13 @@ const MEAL_STATE: Record<string, [string, string]> = {
   delivered: ["Delivered", "state-ok"],
   failed: ["Not delivered", "state-centre"],
 };
+
+/** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". */
+function goodsLine(g: SeniorGoodsOut): string {
+  const what = g.qty === 1 ? g.category_name : `${g.category_name} × ${g.qty}`;
+  if (g.delivery === "collect") return `${what} ${g.qty === 1 ? "is" : "are"} ready to collect at the centre`;
+  return `A volunteer will bring ${what}`;
+}
 
 export default function SeniorHome() {
   const { user } = useAuth();
@@ -267,9 +274,7 @@ export default function SeniorHome() {
                 </span>
                 <div className="today-body">
                   <p>
-                    {g.qty === 1
-                      ? `${g.category_name} is ready for you`
-                      : `${g.category_name}: ${g.qty} are ready for you`}
+                    {goodsLine(g)}
                   </p>
                 </div>
               </li>

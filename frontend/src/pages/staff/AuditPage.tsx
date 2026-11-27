@@ -104,6 +104,31 @@ export function auditSentence(e: AuditOut): string {
   }
 }
 
+/** "Cooking oil (2 L) × 1 for Tan Ah Mei": the line may break before "for", never inside the person's name. */
+function About({ subject }: { subject: string }) {
+  const m = /^(.*) ((?:for|from) .+)$/.exec(subject);
+  if (!m) return <span className="nobreak">{subject}</span>;
+  return (
+    <>
+      {m[1]} <span className="nobreak">{m[2]}</span>
+    </>
+  );
+}
+
+/** The sentence, with the person's name in it kept on one line ("… for Mohd Yusof bin Hassan"). */
+function Sentence({ text, subject }: { text: string; subject: string | null }) {
+  const name = subject ? (/ (?:for|from) (.+)$/.exec(subject)?.[1] ?? subject) : null;
+  const at = name ? text.indexOf(name) : -1;
+  if (!name || at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="nobreak">{name}</span>
+      {text.slice(at + name.length)}
+    </>
+  );
+}
+
 export default function AuditPage() {
   const [entries, setEntries] = useState<AuditOut[] | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -174,11 +199,13 @@ export default function AuditPage() {
                 <td className="col-at">
                   <time dateTime={e.at}>{formatSgt(e.at)}</time>
                 </td>
-                <td className="col-who">{e.actor_name ?? <span className="system">System</span>}</td>
+                <td className="col-who">
+                  {e.actor_name ? <span className="nobreak">{e.actor_name}</span> : <span className="system">System</span>}
+                </td>
                 <th scope="row" className="col-what">
-                  {auditSentence(e)}
+                  <Sentence text={auditSentence(e)} subject={e.subject} />
                 </th>
-                <td className="col-about">{e.subject ?? <span className="dash" aria-label="None">—</span>}</td>
+                <td className="col-about">{e.subject ? <About subject={e.subject} /> : <span className="dash-word">None</span>}</td>
               </tr>
             ))}
           </tbody>

@@ -61,6 +61,11 @@ def test_seed_has_every_case_the_demo_needs(owner_session):
     assert {l.category for l in stock} >= {"rice", "oil", "adult_diapers"}
     queued = list(s.scalars(select(ItemRequest).where(ItemRequest.status == "queued")))
     assert queued and queued[0].category == "milk_powder"
+    # One collection is ready and waiting at the centre, so staff can mark it collected in the demo; it is Tan Ah
+    # Mei's, the senior the demo signs in as, so her page shows it too.
+    ready = list(s.scalars(select(ItemRequest).where(ItemRequest.status == "allocated",
+                                                     ItemRequest.delivery == "collect")))
+    assert [(r.senior_id, r.category) for r in ready] == [(_by_name(s, "Tan Ah Mei").id, "oil")]
     assert s.scalars(select(Pledge).where(Pledge.status == "pledged")).first()
     assert s.scalar(select(func.count(AuditEntry.id))) >= 10
     assert s.scalars(select(Message).where(Message.channel == "sms")).first()

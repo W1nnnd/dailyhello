@@ -483,6 +483,7 @@ class SeniorGoodsOut(BaseModel):
     category_name: str
     qty: int
     status: str
+    delivery: Literal["deliver", "collect"]  # brought by a volunteer, or collected at the centre
 
 
 class SeniorTodayOut(BaseModel):

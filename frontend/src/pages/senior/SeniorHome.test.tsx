@@ -125,14 +125,20 @@ test("Today lists the meal, the visit and the goods with what, who and when", as
       ...CHECKED_IN,
       meals: [LUNCH_ORDER],
       visits: [{ kind: "visit", window_start: sgt("10:10"), window_end: sgt("12:10"), volunteer_first_name: "Ahmad" }],
-      goods: [{ category_name: "Rice (5 kg bag)", qty: 1, status: "allocated" }],
+      goods: [
+        { category_name: "Rice (5 kg bag)", qty: 1, status: "allocated", delivery: "deliver" },
+        { category_name: "Cooking oil (2 L)", qty: 1, status: "allocated", delivery: "collect" },
+        { category_name: "Adult diapers (pack)", qty: 2, status: "allocated", delivery: "collect" },
+      ],
     },
   });
   renderAt("/senior");
   const today = within(await screen.findByRole("region", { name: "Today" }));
   expect(today.getByText("Lunch: Fishball noodle soup, between 12:00 and 13:00")).toBeInTheDocument();
   expect(today.getByText("Ahmad will visit between 10:10 and 12:10")).toBeInTheDocument();
-  expect(today.getByText("Rice (5 kg bag) is ready for you")).toBeInTheDocument();
+  expect(today.getByText("A volunteer will bring Rice (5 kg bag)")).toBeInTheDocument();
+  expect(today.getByText("Cooking oil (2 L) is ready to collect at the centre")).toBeInTheDocument();
+  expect(today.getByText("Adult diapers (pack) × 2 are ready to collect at the centre")).toBeInTheDocument();
 });
 
 test("Today says so in one line when nothing is planned", async () => {

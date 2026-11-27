@@ -89,6 +89,7 @@ export interface SeniorGoodsOut {
   category_name: string;
   qty: number;
   status: string;
+  delivery: Delivery; // brought by a volunteer, or collected at the centre
 }
 
 export interface SeniorTodayOut {

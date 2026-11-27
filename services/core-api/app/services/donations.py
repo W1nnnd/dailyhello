@@ -330,7 +330,7 @@ def todays_goods(session: Session, senior_ids: list[int], today: date) -> dict[i
 def senior_goods(session: Session, senior_id: int) -> list[dict]:
     """The senior's own requests that are ready but not yet in their hands."""
     names = _names(session)
-    return [{"category_name": names[r.category], "qty": r.qty, "status": r.status}
+    return [{"category_name": names[r.category], "qty": r.qty, "status": r.status, "delivery": r.delivery}
             for r in session.scalars(select(ItemRequest).where(ItemRequest.senior_id == senior_id,
                                                                ItemRequest.status == "allocated")
                                      .order_by(ItemRequest.id))]

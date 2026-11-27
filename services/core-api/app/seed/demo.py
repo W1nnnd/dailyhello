@@ -339,6 +339,7 @@ def _donations(b: _Build) -> None:
     _request(b, "lim", oil, "oil", 1, "collect", "collected", 6)
     _request(b, "yusof", diapers, "adult_diapers", 2, "deliver", "delivered", 7, volunteer="kumar")
     _request(b, "goh", diapers, "adult_diapers", 2, "deliver", "allocated", 1)  # a delivery waiting for a volunteer
+    _request(b, "tan", oil, "oil", 1, "collect", "allocated", 1)  # set aside: ready for Tan Ah Mei to collect
     _request(b, "wong", None, "milk_powder", 1, "deliver", "queued", 2)  # no stock yet
 
 

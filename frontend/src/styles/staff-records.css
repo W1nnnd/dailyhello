@@ -118,12 +118,19 @@
   font-variant-numeric: tabular-nums; /* digits line up down the column; the cell label stays proportional */
 }
 
+/* A phone number is one unit: it never breaks, wherever it is shown */
+.phone {
+  white-space: nowrap;
+}
+
 /* ---------- forms ---------- */
+/* A label and, where a note says who reads it, the audience tag on its own line under the label, at every width,
+   so both notes read the same way whatever fits. */
 .field-label {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xxs) var(--space-xs);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
 }
 .field-error {
   color: var(--state-centre-ink);
@@ -284,6 +291,7 @@ textarea[aria-invalid="true"] {
   min-width: 0;
 }
 .record-card {
+  container: card / inline-size; /* its facts stack when the card itself is narrow */
   display: grid;
   align-content: start;
   gap: var(--space-md);
@@ -338,6 +346,13 @@ textarea[aria-invalid="true"] {
   gap: var(--space-xxs);
   min-width: 0;
 }
+/* A narrow card (a phone, or a large text size): the label sits above its value, which gets the full width */
+@container card (max-width: 22rem) {
+  .fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
 .fact-note {
   color: var(--color-slate);
   font-size: var(--font-size-caption);
@@ -357,9 +372,9 @@ textarea[aria-invalid="true"] {
 }
 .note-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
 }
 .note-head h3 {
   margin: 0;
@@ -527,39 +542,58 @@ textarea[aria-invalid="true"] {
   padding: var(--space-xs) var(--space-md) var(--space-md);
   background: var(--color-surface);
 }
-/* A row's form: its fields, then its buttons level with the inputs (below the labels), whatever an error adds */
+/* A row's form on one grid: labels in the first row; inputs and buttons in the second, so they share one top and one
+   bottom edge exactly; errors in the third. 16px between columns (field to field, field to the buttons), 8px between
+   the two buttons. Receive: count | buttons | note. Write off: count | reason | buttons. */
 .row-form-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-sm) var(--space-md);
+  display: grid;
+  grid-template-columns: 9rem auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-xs) var(--space-md);
   font-size: var(--font-size-body-md);
 }
-.row-form-body .form-buttons,
-.row-form-note {
-  min-height: var(--control-height);
-  margin-top: calc(var(--text-body) * var(--lh-body) + var(--space-xs)); /* one label line and its 8px gap */
+.writeoff-form {
+  grid-template-columns: 9rem minmax(14rem, 1fr) auto;
+}
+.row-form-body .field {
+  display: contents; /* its label, input and error take the grid's rows */
+}
+.row-form-body label {
+  grid-row: 1;
+  white-space: nowrap;
+}
+.row-form-body input {
+  grid-row: 2;
+}
+.row-form-body .field-error {
+  grid-row: 3;
+}
+.qty-field > * {
+  grid-column: 1;
+}
+.reason-field > * {
+  grid-column: 2;
+}
+.row-form-body .form-buttons {
+  grid-row: 2;
+  grid-column: 2;
+  flex-wrap: nowrap;
+}
+.writeoff-form .form-buttons {
+  grid-column: 3;
 }
 .row-form-note {
+  grid-row: 2;
+  grid-column: 3;
   display: flex;
   align-items: center;
+  min-height: var(--control-height);
   color: var(--color-slate);
   font-size: var(--font-size-body-sm);
 }
-/* The field is as wide as its input, so the buttons sit 16px from the input; the label may run past it on its own
-   line above the buttons. */
-.qty-field {
-  width: 9rem;
-}
-.qty-field label {
-  white-space: nowrap;
-}
-.reason-field {
-  flex: 1 1 18rem;
-  min-width: min(100%, 14rem);
-}
 .row-form-alert {
-  flex-basis: 100%;
+  grid-row: 4;
+  grid-column: 1 / -1;
 }
 
 /* ---------- the outbox and the activity log ---------- */
@@ -583,20 +617,24 @@ textarea[aria-invalid="true"] {
   color: var(--color-charcoal);
   text-wrap: pretty;
 }
+.nobreak {
+  white-space: nowrap; /* a person's name, or "for" and the name after it, stays on one line */
+}
 .system {
   color: var(--color-slate);
   font-style: normal;
 }
 
 /* ---------- fixed columns, when the panel is wide enough (rem, so they grow with the text) ----------
-   Register, measured at 16px, with 12px cell padding so every name, phone, address and time is one line: name 208
-   ("Mohd Yusof bin Hassan" is 182), phone 148 (123), check-in 128 (105), family contacts 140 (the header, 113),
-   diet 172 ("Less oil and salt" as a chip, 115; a second chip goes under it); 796 in all, the address takes 304
-   (the longest is 277).
+   Register, measured in the browser at 16px: name 181.6 ("Mohd Yusof bin Hassan"), phone 122.8, address 276.6,
+   check-in 114.9, two diet chips side by side 207.6 ("Less oil and salt", "No beef"); 903.5 of text in 1098. So the
+   cells pad 8px a side (16 between columns) and 12px at the table's two outer edges, and "Family contacts" is a
+   two-line header over its one-word values. Name 202, phone 140, check-in 132, family contacts 80, diet 228 (two
+   chips on one line, so every row stays 60px); 782 in all, the address takes 316.
    To receive: donor 192, how many 128, expiry 160, drop-off 160, action 128; the item takes 332.
    Lots: in stock 128, expiry 320 (a date and "Expires in 21 days" on one line: 276 + 32), received on 160, action 144.
    Requests: senior 216 ("Mohd Yusof bin Hassan" on one line: 182 + 32), how 200, status 232 (the widest badge), action 188 ("Mark collected").
-   Activity: when 184, who 176, about 240; what happened takes 500. Outbox: when 184, to 192; the message 724. */
+   Activity: when 184, who 216 ("Mohd Yusof bin Hassan" as the person acting), about 256 ("… × 1" then "for <name>" on its own line), what happened takes 444 (the longest sentence, "Assigned a volunteer to a task for Mohd Yusof bin Hassan", is about 400). Outbox: when 184, to 192; the message 724. */
 @container records (min-width: 64rem) {
   .register,
   .stock-table,
@@ -605,24 +643,37 @@ textarea[aria-invalid="true"] {
   }
   .register th,
   .register td {
-    padding-right: var(--space-sm);
+    padding-right: var(--space-xs);
+    padding-left: var(--space-xs);
+  }
+  .register tr > :first-child {
     padding-left: var(--space-sm);
   }
+  .register tr > :last-child {
+    padding-right: var(--space-sm);
+  }
+  .register thead th {
+    vertical-align: bottom;
+  }
+  .register thead .col-contacts {
+    white-space: normal; /* "Family / contacts" */
+  }
   .register .col-name {
-    width: 13rem;
+    width: 12.625rem;
   }
   .register .col-phone {
-    width: 9.25rem;
-  }
-  .register .col-window {
-    width: 8rem;
-  }
-  .register .col-contacts {
     width: 8.75rem;
   }
-  .register .col-diet {
-    width: 10.75rem;
+  .register .col-window {
+    width: 8.25rem;
   }
+  .register .col-contacts {
+    width: 5rem;
+  }
+  .register .col-diet {
+    width: 14.25rem;
+  }
+
   .receive .col-donor {
     width: 12rem;
   }
@@ -659,10 +710,10 @@ textarea[aria-invalid="true"] {
     width: 11.5rem;
   }
   .activity .col-who {
-    width: 11rem;
+    width: 13.5rem;
   }
   .activity .col-about {
-    width: 15rem;
+    width: 16rem;
   }
 }
 @container records (min-width: 44rem) {
@@ -795,6 +846,24 @@ textarea[aria-invalid="true"] {
   }
   .stock-table .row-form td {
     padding: var(--space-xs) var(--space-md) var(--space-md);
+  }
+  /* narrow: the count (and the reason) on the first lines, the buttons on their own row under them */
+  .row-form-body,
+  .writeoff-form {
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+  .row-form-body .form-buttons,
+  .writeoff-form .form-buttons {
+    grid-row: 4;
+    grid-column: 1 / -1;
+  }
+  .row-form-note {
+    grid-row: 5;
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+  .row-form-alert {
+    grid-row: 6;
   }
   .stock-table .row-selected {
     background: var(--color-surface);

@@ -634,7 +634,7 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: () 
   }
 
   return (
-    <form ref={formRef} className="row-form-body" onSubmit={submit} noValidate aria-label={`Write off ${lot.name}`}>
+    <form ref={formRef} className="row-form-body writeoff-form" onSubmit={submit} noValidate aria-label={`Write off ${lot.name}`}>
       <div className="field qty-field">
         <label htmlFor={qtyId}>How many</label>
         <input

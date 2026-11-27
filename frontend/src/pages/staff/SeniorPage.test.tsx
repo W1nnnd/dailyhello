@@ -262,6 +262,10 @@ test("reset PIN confirms in words before it saves, then says to tell them", asyn
   await userEvent.click(pin.getByRole("button", { name: "Replace PIN" }));
   expect(await pin.findByText("PIN changed. Tell them the new one")).toBeInTheDocument();
   expect(requestsTo(api, "POST /api/seniors/739/reset-pin")).toEqual([{ pin: "135790" }]);
+
+  // The PIN is not kept once it is saved: opening the form again starts empty.
+  await userEvent.click(pin.getByRole("button", { name: "Reset PIN" }));
+  expect(pin.getByLabelText("New PIN")).toHaveValue("");
 });
 
 test("a PIN that is not 6 digits is stopped before the confirmation", async () => {
