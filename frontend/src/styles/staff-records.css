@@ -847,41 +847,34 @@ textarea[aria-invalid="true"] {
   .stock-table .row-form td {
     padding: var(--space-xs) var(--space-md) var(--space-md);
   }
-  /* narrow: one column. The count, then the reason on its own full-width row, each with its error directly under
-     it; then the buttons on their own row; then the note. Receive follows the same order without a reason. */
+  /* narrow: one column of blocks, so a row that holds nothing takes no space and no gap. Each field is its own
+     block (label, 8, input, 8, its error); 16 between field blocks and from the last one to the buttons; the note
+     8 under the buttons. Receive follows the same order without a reason. */
   .row-form-body,
   .writeoff-form {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-md);
+  }
+  .row-form-body .field {
+    display: grid;
+    gap: var(--space-xs);
+  }
+  .row-form-body .field > *,
+  .row-form-body .form-buttons,
+  .row-form-body .row-form-note,
+  .row-form-body .row-form-alert {
+    grid-row: auto;
+    grid-column: auto;
   }
   .row-form-body .qty-field input {
     justify-self: start;
     width: 9rem;
   }
-  .reason-field > * {
-    grid-column: 1;
-  }
-  .reason-field label {
-    grid-row: 4;
-  }
-  .reason-field input {
-    grid-row: 5;
-  }
-  .reason-field .field-error {
-    grid-row: 6;
-  }
-  .row-form-body .form-buttons,
-  .writeoff-form .form-buttons {
-    grid-row: 7;
-    grid-column: 1;
-    margin-top: var(--space-xs); /* 8 + the 8 row gap: 16 from the field above, as in the wide layout */
-  }
-  .row-form-note {
-    grid-row: 8;
-    grid-column: 1;
+  .row-form-body .row-form-note {
     min-height: 0;
-  }
-  .row-form-alert {
-    grid-row: 9;
+    margin-top: calc(var(--space-xs) - var(--space-md)); /* 8 under the buttons */
   }
   .stock-table .row-selected {
     background: var(--color-surface);
