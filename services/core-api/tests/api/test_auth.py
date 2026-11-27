@@ -1,6 +1,8 @@
 from sqlalchemy import select
 
 from app.models import AuditEntry, User
+from app.services import auth as auth_service
+from app.services import seniors as seniors_service
 from tests.factories import TEST_PASSWORD, TEST_PIN, make_centre, make_donor, make_senior, make_staff
 
 
@@ -104,3 +106,53 @@ def test_register_donor_rejects_duplicate_email_short_password_and_unknown_centr
     assert dup.status_code == 409 and dup.json()["error"] == "email_taken"
     assert client.post("/api/auth/register-donor", json=base | {"password": "short"}).status_code == 422
     assert client.post("/api/auth/register-donor", json=base | {"centre_id": 9999}).status_code == 422
+
+
+LONG_EMAIL = "a" * 250 + "@example.com"  # 262 characters; an address may have 254
+
+
+def test_an_oversized_password_or_email_is_refused_before_any_hashing(client, db, monkeypatch):
+    staff, _ = make_staff(db, make_centre(db))
+    verified = []
+    real = auth_service.verify_password
+    monkeypatch.setattr(auth_service, "verify_password", lambda *args: verified.append(args) or real(*args))
+    for body in ({"email": staff.email, "password": "x" * 129}, {"email": staff.email, "password": "x" * 100_000},
+                 {"email": LONG_EMAIL, "password": TEST_PASSWORD}, {"email": "a" * 255, "password": TEST_PASSWORD}):
+        r = client.post("/api/auth/login", json=body)
+        assert r.status_code == 422, (len(body["email"]), len(body["password"]))
+    assert verified == []  # refused by the request model: argon2 never ran, and no failure was counted
+    db.refresh(staff)
+    assert staff.failed_attempts == 0 and staff.locked_until is None
+    # At the limits (128 and 254) a request is still answered in the ordinary way.
+    assert client.post("/api/auth/login", json={"email": staff.email, "password": "x" * 128}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "a" * 242 + "@example.com",
+                                                "password": TEST_PASSWORD}).status_code == 401
+    assert len(verified) == 2
+    assert client.post("/api/auth/login", json={"email": staff.email, "password": TEST_PASSWORD}).status_code == 200
+
+
+def test_register_create_user_and_pin_inputs_have_limits_too(client, db, monkeypatch):
+    centre = make_centre(db)
+    _, staff_h = make_staff(db, centre)
+    senior, _ = make_senior(db, centre)
+    hashed = []
+    for module in (auth_service, seniors_service):
+        monkeypatch.setattr(module, "hash_password", lambda secret: hashed.append(secret) or "not-a-hash")
+    monkeypatch.setattr(auth_service, "verify_password", lambda *args: hashed.append(args) or False)
+    too_long = ({"password": "x" * 129}, {"email": LONG_EMAIL}, {"name": "n" * 101})
+    donor = {"name": "Dan Donor", "email": "dan@example.org", "password": "long-enough-1", "centre_id": centre.id}
+    person = {"role": "family", "name": "Fay Family", "email": "fay@example.org", "password": "long-enough-1"}
+    for override in too_long:
+        assert client.post("/api/auth/register-donor", json=donor | override).status_code == 422, override
+        assert client.post("/api/users", json=person | override, headers=staff_h).status_code == 422, override
+    new_senior = {"name": "Mdm New", "phone": "+6591230002", "pin": "135790", "address": "Blk 1", "x": 30000,
+                  "y": 30000, "consent": True}
+    for pin in ("1" * 7, "1" * 500, "12345", ""):
+        assert client.post(f"/api/seniors/{senior.user_id}/reset-pin", json={"pin": pin},
+                           headers=staff_h).status_code == 422, pin
+        assert client.post("/api/auth/senior-login", json={"phone": senior.user.phone, "pin": pin}).status_code == 422
+        assert client.post("/api/seniors", json=new_senior | {"pin": pin}, headers=staff_h).status_code == 422
+    assert client.post("/api/auth/senior-login", json={"phone": "+65" + "9" * 5000, "pin": "135790"}).status_code == 422
+    assert client.post("/api/seniors", json=new_senior | {"name": "n" * 101}, headers=staff_h).status_code == 422
+    assert client.post("/api/seniors", json=new_senior | {"address": "a" * 256}, headers=staff_h).status_code == 422
+    assert hashed == []

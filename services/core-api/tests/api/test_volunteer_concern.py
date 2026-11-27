@@ -152,12 +152,24 @@ def test_the_concern_never_reaches_volunteers_family_seniors_or_donors(client, d
 
 
 def test_the_owner_is_checked_before_the_note(client, db, clock):
-    """Someone else's task is 404 even when the "No" has no note (it was 422)."""
+    """Someone else's task is 404 even when the "No" has no note (it was 422), and so is "could not do it" with no
+    reason: a volunteer learns nothing about a task that is not theirs."""
     centre, staff, staff_h, senior, _, _, _, _ = scene(db)
-    vol = make_volunteer(db, centre)[0]
+    vol, vol_h = make_volunteer(db, centre)
     other_h = make_volunteer(db, centre, "Otto Other")[1]
     task_id = delivery(client, db, centre, senior, staff_h, vol)
     assert done(client, task_id, other_h, False).status_code == 404
+    for body in ({}, {"reason": ""}, {"reason": "   "}, {"reason": "Lift was out of order"}):
+        r = client.post(f"/api/tasks/{task_id}/failed", json=body, headers=other_h)
+        assert r.status_code == 404 and r.json()["error"] == "not_found", body
+    assert client.post("/api/tasks/999999/failed", json={}, headers=other_h).status_code == 404
+    # The owner without a reason is still told to give one, the task stays theirs, and the next try goes through.
+    r = client.post(f"/api/tasks/{task_id}/failed", json={"reason": "  "}, headers=vol_h)
+    assert r.status_code == 422 and r.json()["error"] == "reason_required"
+    db.expire_all()
+    assert db.get(Task, task_id).status == "assigned"
+    r = client.post(f"/api/tasks/{task_id}/failed", json={"reason": "Lift was out of order"}, headers=vol_h)
+    assert r.status_code == 200 and r.json()["status"] == "failed"
 
 
 def test_the_board_shows_an_open_call_back_before_a_done_one(client, db, clock):

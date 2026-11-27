@@ -1,4 +1,4 @@
-"""Account lockout: 5 wrong passwords in a row (login and signing count together) lock the account for 15 minutes."""
+"""Account lockout: 5 wrong secrets in a row (a password, or a senior's PIN) lock the account for 15 minutes."""
 
 from datetime import datetime, timedelta
 

@@ -65,5 +65,5 @@ def close(escalation_id: int, data: CloseEscalationIn, staff: User = Depends(req
 
 @router.get("/family/seniors", response_model=list[FamilySeniorOut])
 def family_seniors(family: User = Depends(require_role("family")), session: Session = Depends(get_session),
-now: datetime = Depends(get_now)):
+                   now: datetime = Depends(get_now)):
     return service.family_view(session, family, now)

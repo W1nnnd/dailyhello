@@ -15,11 +15,11 @@ router = APIRouter(prefix="/api", tags=["today"])
 
 @router.get("/today", response_model=TodayOut)
 def today(staff: User = Depends(require_staff), session: Session = Depends(get_session),
-now: datetime = Depends(get_now)):
+          now: datetime = Depends(get_now)):
     return service.today_board(session, staff, now)
 
 
 @router.get("/me/today", response_model=SeniorTodayOut)
 def my_today(senior: User = Depends(require_role("senior")), session: Session = Depends(get_session),
-now: datetime = Depends(get_now)):
+             now: datetime = Depends(get_now)):
     return service.senior_today(session, senior, now)

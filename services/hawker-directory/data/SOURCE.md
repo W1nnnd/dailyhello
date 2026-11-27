@@ -21,7 +21,7 @@ Normalised to `{centre_id, start, end, kind: "cleaning" | "other_works", remarks
 Matching: by normalised name (lowercase, punctuation and spaces removed); otherwise the nearest centre within 150 m by lat/lon.
 Result: 123 CSV rows, 118 matched by name, 5 matched by proximity, 0 unmatched. 513 closure spans in total.
 Unmatched rows: none.
-Closures are loaded but not applied yet; Task 14 adds the filter to `/nearest`.
+Closures are applied: `/nearest` leaves out a centre that is closed on the date asked for, and the next nearest takes its place.
 
 ## Demo area (Task 10 places the demo seniors here)
 

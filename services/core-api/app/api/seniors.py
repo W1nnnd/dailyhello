@@ -21,7 +21,7 @@ absences_router = APIRouter(prefix="/api/seniors/{senior_id}/absences", tags=["s
 
 @router.post("/users", status_code=201, response_model=UserOut)
 def create_user(data: CreateUserIn, staff: User = Depends(require_staff), session: Session = Depends(get_session),
-now: datetime = Depends(get_now)):
+                now: datetime = Depends(get_now)):
     return service.create_user(session, staff, data, now)
 
 
@@ -46,7 +46,7 @@ def list_seniors(staff: User = Depends(require_staff), session: Session = Depend
 
 @router.get("/seniors/{senior_id}", response_model=SeniorDetailOut)
 def get_senior(senior_id: int, staff: User = Depends(require_staff), session: Session = Depends(get_session),
-now: datetime = Depends(get_now)):
+               now: datetime = Depends(get_now)):
     senior = service.view_senior(session, staff, senior_id, now)
     return service.senior_detail_out(session, senior)
 

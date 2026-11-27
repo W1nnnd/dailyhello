@@ -119,7 +119,7 @@ async function fillForm() {
   const f = within(form);
   await userEvent.type(f.getByLabelText("Name"), "Tan Ah Kow");
   await userEvent.type(f.getByLabelText("Phone"), "9123 4567");
-  await userEvent.type(f.getByLabelText("PIN to give them"), "246810");
+  await userEvent.type(f.getByLabelText("PIN to give them"), "135790");
   await userEvent.type(f.getByLabelText("Address"), "Blk 85 Redhill Lane, #05-12");
   await userEvent.type(f.getByLabelText("x"), "26300");
   await userEvent.type(f.getByLabelText("y"), "30080");
@@ -162,7 +162,7 @@ test("with consent it enrols, saves the notes, and opens the new record", async 
     {
       name: "Tan Ah Kow",
       phone: "+6591234567",
-      pin: "246810",
+      pin: "135790",
       address: "Blk 85 Redhill Lane, #05-12",
       x: 26300,
       y: 30080,

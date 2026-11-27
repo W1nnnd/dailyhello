@@ -9,7 +9,7 @@ from tests.factories import FACTORY_NOW, TEST_PIN, link, make_centre, make_donor
 SENIOR_KEYS = {"id", "name", "phone", "address", "x", "y", "checkin_start", "checkin_end", "diet_flags",
                "weekly_meal_credit_cents", "consent_at", "staff_notes", "care_note"}
 
-NEW_SENIOR = {"name": "Mdm Tan", "phone": "+65 9123 4567", "pin": "246810", "address": "Blk 1 Bedok #02-03",
+NEW_SENIOR = {"name": "Mdm Tan", "phone": "+65 9123 4567", "pin": "135790", "address": "Blk 1 Bedok #02-03",
               "x": 38000.5, "y": 33000.25, "consent": True}
 
 
@@ -31,7 +31,7 @@ def test_staff_creates_senior_only_with_consent(client, db, clock):
     assert user.role == "senior" and user.centre_id == centre.id and user.email is None
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "senior.created")).one().actor_id == staff.id
     # The new senior can sign in with the PIN set by staff.
-    assert client.post("/api/auth/senior-login", json={"phone": "+6591234567", "pin": "246810"}).status_code == 200
+    assert client.post("/api/auth/senior-login", json={"phone": "+6591234567", "pin": "135790"}).status_code == 200
 
 
 def test_senior_input_is_validated(client, db):

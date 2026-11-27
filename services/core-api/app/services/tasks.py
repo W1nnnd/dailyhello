@@ -233,9 +233,10 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
 
 def fail_task(session: Session, volunteer: User, task_id: int, reason: str | None, now: datetime) -> Task:
     reason = (reason or "").strip()
+    task = _own_assigned_task(session, volunteer, task_id)  # someone else's task is 404 before any other answer
     if not reason:
+        session.rollback()
         raise Invalid("reason_required", "Say why the task could not be completed")
-    task = _own_assigned_task(session, volunteer, task_id)
     task.status = "failed"
     task.note = reason
     task.completed_at = now

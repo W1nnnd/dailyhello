@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -83,8 +84,9 @@ def test_seed_cast_and_logins(owner_session):
     centre = _demo(s)
     tan, lim = _by_name(s, "Tan Ah Mei"), _by_name(s, "Lim Boon Huat")
     assert tan.phone == "+6580000001" and lim.phone == "+6580000002"
-    assert verify_password(DEMO_PIN, tan.secret_hash) and DEMO_PIN == "246810"
-    assert DEMO_PASSWORD == "demo-pass-2026"
+    # The demo secrets are written in the seed file and the README only: tests import them, never repeat them.
+    assert verify_password(DEMO_PIN, tan.secret_hash) and re.fullmatch(r"\d{6}", DEMO_PIN)
+    assert len(DEMO_PASSWORD) >= 8
     contacts = list(s.scalars(select(SeniorContact).where(SeniorContact.senior_id == lim.id)))
     assert [(c.priority, s.get(User, c.family_id).name, s.get(User, c.family_id).role) for c in contacts] \
         == [(1, "Lim Mei Ling", "family")]
@@ -277,8 +279,6 @@ def test_meal_request_accepts_the_longest_real_dish_id():
 
 def test_every_real_directory_id_passes_the_id_pattern():
     """The pattern that keeps path characters out of the directory's URL must not refuse a real centre or dish."""
-    import re
-
     from app.schemas import DIRECTORY_ID_PATTERN
     centres = json.loads((HAWKER_DATA / "hawker_centres.json").read_text())
     stalls = json.loads((HAWKER_DATA / "stalls.json").read_text())

@@ -35,11 +35,11 @@ afterEach(() => {
 test("senior mode signs in with phone and PIN and lands on /senior", async () => {
   const fetchMock = mockApi({ "POST /api/auth/senior-login": { access_token: "tok", token_type: "bearer", user: SENIOR } });
   renderLogin();
-  await signInAsSenior("8000 0001", "246810");
+  await signInAsSenior("8000 0001", "135790");
 
   expect(await screen.findByRole("heading", { name: /Tan Ah Lian/ })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/senior");
-  expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "246810" }]);
+  expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "135790" }]);
   expect(sessionStorage.getItem(TOKEN_KEY)).toBe("tok");
 });
 
@@ -56,9 +56,9 @@ test("the PIN field is a masked 6-digit number pad", async () => {
 test("a full +65 number typed by the senior is sent once, without spaces", async () => {
   const fetchMock = mockApi({ "POST /api/auth/senior-login": { access_token: "tok", token_type: "bearer", user: SENIOR } });
   renderLogin();
-  await signInAsSenior("+65 8000 0001", "246810");
+  await signInAsSenior("+65 8000 0001", "135790");
   await screen.findByRole("heading", { name: /Tan Ah Lian/ });
-  expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "246810" }]);
+  expect(requestsTo(fetchMock, "POST /api/auth/senior-login")).toEqual([{ phone: "+6580000001", pin: "135790" }]);
 });
 
 test("a wrong PIN says the phone number or PIN is incorrect", async () => {
@@ -89,10 +89,10 @@ test("a short PIN is caught before it is sent", async () => {
 test("email mode signs in and lands on the person's home", async () => {
   const fetchMock = mockApi({ "POST /api/auth/login": { access_token: "tok", token_type: "bearer", user: VOLUNTEER } });
   renderLogin();
-  await signInWithEmail(AHMAD_EMAIL, "demo-pass-2026");
+  await signInWithEmail(AHMAD_EMAIL, "test-pass-1");
   expect(await screen.findByRole("heading", { name: "My tasks" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/volunteer");
-  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: AHMAD_EMAIL, password: "demo-pass-2026" }]);
+  expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: AHMAD_EMAIL, password: "test-pass-1" }]);
 });
 
 test("a wrong password says the email or password is incorrect", async () => {
