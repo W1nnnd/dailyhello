@@ -1,0 +1,31 @@
+name: Tick
+
+# The plan asks for the tick every 10 minutes. Here it runs every 10 minutes only from 00:00 to 07:59 UTC, which is
+# 08:00 to 15:59 Singapore time: the hours in which alerts, visits and pledge voiding fall for the default
+# 07:00-10:00 check-in window. Running all day would use more than the 2,000 free Actions minutes of a private
+# repository (every run is billed as at least one minute) and would keep the free Render service awake all day.
+# A real deployment would run it all day ("*/10 * * * *") or use a proper scheduler instead of GitHub Actions.
+# The tick is safe to run late or twice.
+
+on:
+  schedule:
+    - cron: "*/10 0-7 * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the tick on core-api
+        env:
+          CORE_API_URL: ${{ secrets.CORE_API_URL }}
+          SERVICE_TOKEN: ${{ secrets.SERVICE_TOKEN }}
+        run: |
+          if [ -z "$CORE_API_URL" ] || [ -z "$SERVICE_TOKEN" ]; then
+            echo "The repository secrets CORE_API_URL and SERVICE_TOKEN are not set yet: skipping (see README, Deploy)."
+            exit 0
+          fi
+          # --retry gives a sleeping free Render service time to wake up.
+          curl -fsS -X POST "$CORE_API_URL/api/internal/tick" -H "X-Service-Token: $SERVICE_TOKEN" \
+            --retry 3 --retry-delay 20 --max-time 90

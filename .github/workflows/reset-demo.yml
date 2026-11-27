@@ -1,0 +1,29 @@
+name: Reset demo data
+
+# Every night at 23:55 UTC (07:55 Singapore time, just before the day's first tick) the demo centre is rebuilt,
+# so each morning the demo starts again at 08:00 with only Mdm Tan and Mr Lim still to check in.
+# Needs DEMO_MODE on in core-api; without it the route is a 404 and this run fails.
+# Run it by hand from the Actions tab ("Run workflow") after the first deploy.
+
+on:
+  schedule:
+    - cron: "55 23 * * *"
+  workflow_dispatch:
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Rebuild the demo centre on core-api
+        env:
+          CORE_API_URL: ${{ secrets.CORE_API_URL }}
+          SERVICE_TOKEN: ${{ secrets.SERVICE_TOKEN }}
+        run: |
+          if [ -z "$CORE_API_URL" ] || [ -z "$SERVICE_TOKEN" ]; then
+            echo "The repository secrets CORE_API_URL and SERVICE_TOKEN are not set yet: skipping (see README, Deploy)."
+            exit 0
+          fi
+          # --retry gives a sleeping free Render service time to wake up.
+          curl -fsS -X POST "$CORE_API_URL/api/internal/reset-demo" -H "X-Service-Token: $SERVICE_TOKEN" \
+            --retry 3 --retry-delay 20 --max-time 90
