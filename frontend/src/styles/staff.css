@@ -248,6 +248,23 @@
     display: none; /* the words and their colour carry it here; the text gets the icon's 24px back */
   }
 }
+/* A row with two things to do (a case to follow up and today's check-in; a call-back and a check-in) stacks its
+   buttons while the board is a table, as its card does on a phone: side by side they are wider than the action
+   column and would run over the words of the column before it. One column, as wide as the wider button, held on
+   the cell's right edge (a button wider than the folded board's cell still grows to the left, as it did). Such a
+   row is taller than the 65px pitch; a row with one button is exactly as before. */
+@container board (min-width: 61.5rem) {
+  .board-layout:not(.has-panel) .board .row-actions {
+    display: grid;
+    justify-content: end;
+  }
+}
+@container board (min-width: 38rem) {
+  .has-panel .board .row-actions {
+    display: grid;
+    justify-content: end;
+  }
+}
 /* The fold itself hangs on the class alone. The page sets "has-panel" only while the panel is beside the board
    (TodayPage: "beside", from the same 1025px query), and takes the span of a full-width line from the same value,
    so the columns shown and that span cannot disagree. (Stacked cards, further down, show the deliveries again.) */
