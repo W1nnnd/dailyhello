@@ -40,6 +40,7 @@ function row(name: string, id: number, fields: Partial<TodayRow> = {}): TodayRow
     overdue_deliveries: 0,
     family_asked_at: null,
     centre_alerted_at: null,
+    follow_up: null,
     ...fields,
   };
 }
@@ -71,6 +72,8 @@ const GOH = row("Goh Kim Seng", 360, {
   goods: [{ category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
   overdue_deliveries: 1,
 });
+const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null };
+const WONG_UNWELL = row("Wong Siew Lan", 356, { checked_in_at: sgt("07:47"), follow_up: OPEN_CALL });
 const CHEN_AWAY = row("Chen Mei Hua", 358, { state: "AWAY", checked_in_at: null });
 const HAL_CLOSED = row("Hal Closed", 362, { state: "CLOSED", checked_in_at: null, escalation_id: 90 });
 
@@ -511,4 +514,97 @@ test("below 1024px the panel is a modal dialog that keeps focus inside", async (
   }
   await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   expect(document.body.style.overflow).toBe("");
+});
+
+// --- the call-back of a senior who does not feel well ---------------------------------------------------------------
+
+test("a senior who does not feel well has a call-back in words and Mark called, apart from Follow up", async () => {
+  board(() => [LIM_FAMILY, WONG_UNWELL, TAN_WAITING, GOH]);
+  renderAt("/staff");
+  const wong = await rowOf("Wong Siew Lan");
+  expect(wong).toHaveTextContent("Not feeling well. Call them");
+  expect(within(wong).getAllByRole("button").map((b) => b.textContent)).toEqual(["Mark called"]);
+  expect(within(wong).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toHaveClass("btn-secondary");
+  expect(within(await rowOf("Lim Boon Huat")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Follow up"]);
+  const strip = within(main().getByRole("list", { name: "Today in numbers" }));
+  expect(strip.getByText("To call back").closest("li")).toHaveTextContent("1");
+  expect(main().getByRole("heading", { level: 1 }).closest("header")).toHaveTextContent("1 senior to call back");
+});
+
+test("Mark called opens a form in the row; Save call posts what they said and the row reads Called back", async () => {
+  let rows = [WONG_UNWELL, GOH];
+  const api = board(() => rows, {
+    "POST /api/follow-ups/77/done": () => {
+      rows = [{ ...WONG_UNWELL, follow_up: { ...OPEN_CALL, done_at: sgt("09:40") } }, GOH];
+      return { ...OPEN_CALL, done_at: sgt("09:40") };
+    },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  const form = within(await main().findByRole("form", { name: "Call back Wong Siew Lan" }));
+  const field = form.getByRole("textbox", { name: "What they said" });
+  expect(field).toHaveFocus();
+  expect(form.getByRole("button", { name: "Save call" })).toHaveClass("btn-primary");
+  expect(main().getAllByRole("button").filter((b) => b.classList.contains("btn-primary"))).toHaveLength(1);
+  await userEvent.type(field, "  Has a cold, resting at home ");
+  await userEvent.click(form.getByRole("button", { name: "Save call" }));
+  await waitFor(() =>
+    expect(requestsTo(api, "POST /api/follow-ups/77/done")).toEqual([{ note: "Has a cold, resting at home" }]),
+  );
+  const wong = await rowOf("Wong Siew Lan");
+  await waitFor(() => expect(wong).toHaveTextContent("Called back at 09:40"));
+  expect(within(wong).queryAllByRole("button")).toEqual([]);
+  expect(main().queryByRole("form", { name: "Call back Wong Siew Lan" })).not.toBeInTheDocument();
+  expect(within(wong).getByText("Called back at 09:40")).toHaveFocus();
+});
+
+test("Save call with nothing typed sends no note; Cancel closes the form and returns focus", async () => {
+  const api = board(() => [WONG_UNWELL], { "POST /api/follow-ups/77/done": { ...OPEN_CALL, done_at: sgt("09:40") } });
+  renderAt("/staff");
+  const button = within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" });
+  await userEvent.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(within(main().getByRole("form", { name: "Call back Wong Siew Lan" })).getByRole("button", { name: "Cancel" }));
+  expect(main().queryByRole("form")).not.toBeInTheDocument();
+  expect(button).toHaveFocus();
+  await userEvent.click(button);
+  await userEvent.click(within(main().getByRole("form")).getByRole("button", { name: "Save call" }));
+  await waitFor(() => expect(requestsTo(api, "POST /api/follow-ups/77/done")).toEqual([{}]));
+});
+
+test("a call-back that cannot be saved says so in the form and keeps what was typed", async () => {
+  board(() => [WONG_UNWELL], { "POST /api/follow-ups/77/done": reply(500, { error: "boom", message: "Server error" }) });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  const form = within(main().getByRole("form", { name: "Call back Wong Siew Lan" }));
+  await userEvent.type(form.getByRole("textbox", { name: "What they said" }), "No answer");
+  await userEvent.click(form.getByRole("button", { name: "Save call" }));
+  expect(await form.findByRole("alert")).toHaveTextContent("We could not save the call");
+  expect(form.getByRole("textbox", { name: "What they said" })).toHaveValue("No answer");
+});
+
+test("a call-back already marked by someone else refreshes the board to show it", async () => {
+  let rows = [WONG_UNWELL];
+  board(() => rows, {
+    "POST /api/follow-ups/77/done": () => {
+      rows = [{ ...WONG_UNWELL, follow_up: { ...OPEN_CALL, done_at: sgt("09:31") } }];
+      return reply(409, { error: "already_done", message: "This call-back is already marked done" });
+    },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await userEvent.click(within(main().getByRole("form")).getByRole("button", { name: "Save call" }));
+  await waitFor(async () => expect(await rowOf("Wong Siew Lan")).toHaveTextContent("Called back at 09:31"));
+  expect(main().queryByRole("form")).not.toBeInTheDocument();
+});
+
+test("the call-back form and the follow-up panel are never open together", async () => {
+  board(() => [LIM_CENTRE, WONG_UNWELL]);
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  expect(main().getByRole("form", { name: "Call back Wong Siew Lan" })).toBeInTheDocument();
+  await openPanel();
+  expect(main().queryByRole("form", { name: "Call back Wong Siew Lan" })).not.toBeInTheDocument();
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  expect(screen.queryByRole("region", { name: "Follow up: Lim Boon Huat" })).not.toBeInTheDocument();
 });

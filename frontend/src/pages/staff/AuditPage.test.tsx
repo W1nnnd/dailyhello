@@ -70,6 +70,12 @@ test("away periods read in plain words, with their days and reason", () => {
   );
 });
 
+test("a call-back reads in plain words", () => {
+  const about = { entity_type: "follow_up", subject: "Goh Kim Seng", detail: { reason: "mood_not_good" } };
+  expect(auditSentence(entry("follow_up.created", about))).toBe("Goh Kim Seng said they do not feel well");
+  expect(auditSentence(entry("follow_up.done", about))).toBe("Called Goh Kim Seng back");
+});
+
 test("an unknown action shows its code, so nothing is hidden", () => {
   expect(auditSentence(entry("report.exported"))).toBe("report.exported");
 });

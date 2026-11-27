@@ -9,8 +9,8 @@ from sqlalchemy import func, select
 
 from app.centre_clock import centre_now
 from app.clock import FixedClock
-from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, ItemRequest, MealOrder, Message,
-                        Pledge, Senior, SeniorContact, StockLot, Task, User)
+from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
+                        Message, Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.security.passwords import verify_password
 from app.seed.demo import DEMO_PASSWORD, DEMO_PIN, build_demo
 from app.seed.reset_demo import reset_demo
@@ -117,7 +117,17 @@ def test_seed_today_only_tan_and_lim_are_still_to_check_in(owner_session):
     todays = list(s.scalars(select(Checkin).where(Checkin.day == today)))
     assert all(datetime(2026, 12, 1, 7, 5) <= (c.at + timedelta(hours=8)).replace(tzinfo=None) <= datetime(2026, 12, 1, 7, 55)
                for c in todays)
-    assert sum(c.mood == "not_good" for c in todays) <= 1 and any(c.source == "staff" for c in todays)
+    assert any(c.source == "staff" for c in todays)
+    # One senior said "not good" at their own check-in: one open call-back on the board, and nothing else changes.
+    [unwell] = [c for c in todays if c.mood == "not_good"]
+    assert unwell.source == "self"
+    [item] = s.scalars(select(FollowUp)).all()
+    assert (item.senior_id, item.day, item.reason, item.done_at) == (unwell.senior_id, today, "mood_not_good", None)
+    assert item.created_at == unwell.at and item.centre_id == centre.id
+    [row] = [r for r in board.rows if r.follow_up is not None]
+    assert row.senior_id == unwell.senior_id and row.state.value == "CHECKED_IN"
+    entry = s.scalars(select(AuditEntry).where(AuditEntry.action == "follow_up.created")).one()
+    assert (entry.actor_id, entry.entity_id, entry.at) == (unwell.senior_id, str(item.id), unwell.at)
     # Mdm Tan checks in at 08:30 as in the script; at 10:00 only Mr Lim escalates, and his daughter gets one SMS.
     tan = _by_name(s, "Tan Ah Mei")
     check_in(s, s.get(Senior, tan.id), source="self", mood="good", actor=tan, now=DEMO_NOW + timedelta(minutes=30))
@@ -208,6 +218,7 @@ def test_reset_demo_leaves_non_demo_data_untouched(owner_session):
             "demo_messages": s.scalar(select(func.count(Message.id)).where(Message.user_id != staff.id)),
             "checkins": s.scalar(select(func.count(Checkin.id))), "escalations": s.scalar(select(func.count(Escalation.id))),
             "lots": s.scalar(select(func.count(StockLot.id))), "pledges": s.scalar(select(func.count(Pledge.id))),
+            "follow_ups": s.scalar(select(func.count(FollowUp.id))),
         }
 
     reset_demo(s, real)
@@ -215,6 +226,7 @@ def test_reset_demo_leaves_non_demo_data_untouched(owner_session):
     reset_demo(s, real)
     assert counts() == first  # idempotent: a second run leaves the same amount of demo data
     assert first["demo_centres"] == 1 and first["demo_users"] > 20 and first["demo_audit"] > 10
+    assert first["follow_ups"] == 1
     assert s.get(Centre, other.id) is not None and not s.get(Centre, other.id).is_demo
     assert s.get(User, staff.id) and s.get(Senior, senior.user_id)
     assert s.scalar(select(func.count(AuditEntry.id)).where(AuditEntry.centre_id == other.id)) == 1

@@ -14,8 +14,8 @@ from sqlalchemy import create_engine, delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.clock import SystemClock
-from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, ItemRequest, MealOrder, Message,
-                        Pledge, Senior, SeniorContact, StockLot, Task, User)
+from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
+                        Message, Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.seed.demo import DEMO_PASSWORD, DEMO_PIN, build_demo, demo_logins
 from app.sgt import sgt_datetime, sgt_day
 
@@ -35,6 +35,7 @@ def _delete_demo(s: Session) -> None:
     s.execute(delete(MealOrder).where(MealOrder.senior_id.in_(users)))
     s.execute(delete(Escalation).where(Escalation.senior_id.in_(users)))
     s.execute(delete(Checkin).where(Checkin.senior_id.in_(users)))
+    s.execute(delete(FollowUp).where(or_(FollowUp.centre_id.in_(centres), FollowUp.senior_id.in_(users))))
     s.execute(delete(Absence).where(Absence.senior_id.in_(users)))
     s.execute(delete(AuditEntry).where(or_(AuditEntry.centre_id.in_(centres), AuditEntry.actor_id.in_(users))))
     s.execute(delete(Message).where(Message.user_id.in_(users)))

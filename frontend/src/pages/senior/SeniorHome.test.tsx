@@ -83,7 +83,9 @@ test("'I don't feel well' checks in with mood not_good and says the centre will 
 
   expect(await screen.findByText("You checked in at 08:31")).toBeInTheDocument();
   expect(requestsTo(fetchMock, "POST /api/me/checkin")).toEqual([{ mood: "not_good" }]);
-  expect(screen.getByText("Thank you for telling us. The centre will call you today")).toBeInTheDocument();
+  const status = screen.getByRole("status");
+  expect(within(status).getByText("We have told the centre. Someone will call you today")).toBeInTheDocument();
+  expect(within(status).getByText("If you need help now, call 995")).toBeInTheDocument();
 });
 
 test("a failed check-in says so and keeps both choices", async () => {
@@ -189,17 +191,19 @@ test("a day that cannot be loaded shows a message and a way to try again", async
   expect(main().getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
-test("the unwell note shows after a reload, from today's mood on the server", async () => {
-  signedInAsSenior("09:10", { "GET /api/me/today": { ...CHECKED_IN, mood: "not_good" } });
+test("the unwell note shows for the rest of the day, from today's mood on the server", async () => {
+  signedInAsSenior("15:10", { "GET /api/me/today": { ...CHECKED_IN, mood: "not_good" } });
   renderAt("/senior");
-  expect(await screen.findByText("Thank you for telling us. The centre will call you today")).toBeInTheDocument();
+  expect(await screen.findByText("We have told the centre. Someone will call you today")).toBeInTheDocument();
+  expect(screen.getByText("If you need help now, call 995")).toBeInTheDocument();
 });
 
 test("no unwell note when today's mood is good", async () => {
   signedInAsSenior("09:10", { "GET /api/me/today": { ...CHECKED_IN, mood: "good" } });
   renderAt("/senior");
   await screen.findByText("You checked in at 08:31");
-  expect(screen.queryByText(/The centre will call you today/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/We have told the centre/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/call 995/)).not.toBeInTheDocument();
 });
 
 test("a double tap on 'I'm OK' checks in once", async () => {

@@ -1,16 +1,18 @@
 // The staff today board: "who needs me now?" First the answer in one sentence, then a quiet strip of counts, then
-// one dense row per senior in the server's order (centre alerted first). "Follow up" opens the case beside the board.
+// one dense row per senior in the server's order (centre alerted first). "Follow up" opens the case beside the board;
+// "Mark called" opens a small form in the row for a senior who said they do not feel well.
 // The board refetches every 15 seconds, when the window regains focus and when the demo clock moves; an open
 // panel and what is typed in it survive every refetch.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../../api/client";
 import type { DemoClockOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import EscalationPanel from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
-import { IconAlert, IconClock, IconPhone } from "../../components/icons";
+import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
 import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
+import CallBackForm from "./CallBackForm";
 import { Badge, CHECKIN_LOOK, plural } from "./shared";
 
 const REFRESH_MS = 15_000;
@@ -26,13 +28,17 @@ function hasOpenCase(r: TodayRow): boolean {
 
 const notYet = (r: TodayRow) => r.state === "WAITING" || r.state === "NOT_YET";
 
+/** Said "I don't feel well" this morning, and no one has called back yet. */
+const toCallBack = (r: TodayRow) => r.follow_up !== null && r.follow_up.done_at === null;
+
 /** The title row's answer, from the rows: the lead clause for the heading, the rest for the line under it.
  *  No full stops at the ends: each is a one-line caption. */
 export function answer(rows: TodayRow[]): { lead: string; rest: string | null } {
   const follow = rows.filter(needsFollowUp).length;
   const waiting = rows.filter((r) => notYet(r) && !needsFollowUp(r)).length;
   const family = rows.filter((r) => r.state === "FAMILY_ALERTED" && !needsFollowUp(r)).length;
-  if (follow === 0 && waiting === 0 && family === 0) {
+  const calls = rows.filter(toCallBack).length;
+  if (follow === 0 && waiting === 0 && family === 0 && calls === 0) {
     return { lead: "Everyone has checked in or is accounted for", rest: null };
   }
   const lead =
@@ -40,6 +46,7 @@ export function answer(rows: TodayRow[]): { lead: string; rest: string | null } 
   const rest: string[] = [];
   if (waiting > 0) rest.push(`${waiting} ${plural(waiting, "has", "have")} not checked in yet`);
   if (family > 0) rest.push(`${family} ${plural(family, "family is", "families are")} being asked`);
+  if (calls > 0) rest.push(`${calls} ${plural(calls, "senior", "seniors")} to call back`);
   return { lead, rest: rest.length ? rest.join(". ") : null };
 }
 
@@ -50,6 +57,7 @@ function counts(rows: TodayRow[]): [string, number][] {
     ["Still to check in", of(notYet)],
     ["Family asked", of((r) => r.state === "FAMILY_ALERTED")],
     ["Centre alerted", of((r) => r.state === "CENTRE_ALERTED")],
+    ["To call back", of(toCallBack)],
     ["Away", of((r) => r.state === "AWAY")],
   ];
   const closed = of((r) => r.state === "CLOSED");
@@ -57,13 +65,46 @@ function counts(rows: TodayRow[]): [string, number][] {
   return list;
 }
 
-/** No case to speak of: the stage cell shows a dash (and folds away on a phone). */
+/** No case and no call-back to speak of: the stage cell shows a dash (and folds away on a phone). */
 function isQuiet(r: TodayRow): boolean {
-  return !["CENTRE_ALERTED", "FAMILY_ALERTED", "CLOSED"].includes(r.state) && r.unclosed_earlier === 0;
+  return (
+    !["CENTRE_ALERTED", "FAMILY_ALERTED", "CLOSED"].includes(r.state) &&
+    r.unclosed_earlier === 0 &&
+    r.follow_up === null
+  );
 }
 
 function hasDeliveries(r: TodayRow): boolean {
   return r.meals.length + r.goods.length + r.overdue_deliveries > 0;
+}
+
+/** The case cell: the case's stage, and under it today's call-back when there is one. */
+function stageCell(r: TodayRow): ReactNode {
+  const call = r.follow_up;
+  if (call === null) return stage(r);
+  const callLine =
+    call.done_at === null ? (
+      <span className="stage stage-call">
+        <IconPhone />
+        Not feeling well. Call them
+      </span>
+    ) : (
+      <span className="stage stage-called" id={`called-${call.id}`} tabIndex={-1}>
+        <IconCheck />
+        Called back at {formatSgtTime(call.done_at)}
+      </span>
+    );
+  if (isQuietCase(r)) return callLine;
+  return (
+    <div className="stage-lines">
+      {stage(r)}
+      {callLine}
+    </div>
+  );
+}
+
+function isQuietCase(r: TodayRow): boolean {
+  return isQuiet({ ...r, follow_up: null });
 }
 
 function stage(r: TodayRow): ReactNode {
@@ -142,6 +183,8 @@ interface Open {
   name: string;
 }
 
+const COLUMNS = 5;
+
 export default function TodayPage() {
   const [board, setBoard] = useState<Board | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -149,7 +192,10 @@ export default function TodayPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [recording, setRecording] = useState<number | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [calling, setCalling] = useState<number | null>(null); // the senior whose call-back form is open
   const followButtons = useRef(new Map<number, HTMLButtonElement>());
+  const callButtons = useRef(new Map<number, HTMLButtonElement>());
+  const focusCalled = useRef<number | null>(null); // a saved call-back's line takes focus once the board shows it
   const returnFocusTo = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -196,6 +242,38 @@ export default function TodayPage() {
       returnFocusTo.current = null;
     }
   }, [open]);
+
+  // After "Save call" the row's button is gone: its new "Called back at" line takes focus.
+  useEffect(() => {
+    if (focusCalled.current === null) return;
+    const line = document.getElementById(`called-${focusCalled.current}`);
+    if (line) {
+      line.focus();
+      focusCalled.current = null;
+    }
+  }, [board]);
+
+  /** One form or panel at a time, so the screen has one primary button. */
+  function openPanel(next: Open) {
+    setCalling(null);
+    setOpen(next);
+  }
+
+  function openCallBack(r: TodayRow) {
+    if (open) closePanel();
+    setCalling(r.senior_id);
+  }
+
+  function cancelCallBack(seniorId: number) {
+    setCalling(null);
+    callButtons.current.get(seniorId)?.focus();
+  }
+
+  async function savedCallBack(followUpId: number) {
+    focusCalled.current = followUpId;
+    setCalling(null);
+    await load();
+  }
 
   function closePanel() {
     if (open) returnFocusTo.current = open.seniorId;
@@ -277,59 +355,98 @@ export default function TodayPage() {
                 {board.rows.map((r) => {
                   const look = CHECKIN_LOOK[r.state];
                   const isOpen = open?.seniorId === r.senior_id;
+                  const call = r.follow_up !== null && toCallBack(r) ? r.follow_up : null;
+                  const isCalling = call !== null && calling === r.senior_id;
+                  const hasAction = hasOpenCase(r) || r.state === "WAITING" || call !== null;
                   return (
-                    <tr
-                      key={r.senior_id}
-                      className={[r.state === "CENTRE_ALERTED" ? "row-centre" : "", isOpen ? "row-selected" : ""]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      <th scope="row" className="col-name">
-                        {r.name}
-                      </th>
-                      <td className="col-checkin">
-                        <Badge look={look}>
-                          {r.state === "CHECKED_IN" && r.checked_in_at
-                            ? `Checked in ${formatSgtTime(r.checked_in_at)}`
-                            : look.word}
-                        </Badge>
-                      </td>
-                      <td className={isQuiet(r) ? "col-stage is-empty" : "col-stage"}>{stage(r)}</td>
-                      <td className={hasDeliveries(r) ? "col-deliveries" : "col-deliveries is-empty"}>
-                        {deliveries(r)}
-                      </td>
-                      <td className={hasOpenCase(r) || r.state === "WAITING" ? "col-action" : "col-action is-empty"}>
-                        <div className="row-actions">
-                          {hasOpenCase(r) && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-small"
-                              aria-expanded={isOpen}
-                              ref={(el) => {
-                                if (el) followButtons.current.set(r.senior_id, el);
-                                else followButtons.current.delete(r.senior_id);
-                              }}
-                              onClick={() =>
-                                setOpen({ escalationId: r.escalation_id!, seniorId: r.senior_id, name: r.name })
-                              }
-                            >
-                              Follow up
-                            </button>
-                          )}
-                          {r.state === "WAITING" && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-small"
-                              aria-label={`Record check-in for ${r.name}`}
-                              disabled={recording === r.senior_id}
-                              onClick={() => recordCheckin(r)}
-                            >
-                              {recording === r.senior_id ? "Checking in…" : "Check in"}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                    <Fragment key={r.senior_id}>
+                      <tr
+                        className={[
+                          r.state === "CENTRE_ALERTED" ? "row-centre" : "",
+                          isOpen || isCalling ? "row-selected" : "",
+                          isCalling ? "has-form" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        <th scope="row" className="col-name">
+                          {r.name}
+                        </th>
+                        <td className="col-checkin">
+                          <Badge look={look}>
+                            {r.state === "CHECKED_IN" && r.checked_in_at
+                              ? `Checked in ${formatSgtTime(r.checked_in_at)}`
+                              : look.word}
+                          </Badge>
+                        </td>
+                        <td className={isQuiet(r) ? "col-stage is-empty" : "col-stage"}>{stageCell(r)}</td>
+                        <td className={hasDeliveries(r) ? "col-deliveries" : "col-deliveries is-empty"}>
+                          {deliveries(r)}
+                        </td>
+                        <td className={hasAction ? "col-action" : "col-action is-empty"}>
+                          <div className="row-actions">
+                            {hasOpenCase(r) && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-small"
+                                aria-expanded={isOpen}
+                                ref={(el) => {
+                                  if (el) followButtons.current.set(r.senior_id, el);
+                                  else followButtons.current.delete(r.senior_id);
+                                }}
+                                onClick={() =>
+                                  openPanel({
+                                    escalationId: r.escalation_id!,
+                                    seniorId: r.senior_id,
+                                    name: r.name,
+                                  })
+                                }
+                              >
+                                Follow up
+                              </button>
+                            )}
+                            {r.state === "WAITING" && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-small"
+                                aria-label={`Record check-in for ${r.name}`}
+                                disabled={recording === r.senior_id}
+                                onClick={() => recordCheckin(r)}
+                              >
+                                {recording === r.senior_id ? "Checking in…" : "Check in"}
+                              </button>
+                            )}
+                            {call !== null && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-small"
+                                aria-label={`Mark called: ${r.name}`}
+                                aria-expanded={isCalling}
+                                ref={(el) => {
+                                  if (el) callButtons.current.set(r.senior_id, el);
+                                  else callButtons.current.delete(r.senior_id);
+                                }}
+                                onClick={() => (isCalling ? cancelCallBack(r.senior_id) : openCallBack(r))}
+                              >
+                                Mark called
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {isCalling && call !== null && (
+                        <tr className="row-form">
+                          <td colSpan={COLUMNS}>
+                            <CallBackForm
+                              followUpId={call.id}
+                              name={r.name}
+                              onSaved={() => savedCallBack(call.id)}
+                              onCancel={() => cancelCallBack(r.senior_id)}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -357,7 +474,7 @@ export default function TodayPage() {
   const said = board ? answer(rows) : null;
 
   return (
-    <div className="staff-page">
+    <div className="staff-page today-page">
       <header className="staff-head">
         <div className="staff-answer">
           <h1 ref={headingRef} tabIndex={-1}>

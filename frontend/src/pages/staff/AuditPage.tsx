@@ -93,6 +93,10 @@ export function auditSentence(e: AuditOut): string {
       return `Finished a task for ${who}`;
     case "task.failed":
       return text("reason") ? `Could not finish a task for ${who}: ${text("reason")}` : `Could not finish a task for ${who}`;
+    case "follow_up.created":
+      return `${who} said they do not feel well`;
+    case "follow_up.done":
+      return `Called ${who} back`;
     case "meal.ordered":
       return "Ordered a meal";
     case "meal.cancelled":

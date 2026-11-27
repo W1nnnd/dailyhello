@@ -16,6 +16,7 @@ from app.errors import Conflict, Invalid, NotFound
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
 from app.schemas import FamilyDayOut, FamilySeniorOut
 from app.security.access import family_senior_ids
+from app.services.follow_ups import open_for_mood
 from app.services.notify import alert_centre, notify_family, send_message
 from app.sgt import sgt_datetime, sgt_day
 
@@ -104,6 +105,9 @@ def _record_checkin(session: Session, senior: Senior, *, source: str, mood: str 
     record_audit(session, actor_id=actor.id, centre_id=senior.user.centre_id, action="checkin.recorded",
                  entity_type="checkin", entity_id=checkin.id, at=now,
                  detail={"senior_id": senior.user_id, "source": source})
+    # Staff who record "not good" have just spoken to the person; only the senior's own answer asks for a call.
+    if source == "self" and mood == "not_good":
+        open_for_mood(session, senior, now, day)
     escalation = session.scalars(select(Escalation).where(Escalation.senior_id == senior.user_id,
                                                           Escalation.day == day, Escalation.closed_at.is_(None))
                                  .with_for_update()).first()

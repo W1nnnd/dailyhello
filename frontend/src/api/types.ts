@@ -315,6 +315,18 @@ export interface TodayGoods {
 }
 
 /** One senior on the staff today board. `escalation_id` is today's case, else the latest earlier one still open. */
+/** A staff call-back for a senior who said at check-in that they do not feel well. Staff only. */
+export interface FollowUpOut {
+  id: number;
+  reason: "mood_not_good";
+  created_at: string;
+  done_at: string | null;
+}
+
+export interface FollowUpDoneIn {
+  note?: string; // trimmed, at most 500 characters
+}
+
 export interface TodayRow {
   senior_id: number;
   name: string;
@@ -328,9 +340,10 @@ export interface TodayRow {
   overdue_deliveries: number;
   family_asked_at: string | null; // of the row's case
   centre_alerted_at: string | null;
+  follow_up: FollowUpOut | null; // today's call-back, open or done
 }
 
-/** Already sorted: centre alerted, unclosed earlier cases, family asked, waiting, not yet, closed, checked in, away. */
+/** Already sorted: centre alerted, unclosed earlier cases, family asked, open call-backs, waiting, not yet, closed, checked in, away. */
 export interface TodayOut {
   rows: TodayRow[];
 }

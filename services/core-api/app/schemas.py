@@ -468,6 +468,21 @@ class StaffMealOut(BaseModel):
     volunteer_first_name: str | None
 
 
+class FollowUpOut(BaseModel):
+    """A staff call-back, as the today board shows it. Staff only."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    reason: Literal["mood_not_good"]
+    created_at: datetime
+    done_at: datetime | None
+
+
+class FollowUpDoneIn(BaseModel):
+    note: Annotated[Annotated[str, Field(max_length=500)] | None, BeforeValidator(_blank_to_none)] = None  # trimmed
+
+
 class TodayRow(BaseModel):
     senior_id: int
     name: str
@@ -481,6 +496,7 @@ class TodayRow(BaseModel):
     overdue_deliveries: int
     family_asked_at: datetime | None  # of the row's case
     centre_alerted_at: datetime | None
+    follow_up: FollowUpOut | None  # today's call-back, open or done
 
 
 class TodayOut(BaseModel):

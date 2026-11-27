@@ -13,8 +13,8 @@ from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, ItemRequest, MealOrder, Message,
-                        Pledge, Senior, SeniorContact, StockLot, Task, User)
+from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
+                        Message, Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.security.passwords import hash_password
 from app.sgt import sgt_datetime, sgt_day
 
@@ -165,13 +165,15 @@ def _escalation(b: _Build, key: str, days_ago: int, *, family: bool, reply_ok: b
     return e
 
 
-def _checkin(b: _Build, key: str, days_ago: int, at: datetime, source: str, mood: str | None, recorder: str) -> None:
+def _checkin(b: _Build, key: str, days_ago: int, at: datetime, source: str, mood: str | None,
+             recorder: str) -> Checkin:
     c = Checkin(senior_id=b.users[key].id, day=b.day(days_ago), at=at, source=source, mood=mood,
                 recorded_by=b.users[recorder].id)
     b.session.add(c)
     b.session.flush()
     if source != "self" or days_ago in ESCALATION_DAYS.get(key, ()):
         b.log(at, recorder, "checkin.recorded", "checkin", c.id, senior_id=b.users[key].id, source=source)
+    return c
 
 
 # Days with a case or an absence, per senior: no ordinary check-in on those days.
@@ -204,11 +206,19 @@ def _history(b: _Build) -> None:
             _checkin(b, spec.key, days_ago, at, "staff" if by_staff else "self", mood,
                      "priya" if by_staff else spec.key)
     # Today: everyone but Mdm Tan, Mr Lim and Chen (away) has already checked in, so the script has two seniors left.
+    # Mr Goh said "I don't feel well", so the board opens with one call-back for staff.
     for i, key in enumerate(("wong", "rajan", "yusof", "goh", "ng")):
         at = b.at(0, 7, 5 + i * 11 + rng.randint(0, 5))
         staff_made = key in ("yusof", "ng")
-        _checkin(b, key, 0, at, "staff" if staff_made else "self", rng.choice(["good", "okay"]),
-                 "priya" if staff_made else key)
+        mood = rng.choice(["good", "okay"])
+        c = _checkin(b, key, 0, at, "staff" if staff_made else "self", "not_good" if key == "goh" else mood,
+                     "priya" if staff_made else key)
+        if key == "goh":
+            item = FollowUp(centre_id=b.users[key].centre_id, senior_id=c.senior_id, day=c.day,
+                            reason="mood_not_good", created_at=at)
+            s.add(item)
+            s.flush()
+            b.log(at, key, "follow_up.created", "follow_up", item.id, reason="mood_not_good")
     # Past cases, each ending a different way.
     _escalation(b, "lim", 12, family=True, reply_ok=True,
                 close=("family_confirmed_ok", "meiling", b.at(12, 10, 22)))

@@ -49,6 +49,7 @@ function todayRow(fields: Partial<TodayRow> = {}): TodayRow {
     overdue_deliveries: 0,
     family_asked_at: null,
     centre_alerted_at: null,
+    follow_up: null,
     ...fields,
   };
 }

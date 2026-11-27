@@ -11,11 +11,11 @@ from app.models import Absence, Checkin, Escalation, MealOrder, Senior, SeniorCo
 from app.schemas import SeniorGoodsOut, SeniorMealOut, SeniorTodayOut, SeniorVisitOut, TodayOut, TodayRow
 from app.services.checkins import make_snapshot
 from app.services.donations import senior_goods, todays_goods
+from app.services.follow_ups import todays_follow_ups
 from app.sgt import sgt_day
 
-# After the centre-alerted rows and the rows with unclosed earlier days.
-_STATE_ORDER = [DayState.FAMILY_ALERTED, DayState.WAITING, DayState.NOT_YET, DayState.CLOSED,
-                DayState.CHECKED_IN, DayState.AWAY]
+# After the centre-alerted rows, the rows with unclosed earlier days, the family-asked rows and the open call-backs.
+_STATE_ORDER = [DayState.WAITING, DayState.NOT_YET, DayState.CLOSED, DayState.CHECKED_IN, DayState.AWAY]
 
 
 def _rank(row: TodayRow) -> tuple[int, str]:
@@ -23,7 +23,11 @@ def _rank(row: TodayRow) -> tuple[int, str]:
         return 0, row.name
     if row.unclosed_earlier > 0:
         return 1, row.name
-    return 2 + _STATE_ORDER.index(row.state), row.name
+    if row.state is DayState.FAMILY_ALERTED:
+        return 2, row.name
+    if row.follow_up is not None and row.follow_up.done_at is None:
+        return 3, row.name
+    return 4 + _STATE_ORDER.index(row.state), row.name
 
 
 def _meal_row(order: MealOrder) -> dict:
@@ -53,6 +57,7 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
                                                      MealOrder.status != "cancelled").order_by(MealOrder.id)):
         meals_today.setdefault(m.senior_id, []).append(m)
     goods_today = todays_goods(session, ids, today)
+    follow_ups = todays_follow_ups(session, ids, today)
     overdue: dict[int, int] = {}
     for t in session.scalars(select(Task).where(Task.senior_id.in_(ids), Task.kind == "meal",
                                                 Task.status.notin_(("done", "cancelled")),
@@ -79,7 +84,8 @@ def today_board(session: Session, staff: User, now: datetime) -> TodayOut:
                              escalation_stage=stage, unclosed_earlier=len(open_earlier), meals=[_meal_row(m) for m in meals_today.get(senior.user_id, [])],
                              goods=goods_today.get(senior.user_id, []), overdue_deliveries=overdue.get(senior.user_id, 0),
                              family_asked_at=case.family_notified_at if case else None,
-                             centre_alerted_at=case.centre_alerted_at if case else None))
+                             centre_alerted_at=case.centre_alerted_at if case else None,
+                             follow_up=follow_ups.get(senior.user_id)))
     return TodayOut(rows=sorted(rows, key=_rank))
 
 

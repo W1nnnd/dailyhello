@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.models import (AuditEntry, Centre, Checkin, Escalation, ItemCategory, ItemRequest, MealOrder, Pledge, Senior,
-                        SeniorContact, StockLot, Task, User)
+from app.models import (AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemCategory, ItemRequest, MealOrder,
+                        Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, SeniorDetailOut, SeniorListOut,
                          SeniorOut, UpdateSeniorIn)
 from app.security.access import get_senior_for_staff
@@ -163,8 +163,9 @@ def _subject(session: Session, entry: AuditEntry) -> str | None:
     kind = entry.entity_type
     if kind in ("senior", "user"):
         return _name(session, key)
-    if kind in ("escalation", "checkin", "meal_order"):
-        row = session.get({"escalation": Escalation, "checkin": Checkin, "meal_order": MealOrder}[kind], key)
+    if kind in ("escalation", "checkin", "meal_order", "follow_up"):
+        row = session.get({"escalation": Escalation, "checkin": Checkin, "meal_order": MealOrder,
+                           "follow_up": FollowUp}[kind], key)
         return _name(session, row.senior_id) if row else None
     if kind == "task":
         task = session.get(Task, key)

@@ -150,6 +150,26 @@ class Escalation(Base):
     note: Mapped[str | None] = mapped_column(Text)
 
 
+class FollowUp(Base):
+    """A call-back staff owe a senior that day. Staff only: never assigned to a volunteer, never shown to others."""
+
+    __tablename__ = "follow_ups"
+    __table_args__ = (
+        CheckConstraint("reason IN ('mood_not_good')", name="ck_follow_ups_reason"),
+        UniqueConstraint("senior_id", "day", "reason", name="uq_follow_ups_senior_day_reason"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centre_id: Mapped[int] = mapped_column(ForeignKey("centres.id"), index=True)
+    senior_id: Mapped[int] = mapped_column(ForeignKey("seniors.user_id"))
+    day: Mapped[date] = mapped_column(Date)  # Singapore calendar date
+    reason: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime]
+    done_at: Mapped[datetime | None]
+    done_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
 class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (CheckConstraint("channel IN ('sms', 'in_app')", name="ck_messages_channel"),)

@@ -261,7 +261,12 @@ export default function SeniorHome() {
               You checked in at{"\u00A0"}
               {formatSgtTime(day.checked_in_at)}
             </p>
-            {day.mood === "not_good" && <p>Thank you for telling us. The centre will call you today</p>}
+            {day.mood === "not_good" && (
+              <>
+                <p>We have told the centre. Someone will call you today</p>
+                <p>If you need help now, call 995</p>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -636,6 +636,31 @@
   font-size: var(--font-size-body-sm);
 }
 
+/* ---------- the strip's width: each label on one line ----------
+   The board's strip holds six to eight counts. On a wide page each cell is at least as wide as its label, so
+   "Needs follow-up" never breaks; the eight labels and their padding need about 63rem. When the page is narrower than
+   that (a smaller window, or a larger text size) the counts go into rows of three, as on a tablet. */
+.today-page {
+  container: today / inline-size;
+}
+@media (min-width: 1025px) {
+  .strip {
+    grid-auto-columns: minmax(max-content, 1fr);
+  }
+}
+@container today (max-width: 63.99rem) {
+  .strip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .strip-cell:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+  .strip-cell:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
+}
+
 /* ---------- tablet: the strip in three columns ---------- */
 @media (max-width: 1024px) {
   .strip {
@@ -714,9 +739,11 @@
   .board-layout:not(.has-panel) .board .stage .icon {
     display: inline;
   }
-  .board-layout:not(.has-panel) .board tbody th,
-  .board-layout:not(.has-panel) .board tbody td {
+  .board-layout:not(.has-panel) .board tbody th {
     grid-column: 1;
+  }
+  .board-layout:not(.has-panel) .board tbody td {
+    grid-column: 1 / -1; /* under the name and its button, a line has the row's full width */
   }
   .board-layout:not(.has-panel) .board tbody th.col-name {
     align-self: center;
@@ -785,9 +812,11 @@
   .has-panel .board .stage .icon {
     display: inline;
   }
-  .has-panel .board tbody th,
-  .has-panel .board tbody td {
+  .has-panel .board tbody th {
     grid-column: 1;
+  }
+  .has-panel .board tbody td {
+    grid-column: 1 / -1; /* under the name and its button, a line has the row's full width */
   }
   .has-panel .board tbody th.col-name {
     align-self: center;
