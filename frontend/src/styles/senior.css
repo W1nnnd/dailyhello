@@ -494,6 +494,14 @@
 }
 
 /* The away step: two dates, label above each (8px), then the reasons; 16px between fields, 24px before the reasons */
+/* Every column here is minmax(0, 1fr) and every field min-width 0, so the native date input's own minimum width
+   (it always holds a date) can never widen the form past the card's content box, whatever the browser build. */
+.away-step,
+.away-form,
+.away-field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
 .away-form {
   display: grid;
   gap: var(--space-md);
@@ -503,6 +511,8 @@
   gap: var(--space-xs);
 }
 .away-field input {
+  width: 100%;
+  min-width: 0;
   font-size: var(--font-size-senior-input);
 }
 .away-error {
@@ -523,6 +533,8 @@
 }
 .away-reasons {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-xs);
   margin-top: var(--space-xs); /* separate questions sit further apart than two dates: 24 */
 }

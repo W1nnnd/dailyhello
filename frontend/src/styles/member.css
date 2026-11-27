@@ -627,6 +627,11 @@
 .away-row:first-child {
   padding-top: 0;
 }
+/* Nothing below the list (the staff card's Add is in its header): no rule dangles above the card's padding */
+.away-list:last-child .away-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .away-row-main {
   display: flex;
   flex-wrap: wrap;
@@ -681,7 +686,16 @@
 .away-form-std,
 .away-dates {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the date input's own minimum width never widens the form */
   gap: var(--space-md);
+  min-width: 0;
+}
+.away-form-std .field {
+  min-width: 0;
+}
+.away-form-std input {
+  width: 100%;
+  min-width: 0;
 }
 .away-form-std .field-error {
   color: var(--state-centre-ink);

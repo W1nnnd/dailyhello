@@ -92,7 +92,7 @@ export default function AwayPage() {
           Loading…
         </p>
       ) : (
-        <form ref={formRef} className="senior-step" aria-labelledby="step-title" onSubmit={save} noValidate>
+        <form ref={formRef} className="senior-step away-step" aria-labelledby="step-title" onSubmit={save} noValidate>
           <h2 id="step-title" tabIndex={-1}>
             When will you be away?
           </h2>
