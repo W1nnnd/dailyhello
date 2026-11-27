@@ -211,6 +211,9 @@ def mark_collected(session: Session, staff: User, request_id: int, now: datetime
     request = session.get(ItemRequest, request_id)
     if request is None or request.centre_id != staff.centre_id:
         raise NotFound("not_found", "Not found")
+    # The senior's row first, then the request (the lock order in checkins.py): a volunteer finishing this delivery
+    # at the same moment is waited for, and then found already delivered.
+    session.scalars(select(Senior.user_id).where(Senior.user_id == request.senior_id).with_for_update()).first()
     session.refresh(request, with_for_update=True)
     if request.status != "allocated":
         session.rollback()

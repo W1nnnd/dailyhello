@@ -9,7 +9,7 @@ from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Escalation, ItemRequest, MealOrder, Senior, SeniorContact, Task, User
 from app.schemas import EscalationDetailOut, EscalationVisitOut, StaffTaskOut, VolunteerTaskOut
-from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, record_checkin
+from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, lock_senior, record_checkin
 from app.services.donations import goods_items
 from app.services.follow_ups import open_for_volunteer
 from app.services.meals import meal_label
@@ -119,6 +119,7 @@ def _tell_volunteer(session: Session, task: Task, volunteer: User, now: datetime
 def create_visit(session: Session, staff: User, escalation_id: int, volunteer_id: int, now: datetime) -> Task:
     escalation = get_escalation_for_staff(session, escalation_id, staff)
     volunteer = _volunteer_of_centre(session, volunteer_id, staff.centre_id)
+    lock_senior(session, escalation.senior_id)  # the senior first, then the case (the lock order in checkins.py)
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
         raise Conflict("escalation_closed", "This case is already closed")
@@ -155,13 +156,13 @@ def assign_task(session: Session, staff: User, task_id: int, volunteer_id: int, 
 def _own_assigned_task(session: Session, volunteer: User, task_id: int) -> Task:
     """Someone else's task, or one reassigned away, does not exist for this volunteer.
 
-    Locks the senior before the task, the order every check-in uses, so a check-in and a completion cannot wait on
-    each other."""
+    Locks the senior before the task (the lock order in checkins.py), so a check-in, a closing case and a completion
+    cannot wait on each other."""
     task = session.get(Task, task_id)
     if task is None or task.volunteer_id != volunteer.id:
         raise NotFound("not_found", "Not found")
     if task.senior_id is not None:
-        session.scalars(select(Senior.user_id).where(Senior.user_id == task.senior_id).with_for_update()).first()
+        lock_senior(session, task.senior_id)
     session.refresh(task, with_for_update=True)
     if task.volunteer_id != volunteer.id:
         session.rollback()

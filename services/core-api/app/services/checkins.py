@@ -29,6 +29,23 @@ STAFF_OUTCOMES = ("ok_forgot", "volunteer_seen_well", "unwell_referred", "away_u
                   "unreachable_emergency")
 FAMILY_VIEW_DAYS = 14
 
+# LOCK ORDER. A write path that locks more than one of these rows takes them in this order:
+#   1. the senior's row (`lock_senior`, or the same SELECT ... FOR UPDATE written out);
+#   2. then a task, then its meal order or item request;
+#   3. then the case (the escalation row).
+# A check-in, the tick, the family's reply, closing a case, sending a visit, finishing a task, ordering a meal, asking
+# for goods, marking goods collected and adding an away period all start with the senior lock. So two of them about
+# one senior run one after the other: they cannot deadlock, and the second reads what the first saved instead of
+# overwriting it. (Closing a case cancels its visits after locking the case; that is safe only because it and the
+# one path from a task to its case, finishing the task, both hold the senior lock.) The tick takes the lock with
+# SKIP LOCKED and leaves a busy senior to its next run. Paths that lock one row (assigning a task, marking a
+# call-back called) or a task and then its order (cancelling a meal) fit the same order.
+
+
+def lock_senior(session: Session, senior_id: int) -> None:
+    """Take the per-senior row lock, held until the caller's transaction ends. See the lock order above."""
+    session.scalars(select(Senior.user_id).where(Senior.user_id == senior_id).with_for_update()).first()
+
 
 @dataclass
 class TickReport:
@@ -101,7 +118,7 @@ def _record_checkin(session: Session, senior: Senior, *, source: str, mood: str 
                     now: datetime) -> tuple[Checkin, bool]:
     day = sgt_day(now)
     # The same per-senior lock the tick takes, so a check-in and an escalation opening cannot both miss each other.
-    session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id).with_for_update()).first()
+    lock_senior(session, senior.user_id)
     existing = existing_checkin(session, senior.user_id, day)
     if existing is not None:
         return existing, False
@@ -155,6 +172,7 @@ def get_escalation_for_family(session: Session, escalation_id: int, family: User
 
 
 def family_reply(session: Session, escalation: Escalation, family_user: User, reply: str, now: datetime) -> Escalation:
+    lock_senior(session, escalation.senior_id)  # first: a visit being finished right now is waited for
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
         raise Conflict("escalation_closed", "This case is already closed")
@@ -187,6 +205,7 @@ def close_escalation(session: Session, escalation: Escalation, staff: User, outc
                      now: datetime) -> Escalation:
     if outcome not in STAFF_OUTCOMES:
         raise Invalid("outcome_required", "Choose how this case ended: " + ", ".join(STAFF_OUTCOMES))
+    lock_senior(session, escalation.senior_id)  # first: a visit being finished right now is waited for
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
         raise Conflict("escalation_closed", "This case is already closed")
