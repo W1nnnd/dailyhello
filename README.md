@@ -121,6 +121,9 @@ Render's own free PostgreSQL is not used: it expires 30 days after creation.
 
 Deploys run automatically when `main` changes and CI has passed (`autoDeployTrigger: checksPass`).
 
+core-api's start command runs the migrations, then the demo seed, then the server. If the first deploy fails its
+health check, look in the core-api log for the migration or seed step.
+
 ### 3. GitHub repository secrets
 
 In the GitHub repository, open **Settings → Secrets and variables → Actions** and add:
@@ -154,6 +157,8 @@ curl https://dailyhello-hawker-directory.onrender.com/health
 Both return `{"status":"ok"}`. Then open the frontend URL and sign in as `staff@example.com`.
 
 Free services sleep after 15 minutes without traffic; the first request after that can take up to a minute.
+Render counts free instance hours per workspace, so they are shared with any other free service in the same
+workspace (for example another coursework project).
 Open the site a few minutes before a demo or recording.
 
 If the SPA rewrite in `render.yaml` is not applied (refreshing `/staff/outbox` gives a 404), add a rewrite rule
@@ -172,8 +177,8 @@ So each morning the demo starts again at 08:00 with only Mdm Tan and Mr Lim stil
 the day sees the alerts arrive in real time. Both can also be started by hand from the Actions tab.
 
 The plan says the tick runs every 10 minutes. It is limited to these hours because every Actions run is billed as at
-least one minute: 48 tick runs and 1 reset a day is about 1,470 minutes a month, inside the 2,000 free minutes of a
-private repository with room for CI (public repositories are free). Running all day would also keep the free Render
+least one minute: 48 tick runs and 1 reset a day is about 1,470 minutes a month, inside the 2,000 free minutes a month of a
+private repository, which leaves about 530 minutes for CI runs; a public repository is not charged. Running all day would also keep the free Render
 service awake all day.
 
 Limits:
@@ -181,8 +186,8 @@ Limits:
 - A check-in missed outside 08:00 to 16:00 Singapore time is not escalated until the next morning's first run.
 - GitHub may start scheduled runs several minutes late. The tick is safe to run late or twice: a case never gets a
   second family message or a second centre alert.
-- GitHub turns off scheduled workflows in a repository with no activity for 60 days. If that happens during the
-  marking period, turn them back on from the Actions tab.
+- In a public repository, GitHub turns off scheduled workflows when the repository has had no activity for 60 days.
+  If that happens during the marking period, switch each one back on: Actions tab → the workflow → Enable.
 
 A real deployment would run the tick all day (`*/10 * * * *`) or use a proper scheduler, and would turn `DEMO_MODE`
 off and remove the reset workflow.
