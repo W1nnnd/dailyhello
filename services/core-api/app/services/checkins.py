@@ -16,7 +16,7 @@ from app.domain.checkins import (SETTLE_DAYS_BACK, DaySnapshot, TickAction, day_
                                  tick_actions)
 from app.errors import Conflict, Invalid, NotFound
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
-from app.schemas import FamilyDayOut, FamilySeniorOut
+from app.schemas import CheckinDayOut, FamilyDayOut, FamilySeniorOut
 from app.security.access import family_senior_ids
 from app.services.donations import void_stale_pledges
 from app.services.follow_ups import open_for_mood
@@ -344,32 +344,52 @@ def run_tick_all(session: Session, clock: Clock) -> TickReport:
     return report
 
 
-# --- family view ----------------------------------------------------------------------------------------------------
+# --- a senior's days: the family view and the staff record's history -------------------------------------------------
+
+def _days_back(senior: Senior, today: date, days: int) -> list[date]:
+    """The last `days` Singapore days up to today, oldest first, starting no earlier than the enrolment day (a day
+    before enrolment is not a missed check-in)."""
+    enrolled = sgt_day(senior.user.created_at)
+    return [d for d in (today - timedelta(days=n) for n in range(days - 1, -1, -1)) if d >= enrolled]
+
+
+def _day_snapshots(session: Session, senior: Senior, days: list[date]) -> list[tuple[date, DaySnapshot, Checkin | None]]:
+    """Each of `days` (in order, no gaps) with its snapshot and its check-in. One loader, so a day's state is found
+    by one rule for the family and for staff."""
+    if not days:
+        return []
+    sid, first, last = senior.user_id, days[0], days[-1]
+    checkins = {c.day: c for c in session.scalars(select(Checkin).where(
+        Checkin.senior_id == sid, Checkin.day >= first, Checkin.day <= last))}
+    escalations = {e.day: e for e in session.scalars(select(Escalation).where(
+        Escalation.senior_id == sid, Escalation.day >= first, Escalation.day <= last))}
+    absences = list(session.scalars(select(Absence).where(
+        Absence.senior_id == sid, Absence.start_day <= last, Absence.end_day >= first)))
+    has_family = session.scalar(select(func.count(SeniorContact.id)).where(SeniorContact.senior_id == sid)) > 0
+    return [(day, make_snapshot(senior, day, checkin=checkins.get(day),
+                                away=any(a.start_day <= day <= a.end_day for a in absences),
+                                has_family=has_family, escalation=escalations.get(day)), checkins.get(day))
+            for day in days]
+
+
+def checkin_history(session: Session, senior: Senior, days: int, now: datetime) -> list[CheckinDayOut]:
+    """The staff record's check-ins: the last `days` days from the enrolment day, newest first, each with its state,
+    and the time, the source and the mood of its check-in. It writes no audit entry: opening the record already
+    wrote one."""
+    rows = _day_snapshots(session, senior, _days_back(senior, sgt_day(now), days))
+    return [CheckinDayOut(day=day, state=day_state(snapshot, now), at=checkin.at if checkin else None,
+                          source=checkin.source if checkin else None, mood=checkin.mood if checkin else None)
+            for day, snapshot, checkin in reversed(rows)]
+
 
 def family_view(session: Session, family: User, now: datetime) -> list[FamilySeniorOut]:
     today = sgt_day(now)
     out = []
     for senior_id in sorted(family_senior_ids(session, family)):
         senior = session.get(Senior, senior_id)
-        enrolled = sgt_day(senior.user.created_at)  # a day before enrolment is not a missed check-in
-        days = [d for d in (today - timedelta(days=n) for n in range(FAMILY_VIEW_DAYS - 1, -1, -1)) if d >= enrolled]
-        if not days:
-            days = [today]
-        checkins = {c.day: c for c in session.scalars(select(Checkin).where(
-            Checkin.senior_id == senior_id, Checkin.day >= days[0], Checkin.day <= today))}
-        escalations = {e.day: e for e in session.scalars(select(Escalation).where(
-            Escalation.senior_id == senior_id, Escalation.day >= days[0], Escalation.day <= today))}
-        absences = list(session.scalars(select(Absence).where(
-            Absence.senior_id == senior_id, Absence.start_day <= today, Absence.end_day >= days[0])))
-        has_family = session.scalar(select(func.count(SeniorContact.id)).where(
-            SeniorContact.senior_id == senior_id)) > 0
-        rows = []
-        for day in days:
-            snapshot = make_snapshot(senior, day, checkin=checkins.get(day),
-                                     away=any(a.start_day <= day <= a.end_day for a in absences),
-                                     has_family=has_family, escalation=escalations.get(day))
-            rows.append(FamilyDayOut(day=day, state=day_state(snapshot, now).value,
-                                     checked_in_at=snapshot.checked_in_at))
+        days = _days_back(senior, today, FAMILY_VIEW_DAYS) or [today]
+        rows = [FamilyDayOut(day=day, state=day_state(snapshot, now).value, checked_in_at=snapshot.checked_in_at)
+                for day, snapshot, _ in _day_snapshots(session, senior, days)]
         open_escalation = session.scalars(select(Escalation).where(
             Escalation.senior_id == senior_id, Escalation.closed_at.is_(None)).order_by(Escalation.day.desc())).first()
         out.append(FamilySeniorOut(senior_id=senior_id, name=senior.user.name, days=rows,

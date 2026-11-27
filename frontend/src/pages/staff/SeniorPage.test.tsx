@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { AbsenceOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
+import type { AbsenceOut, CheckinDayOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { renderAt, signedInAs } from "../../test/app";
 import { reply, requestsTo } from "../../test/mockApi";
@@ -68,6 +68,7 @@ function recordApi(routes: Record<string, unknown> = {}) {
     "GET /api/demo-clock": { now: sgt("09:15"), offset_minutes: 0, is_demo: false },
     "GET /api/users?role=family": FAMILY,
     "GET /api/seniors/739/absences": [],
+    "GET /api/seniors/739/checkins": [],
     ...routes,
   });
   return { api, setToday: (row: TodayRow) => (today = row) };
@@ -387,4 +388,107 @@ test("away dates: an away day from today waits until today's case is closed", as
   await userEvent.click(away.getByRole("button", { name: "Save away dates" }));
   const first = away.getByLabelText("First day away");
   await waitFor(() => expect(first).toHaveAccessibleDescription("Close today's case first"));
+});
+
+// --- the check-in history (spec §6 page 7: 签到记录; mood is for staff) ----------------------------------------------
+
+/** Newest first, as the server sends it. `sgt("08:12", 0)` is 08:12 on 30 Nov; `-1` is 29 Nov, and so on. */
+const HISTORY: CheckinDayOut[] = [
+  { day: "2026-12-01", state: "WAITING", at: null, source: null, mood: null },
+  { day: "2026-11-30", state: "CHECKED_IN", at: sgt("08:12", 0), source: "self", mood: "not_good" },
+  { day: "2026-11-29", state: "CHECKED_IN", at: sgt("09:40", -1), source: "staff", mood: "okay" },
+  { day: "2026-11-28", state: "CHECKED_IN", at: sgt("12:15", -2), source: "volunteer", mood: null },
+  { day: "2026-11-27", state: "AWAY", at: null, source: null, mood: null },
+  { day: "2026-11-26", state: "CLOSED", at: null, source: null, mood: null },
+  { day: "2026-11-25", state: "CENTRE_ALERTED", at: null, source: null, mood: null },
+  { day: "2026-11-24", state: "CHECKED_IN", at: sgt("07:05", -6), source: "self", mood: "good" },
+];
+
+/** A row's cells, in reading order, as plain text: its innermost spans, one per cell. */
+function cells(row: HTMLElement): string[] {
+  return [...row.querySelectorAll("span")]
+    .filter((el) => el.querySelector("span") === null)
+    .map((el) => (el.textContent ?? "").trim());
+}
+
+test("check-ins: one line per day, newest first, with the state, the time, who recorded it and the mood in words", async () => {
+  const { api } = recordApi({ "GET /api/seniors/739/checkins": HISTORY });
+  await open();
+  const card = section("Check-ins");
+  const rows = within(await card.findByRole("list", { name: "Check-ins, newest first" })).getAllByRole("listitem");
+  expect(rows.map(cells)).toEqual([
+    ["Tue 1 Dec", "Not yet"],
+    ["Mon 30 Nov", "Checked in", "08:12", "Did not feel well"],
+    ["Sun 29 Nov", "Checked in", "09:40, recorded by staff", "Felt okay"],
+    ["Sat 28 Nov", "Checked in", "12:15, seen by a volunteer"],
+    ["Fri 27 Nov", "Away"],
+    ["Thu 26 Nov", "Case closed"],
+    ["Wed 25 Nov", "No check-in"],
+    ["Tue 24 Nov", "Checked in", "07:05", "Felt good"],
+  ]);
+  // The states are the board's chips: a tint, an icon and the word together, never colour alone
+  const missed = within(rows[6]).getByText("No check-in");
+  expect(missed).toHaveClass("badge", "state-centre");
+  expect(missed.querySelector("svg")).not.toBeNull();
+  expect(within(rows[1]).getByText("Checked in")).toHaveClass("badge", "state-ok");
+  expect(within(rows[4]).getByText("Away")).toHaveClass("badge", "state-away");
+  // The mood is words; "Did not feel well" is also marked, by weight, not by colour alone
+  expect(within(rows[1]).getByText("Did not feel well")).toHaveClass("mood-low");
+  expect(within(rows[7]).getByText("Felt good")).not.toHaveClass("mood-low");
+  // It is read only, and the record itself is asked for once
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
+  expect(requestsTo(api, "GET /api/seniors/739/checkins")).toHaveLength(1);
+});
+
+test("check-ins: loading, then an empty history says so", async () => {
+  let release: (rows: CheckinDayOut[]) => void = () => {};
+  recordApi({ "GET /api/seniors/739/checkins": () => new Promise<CheckinDayOut[]>((resolve) => (release = resolve)) });
+  await open();
+  const card = section("Check-ins");
+  expect(await card.findByRole("status")).toHaveTextContent("Loading the check-ins…");
+  release([]);
+  expect(await card.findByText("No check-ins yet")).toBeInTheDocument();
+  expect(card.queryByRole("status")).not.toBeInTheDocument();
+  expect(card.queryByRole("list")).not.toBeInTheDocument();
+});
+
+test("check-ins: a failed load says so, and Try again loads it without asking for the record again", async () => {
+  let fail = true;
+  const { api } = recordApi({
+    "GET /api/seniors/739/checkins": () => (fail ? reply(500, { error: "server_error", message: "Something went wrong" }) : HISTORY),
+  });
+  await open();
+  const card = section("Check-ins");
+  expect(await card.findByRole("alert")).toHaveTextContent("We cannot load the check-ins");
+  fail = false;
+  await userEvent.click(card.getByRole("button", { name: "Try again" }));
+  expect(await card.findByRole("list")).toBeInTheDocument();
+  expect(card.queryByRole("alert")).not.toBeInTheDocument();
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
+});
+
+test("check-ins: recording a check-in and moving the demo clock refresh the history, never the record", async () => {
+  let rows = HISTORY;
+  const { api, setToday } = recordApi({
+    "GET /api/seniors/739/checkins": () => rows,
+    "POST /api/seniors/739/checkins": () => {
+      setToday(todayRow({ state: "CHECKED_IN", checked_in_at: sgt("09:16") }));
+      rows = [{ day: "2026-12-01", state: "CHECKED_IN", at: sgt("09:16"), source: "staff", mood: "okay" }, ...HISTORY.slice(1)];
+      return { id: 1, senior_id: 739, day: "2026-12-01", at: sgt("09:16"), source: "staff", mood: "okay" };
+    },
+  });
+  await open();
+  const card = section("Check-ins");
+  const first = () => cells(within(card.getByRole("list")).getAllByRole("listitem")[0]);
+  await waitFor(() => expect(first()).toEqual(["Tue 1 Dec", "Not yet"]));
+  const today = section("Today");
+  await userEvent.click(await today.findByLabelText("Okay"));
+  await userEvent.click(today.getByRole("button", { name: "Record check-in" }));
+  await waitFor(() => expect(first()).toEqual(["Tue 1 Dec", "Checked in", "09:16, recorded by staff", "Felt okay"]));
+
+  const loads = requestsTo(api, "GET /api/seniors/739/checkins").length;
+  window.dispatchEvent(new Event(DEMO_CLOCK_EVENT));
+  await waitFor(() => expect(requestsTo(api, "GET /api/seniors/739/checkins").length).toBeGreaterThan(loads));
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
 });

@@ -1,13 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
 from app.models import Senior, User
-from app.schemas import (CheckinIn, CheckinOut, CloseEscalationIn, EscalationOut, FamilyEscalationOut, FamilyReplyIn,
-                         FamilySeniorOut)
+from app.schemas import (CheckinDayOut, CheckinIn, CheckinOut, CloseEscalationIn, EscalationOut, FamilyEscalationOut,
+                         FamilyReplyIn, FamilySeniorOut)
 from app.security.access import get_senior_for_staff
 from app.security.deps import require_role, require_staff
 from app.services import checkins as service
@@ -37,6 +37,14 @@ def checkin_for_senior(senior_id: int, data: CheckinIn, response: Response, staf
                        now: datetime = Depends(get_now)):
     senior = get_senior_for_staff(session, senior_id, staff)
     return _record(response, session, senior, "staff", data, staff, now)
+
+
+@router.get("/seniors/{senior_id}/checkins", response_model=list[CheckinDayOut])
+def checkin_history(senior_id: int, days: int = Query(14, ge=1, le=31), staff: User = Depends(require_staff),
+                    session: Session = Depends(get_session), now: datetime = Depends(get_now)):
+    """The staff record's "Check-ins" card: staff of the senior's centre only (others 403, another centre 404).
+    It is not audited by itself: opening the record, which the page does first, already is."""
+    return service.checkin_history(session, get_senior_for_staff(session, senior_id, staff), days, now)
 
 
 @router.post("/escalations/{escalation_id}/family-reply", response_model=FamilyEscalationOut)

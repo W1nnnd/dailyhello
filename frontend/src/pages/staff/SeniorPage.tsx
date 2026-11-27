@@ -1,7 +1,8 @@
 // One senior's record. Opening it is audited by the server, so the record is requested once per visit: today's
-// check-in state comes from the board's endpoint and refreshes on its own (after a check-in, when the demo clock
-// moves) without asking for the record again. Each card has one job; only one card is in edit mode at a time, and a
-// save updates that card in place. `/staff/seniors/new` is the enrolment form.
+// check-in state comes from the board's endpoint, and the check-in history from its own, and both refresh on their
+// own (after a check-in, when the demo clock moves) without asking for the record again. Each card has one job; only
+// one card is in edit mode at a time, and a save updates that card in place. `/staff/seniors/new` is the enrolment
+// form.
 import { FormEvent, ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 
@@ -37,6 +38,7 @@ import {
   WindowFields,
 } from "./seniorFields";
 import AwayCard from "./AwayCard";
+import CheckinsCard from "./CheckinsCard";
 import { Card } from "./RecordCard";
 import { Badge, CHECKIN_LOOK, checkinWindow, clockOf, dietWord, formatPhone, LoadFailed } from "./shared";
 
@@ -72,6 +74,7 @@ function SeniorRecord({ id }: { id: number }) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [today, setToday] = useState<TodayRow | null>(null);
   const [editing, setEditing] = useState<Section | null>(null);
+  const [checkinsKey, setCheckinsKey] = useState(0); // a check-in recorded here: the history loads again
 
   // The record: once per visit. The guard holds across React's development double-run of effects, so a second
   // `senior.viewed` entry is never written for one opening.
@@ -165,7 +168,10 @@ function SeniorRecord({ id }: { id: number }) {
         name={senior.name}
         today={today}
         quiet={editing !== null}
-        onRecorded={loadToday}
+        onRecorded={async () => {
+          await loadToday();
+          setCheckinsKey((k) => k + 1);
+        }}
       />
       <div className="record-grid">
         <div className="record-col">
@@ -260,6 +266,7 @@ function SeniorRecord({ id }: { id: number }) {
           <PinCard seniorId={senior.id} open={editing === "pin"} onOpen={edit("pin")} onClose={done} />
         </div>
       </div>
+      <CheckinsCard seniorId={senior.id} refreshKey={checkinsKey} />
     </div>
   );
 }

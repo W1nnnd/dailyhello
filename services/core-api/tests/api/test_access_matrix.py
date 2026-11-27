@@ -9,6 +9,7 @@ ROUTES = [
     ("POST", "/api/seniors", {"name": "N", "phone": "+6591111111", "pin": "123456", "address": "a", "x": 30000,
                               "y": 30000, "consent": True}),
     ("GET", "/api/seniors/{sid}", None),
+    ("GET", "/api/seniors/{sid}/checkins", None),
     ("PATCH", "/api/seniors/{sid}", {"staff_notes": "x"}),
     ("POST", "/api/seniors/{sid}/contacts", {"family_id": 1, "priority": 1}),
     ("POST", "/api/seniors/{sid}/reset-pin", {"pin": "123456"}),

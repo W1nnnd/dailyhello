@@ -330,6 +330,15 @@ export interface FollowUpOut {
   detail: string | null; // volunteer_concern: what the volunteer found
 }
 
+/** One day of a senior's check-in history, on the staff record. Staff only: it carries the mood. */
+export interface CheckinDayOut {
+  day: string; // a Singapore calendar date, "2026-12-01"
+  state: DayState; // by the same rule as the board and the family view
+  at: string | null; // when they checked in that day
+  source: "self" | "staff" | "volunteer" | null;
+  mood: Mood | null;
+}
+
 export interface FollowUpDoneIn {
   note?: string; // trimmed, at most 500 characters
 }

@@ -436,6 +436,63 @@ textarea[aria-invalid="true"] {
 .contact-place {
   color: var(--color-slate);
 }
+/* The check-in history: one line a day, newest first. The date, the day's state as the board's chip, the time (with
+   who recorded it when it was not the senior) and the mood in words. Read only, so no row has a control; every row
+   is the standard 60px, with a rule between two rows.
+   A wide card (the record's full width) lays the four out as columns, so times and moods read down the list. A
+   narrow one (a phone, a large text size) gives a day two lines: the date and the chip, then the time and the mood. */
+.checkin-days {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkin-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-xxs) var(--space-sm);
+  min-height: var(--row-min-height);
+  padding: var(--space-sm) 0;
+}
+.checkin-day + .checkin-day {
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.checkin-date {
+  flex: 0 0 6.5rem; /* the longest date, "Wed 25 Nov", so every chip starts on one x */
+}
+.checkin-detail {
+  display: flex;
+  flex: 1 0 100%; /* the day's second line */
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  min-width: 0;
+}
+.checkin-mood {
+  color: var(--color-slate);
+}
+.checkin-mood.mood-low {
+  color: var(--color-ink); /* "Did not feel well" stands out by its words and its weight, never by colour alone */
+  font-weight: 600;
+}
+@container card (min-width: 44rem) {
+  .checkin-day {
+    display: grid;
+    grid-template-columns: 7.5rem 10.5rem 13rem minmax(0, 1fr); /* date, chip ("Window not open"), time and who, mood */
+    column-gap: var(--space-md);
+    justify-items: start;
+  }
+  .checkin-detail {
+    display: contents; /* its two parts are the row's third and fourth columns */
+  }
+  .checkin-when {
+    grid-column: 3;
+  }
+  .checkin-mood {
+    grid-column: 4;
+  }
+}
 .add-contact .segmented {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); /* "New family member" on one line */
 }

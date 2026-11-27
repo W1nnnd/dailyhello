@@ -224,6 +224,17 @@ class CheckinOut(BaseModel):
     mood: Mood | None
 
 
+class CheckinDayOut(BaseModel):
+    """One day of a senior's check-in history, on the staff record. Staff only: it carries the mood. Nothing here
+    says who the senior is or which staff member or volunteer recorded it, only how it was recorded."""
+
+    day: date
+    state: DayState  # by the same rule as the board and the family view
+    at: datetime | None  # when they checked in that day
+    source: Literal["self", "staff", "volunteer"] | None
+    mood: Mood | None
+
+
 def _blank_to_none(v):
     if isinstance(v, str):
         v = v.strip()
