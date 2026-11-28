@@ -536,7 +536,7 @@ test("a senior's record in Chinese has no English left: the header and every car
   const history = within(await section("报平安记录").findByRole("list", { name: "报平安记录，最新的在前" }));
   expect(history.getByText("08:12")).toBeInTheDocument();
   expect(history.getByText("09:40，由职员代为记录")).toBeInTheDocument();
-  expect(history.getByText("12:15，义工见到长者")).toBeInTheDocument();
+  expect(history.getByText("12:15，由义工见到长者时记录")).toBeInTheDocument();
   expect(history.getByText("感觉不舒服")).toHaveClass("mood-low");
   expect(await section("外出日期").findByText("住院")).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
@@ -626,9 +626,9 @@ test("the record's forms in Chinese have no English left: edits, a refused save,
   await userEvent.clear(pin.getByLabelText("新的 6 位数字密码"));
   await userEvent.type(pin.getByLabelText("新的 6 位数字密码"), "135790");
   await userEvent.click(pin.getByRole("button", { name: "继续" }));
-  expect(pin.getByText("这会替换长者现在使用的密码")).toBeInTheDocument();
+  expect(pin.getByText("这会替换长者现在使用的 6 位数字密码")).toBeInTheDocument();
   expect(pin.getByText("新的 6 位数字密码是")).toBeInTheDocument();
-  expect(pin.getByRole("button", { name: "替换密码" })).toBeInTheDocument();
+  expect(pin.getByRole("button", { name: "替换 6 位数字密码" })).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });
 
@@ -660,4 +660,30 @@ test("changing a senior's language saves it", async () => {
   expect(await contact.findByText("中文")).toHaveAttribute("lang", "zh-Hans");
   expect(requestsTo(api, "PATCH /api/seniors/739")).toEqual([{ address: "Blk 118 Bukit Merah View, #08-34", x: 26420, y: 29780, language: "zh" }]);
   expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1); // the saved value is kept; the record is not opened again
+});
+
+test("when saving a changed language fails, the record still shows the old language", async () => {
+  recordApi({ "PATCH /api/seniors/739": reply(500, { error: "server_error", message: "Server error" }) });
+  await open();
+  const contact = section("Contact and address");
+  await userEvent.click(contact.getByRole("button", { name: "Edit" }));
+  await userEvent.click(within(contact.getByRole("group", { name: "Language" })).getByRole("radio", { name: "中文" }));
+  await userEvent.click(contact.getByRole("button", { name: "Save" }));
+  expect(await contact.findByRole("alert")).toBeInTheDocument();
+  await userEvent.click(contact.getByRole("button", { name: "Cancel" }));
+  expect(contact.getByText("English")).toHaveAttribute("lang", "en");
+  expect(contact.queryByText("中文")).not.toBeInTheDocument();
+});
+
+test("an edit that changes only the address sends no language", async () => {
+  const { api } = recordApi({ "PATCH /api/seniors/739": (body: object) => ({ ...LIM, ...body }) });
+  await open();
+  const contact = section("Contact and address");
+  await userEvent.click(contact.getByRole("button", { name: "Edit" }));
+  const address = contact.getByLabelText("Address");
+  await userEvent.clear(address);
+  await userEvent.type(address, "Blk 5 Tiong Bahru Road, #02-01");
+  await userEvent.click(contact.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(requestsTo(api, "PATCH /api/seniors/739")).toHaveLength(1));
+  expect(requestsTo(api, "PATCH /api/seniors/739")).toEqual([{ address: "Blk 5 Tiong Bahru Road, #02-01", x: 26420, y: 29780 }]);
 });

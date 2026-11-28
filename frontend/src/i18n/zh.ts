@@ -628,11 +628,11 @@ export const zh: Record<keyof typeof en, string> = {
   "staff.record.mood.not_good": "不好",
   "staff.record.recording": "正在记录…",
   "staff.record.no_contacts": "还没有家属联系人。长者未报平安时，会立即通知中心",
-  "staff.record.contacts_full": "每位长者最多有两位联系人",
+  "staff.record.contacts_full": "每位长者最多有两位家属联系人",
   "staff.record.add_contact": "添加家属联系人",
 
   // # --- staff: adding a family contact ---
-  "staff.contact.who": "对象",
+  "staff.contact.who": "添加谁",
   "staff.contact.existing": "已注册的家属",
   "staff.contact.new": "新的家属",
   "staff.contact.member": "家属",
@@ -647,13 +647,13 @@ export const zh: Record<keyof typeof en, string> = {
 
   // # --- staff: resetting a senior's PIN ---
   "staff.pin.changed": "6 位数字密码已更改。请把新密码告诉长者",
-  "staff.pin.text": "长者忘记密码，或输错五次被锁定时使用",
+  "staff.pin.text": "长者忘记 6 位数字密码，或输错五次被锁定时使用",
   "staff.pin.reset": "重置 6 位数字密码",
   "staff.pin.new": "新的 6 位数字密码",
   "staff.pin.new_hint": "6 位数字",
-  "staff.pin.replaces": "这会替换长者现在使用的密码",
+  "staff.pin.replaces": "这会替换长者现在使用的 6 位数字密码",
   "staff.pin.new_is": "新的 6 位数字密码是",
-  "staff.pin.replace": "替换密码",
+  "staff.pin.replace": "替换 6 位数字密码",
   "staff.pin.replacing": "正在替换…",
 
   // # --- staff: a senior's check-in history ---
@@ -663,7 +663,7 @@ export const zh: Record<keyof typeof en, string> = {
   "staff.checkins.intro": "最近 14 天，最新的在前",
   "staff.checkins.list": "报平安记录，最新的在前",
   "staff.checkins.time_staff": "{time}，由职员代为记录",
-  "staff.checkins.time_volunteer": "{time}，义工见到长者",
+  "staff.checkins.time_volunteer": "{time}，由义工见到长者时记录",
   "staff.checkins.mood.good": "感觉良好",
   "staff.checkins.mood.okay": "感觉一般",
   "staff.checkins.mood.not_good": "感觉不舒服",
