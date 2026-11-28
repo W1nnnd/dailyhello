@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { AwayForm, AwayList, useAbsences } from "../../components/AwayDates";
+import { useI18n } from "../../i18n";
 import { todayOn } from "../awayDates";
 import { useCentreClock } from "../senior/shared";
 import { Card } from "./RecordCard";
@@ -22,6 +23,7 @@ export default function AwayCard({
   onOpen: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const clock = useCentreClock();
   const { absences, loadError, load } = useAbsences(seniorId);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -35,11 +37,11 @@ export default function AwayCard({
 
   let body;
   if (loadError != null) {
-    body = <LoadFailed what="the away dates" error={loadError} onRetry={load} />;
+    body = <LoadFailed what={t("staff.what.away_dates")} error={loadError} onRetry={load} />;
   } else if (absences === null || clock === undefined) {
     body = (
       <p className="loading" role="status">
-        Loading the away dates…
+        {t("family.away.loading")}
       </p>
     );
   } else {
@@ -72,10 +74,10 @@ export default function AwayCard({
 
   return (
     <Card
-      title="Away dates"
+      title={t("common.away.title")}
       editing={open}
       onEdit={absences === null ? undefined : () => start({ kind: "add" })}
-      editWord="Add"
+      editWord={t("common.add")}
     >
       {body}
     </Card>

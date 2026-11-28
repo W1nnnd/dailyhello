@@ -6,7 +6,8 @@ import { Link } from "react-router-dom";
 import { apiFetch } from "../../api/client";
 import type { SeniorListOut } from "../../api/types";
 import { IconPlus } from "../../components/icons";
-import { checkinWindow, dietWord, EmptyState, formatPhone, LoadFailed, plural } from "./shared";
+import { useI18n } from "../../i18n";
+import { checkinWindow, dietWord, EmptyState, formatPhone, LoadFailed } from "./shared";
 
 /** Matches every word typed, in any order, at the start of a word of the name: "li" finds Lim, "bo hu" Boon Huat. */
 function matches(name: string, query: string): boolean {
@@ -19,6 +20,7 @@ function matches(name: string, query: string): boolean {
 }
 
 export default function SeniorsPage() {
+  const { t, tn } = useI18n();
   const [seniors, setSeniors] = useState<SeniorListOut[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
@@ -46,18 +48,18 @@ export default function SeniorsPage() {
 
   let body: ReactNode;
   if (loadError != null) {
-    body = <LoadFailed what="the seniors" error={loadError} onRetry={load} />;
+    body = <LoadFailed what={t("staff.what.seniors")} error={loadError} onRetry={load} />;
   } else if (seniors === null) {
     body = (
       <p className="loading" role="status">
-        Loading seniors…
+        {t("staff.seniors.loading")}
       </p>
     );
   } else if (seniors.length === 0) {
-    body = <EmptyState title="No seniors enrolled yet" text="Enrol a senior, with their consent, to start their daily check-in" />;
+    body = <EmptyState title={t("staff.seniors.none_title")} text={t("staff.seniors.none_text")} />;
   } else if (shown.length === 0) {
     body = (
-      <EmptyState title={`No senior's name has “${query.trim()}” in it`}>
+      <EmptyState title={t("staff.seniors.no_match", { query: query.trim() })}>
         <button
           type="button"
           className="btn btn-secondary btn-small"
@@ -66,32 +68,32 @@ export default function SeniorsPage() {
             filterRef.current?.focus();
           }}
         >
-          Clear the filter
+          {t("staff.seniors.clear_filter")}
         </button>
       </EmptyState>
     );
   } else {
     body = (
-      <table className="table staff-table register" aria-label="Seniors">
+      <table className="table staff-table register" aria-label={t("shell.nav.seniors")}>
         <thead>
           <tr>
             <th scope="col" className="col-name">
-              Name
+              {t("staff.field.name")}
             </th>
             <th scope="col" className="col-phone">
-              Phone
+              {t("staff.case.phone")}
             </th>
             <th scope="col" className="col-address">
-              Address
+              {t("staff.case.address")}
             </th>
             <th scope="col" className="col-window">
-              Check-in time
+              {t("staff.field.checkin_time")}
             </th>
             <th scope="col" className="col-contacts num">
-              Family contacts
+              {t("staff.contacts.title")}
             </th>
             <th scope="col" className="col-diet">
-              Diet notes
+              {t("staff.diet.title")}
             </th>
           </tr>
         </thead>
@@ -109,30 +111,30 @@ export default function SeniorsPage() {
               <td className="col-address">{s.address}</td>
               <td className="col-window">
                 <span className="cell-label" aria-hidden="true">
-                  Check-in
+                  {t("staff.today.col.checkin")}
                 </span>
-                {checkinWindow(s.checkin_start, s.checkin_end)}
+                {checkinWindow(s.checkin_start, s.checkin_end, t)}
               </td>
               <td className="col-contacts num">
                 <span className="cell-label" aria-hidden="true">
-                  Family contacts
+                  {t("staff.contacts.title")}
                 </span>
-                {s.contact_count === 0 ? <span className="dash-word">None</span> : s.contact_count}
+                {s.contact_count === 0 ? <span className="dash-word">{t("common.none")}</span> : s.contact_count}
               </td>
               <td className="col-diet">
                 <span className="cell-label" aria-hidden="true">
-                  Diet notes
+                  {t("staff.diet.title")}
                 </span>
                 {s.diet_flags.length ? (
                   <span className="chips">
                     {s.diet_flags.map((f) => (
                       <span key={f} className="chip">
-                        {dietWord(f)}
+                        {dietWord(f, t)}
                       </span>
                     ))}
                   </span>
                 ) : (
-                  <span className="dash-word">None</span>
+                  <span className="dash-word">{t("common.none")}</span>
                 )}
               </td>
             </tr>
@@ -146,20 +148,20 @@ export default function SeniorsPage() {
     <div className="staff-page">
       <header className="staff-head records-head">
         <div className="staff-answer">
-          <h1>Seniors</h1>
+          <h1>{t("shell.nav.seniors")}</h1>
           <p className="staff-answer-rest">
-            {seniors ? `${total} ${plural(total, "senior", "seniors")} in this centre` : ""}
+            {seniors ? tn("staff.seniors.count", total) : ""}
           </p>
         </div>
         <Link to="/staff/seniors/new" className="btn btn-primary">
           <IconPlus />
-          Enrol a senior
+          {t("staff.enrol.title")}
         </Link>
       </header>
       {seniors && seniors.length > 0 && (
         <div className="filter-row">
           <div className="field filter-field">
-            <label htmlFor={filterId}>Find by name</label>
+            <label htmlFor={filterId}>{t("staff.seniors.find")}</label>
             <input
               ref={filterRef}
               id={filterId}
@@ -170,7 +172,7 @@ export default function SeniorsPage() {
             />
           </div>
           <p className="filter-count" role="status">
-            {query.trim() ? `${shown.length} of ${total} shown` : ""}
+            {query.trim() ? t("staff.seniors.shown", { shown: shown.length, total }) : ""}
           </p>
         </div>
       )}

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { AbsenceOut, CheckinDayOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { renderAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -234,7 +235,7 @@ test("adds a new family member: creates the account, then links it", async () =>
   await userEvent.click(family.getByRole("button", { name: "Add contact" }));
   await waitFor(() => expect(within(family.getByRole("list")).getAllByRole("listitem")).toHaveLength(2));
   expect(requestsTo(api, "POST /api/users")).toEqual([
-    { role: "family", name: "Lim Wei Jie", email: "weijie.lim@example.com", password: "family-pass-1" }, // taste-skill-ignore: spec §11 uses example.com addresses
+    { role: "family", name: "Lim Wei Jie", email: "weijie.lim@example.com", password: "family-pass-1", language: "en" }, // taste-skill-ignore: spec §11 uses example.com addresses
   ]);
   expect(requestsTo(api, "POST /api/seniors/739/contacts")).toEqual([{ family_id: 900, priority: 2 }]);
 });
@@ -491,4 +492,171 @@ test("check-ins: recording a check-in and moving the demo clock refresh the hist
   window.dispatchEvent(new Event(DEMO_CLOCK_EVENT));
   await waitFor(() => expect(requestsTo(api, "GET /api/seniors/739/checkins").length).toBeGreaterThan(loads));
   expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1);
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = [
+  "Priya Nair",
+  "Lim Boon Huat",
+  "Lim Mei Ling",
+  "Tan Wei Ming",
+  "Blk 118 Bukit Merah View, #08-34",
+  "Hard of hearing, ring twice and wait",
+  "Daughter works shifts",
+  "SVY21",
+  "OneMap",
+];
+
+async function openZh() {
+  const view = renderAt("/staff/seniors/739", ZH);
+  expect(await main().findByRole("heading", { level: 1, name: "Lim Boon Huat" })).toBeInTheDocument();
+  return view.container;
+}
+
+test("a senior's record in Chinese has no English left: the header and every card", async () => {
+  recordApi({
+    "GET /api/seniors/739/absences": [AWAY_NOW, AWAY_LATER],
+    "GET /api/seniors/739/checkins": HISTORY,
+  });
+  const container = await openZh();
+  expect(await main().findByText("打开这份档案会记入操作记录")).toBeInTheDocument();
+  expect(main().getAllByText("尚未报平安").length).toBeGreaterThan(0); // today's badge and the history
+  const contact = section("联系方式和地址");
+  expect(contact.getByText("手机号码")).toBeInTheDocument();
+  expect(contact.getByText("语言")).toBeInTheDocument();
+  expect(contact.getByText("English")).toHaveAttribute("lang", "en");
+  expect(section("报平安时段和饮食备注").getByText("软食")).toBeInTheDocument();
+  expect(section("备注").getByText("仅职员可见")).toBeInTheDocument();
+  expect(section("备注").getByText("义工能看到")).toBeInTheDocument();
+  expect(section("家属联系人").getByText("第一联系人")).toBeInTheDocument();
+  expect(section("6 位数字密码").getByRole("button", { name: "重置 6 位数字密码" })).toBeInTheDocument();
+  const history = within(await section("报平安记录").findByRole("list", { name: "报平安记录，最新的在前" }));
+  expect(history.getByText("08:12")).toBeInTheDocument();
+  expect(history.getByText("09:40，由职员代为记录")).toBeInTheDocument();
+  expect(history.getByText("12:15，义工见到长者")).toBeInTheDocument();
+  expect(history.getByText("感觉不舒服")).toHaveClass("mood-low");
+  expect(await section("外出日期").findByText("住院")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the record in Chinese: checked in, loading, an empty history and the failures have no English left", async () => {
+  const { setToday } = recordApi({ "GET /api/seniors/739/checkins": [] });
+  setToday(todayRow({ state: "CHECKED_IN", checked_in_at: sgt("09:16") }));
+  const container = await openZh();
+  expect(await section("今天").findByText("09:16 已报平安")).toBeInTheDocument();
+  expect(await section("报平安记录").findByText("还没有报平安记录")).toBeInTheDocument();
+  expect(section("报平安记录").getByText("从登记当天起，每天的记录都会显示在这里")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("a record that is not there, and a history that cannot load, say so in Chinese", async () => {
+  recordApi({ "GET /api/seniors/739": reply(404, { error: "not_found", message: "没有找到" }) });
+  const missing = renderAt("/staff/seniors/739", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载这份档案");
+  expect(main().getByRole("heading", { level: 1, name: "长者档案" })).toBeInTheDocument();
+  expectNoEnglish(missing.container, NAMES);
+  missing.unmount();
+
+  recordApi({ "GET /api/seniors/739/checkins": reply(500, { error: "server_error", message: "出错了" }) });
+  const container = await openZh();
+  expect(await section("报平安记录").findByRole("alert")).toHaveTextContent("没能加载报平安记录");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the record's forms in Chinese have no English left: edits, a refused save, contacts and the PIN", async () => {
+  recordApi({
+    "PATCH /api/seniors/739": reply(422, { error: "invalid_window", message: "结束时间要晚于开始时间" }),
+    "POST /api/users": reply(409, { error: "email_taken", message: "已有账户" }),
+    "POST /api/seniors/739/contacts": reply(409, { error: "contact_conflict", message: "占用" }),
+  });
+  const container = await openZh();
+
+  const care = section("报平安时段和饮食备注");
+  await userEvent.click(care.getByRole("button", { name: "编辑" }));
+  expect(care.getByLabelText("开始时间")).toBeInTheDocument();
+  expect(care.getByRole("group", { name: "饮食备注" })).toBeInTheDocument();
+  await userEvent.click(care.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(care.getByLabelText("结束时间")).toHaveAccessibleDescription("结束时间要晚于开始时间"));
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(care.getByRole("button", { name: "取消" }));
+
+  const contact = section("联系方式和地址");
+  await userEvent.click(contact.getByRole("button", { name: "编辑" }));
+  expect(contact.getByRole("group", { name: "语言" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(contact.getByRole("button", { name: "取消" }));
+
+  const notes = section("备注");
+  await userEvent.click(notes.getByRole("button", { name: "编辑" }));
+  expect(notes.getByLabelText("给义工的探访备注")).toBeInTheDocument();
+  expect(notes.getByLabelText("职员备注")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(notes.getByRole("button", { name: "取消" }));
+
+  const family = section("家属联系人");
+  await userEvent.click(family.getByRole("button", { name: "添加家属联系人" }));
+  expect(await family.findByLabelText("家属")).toBeInTheDocument();
+  expect(family.getByText("对方将是第二联系人")).toBeInTheDocument();
+  await userEvent.click(family.getByRole("button", { name: "添加联系人" }));
+  expect(await family.findByText("请选择一位家属")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.selectOptions(family.getByLabelText("家属"), "Tan Wei Ming");
+  await userEvent.click(family.getByRole("button", { name: "添加联系人" }));
+  expect(await family.findByText("这位家属已是联系人，或这个顺序已被占用")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(family.getByRole("radio", { name: "新的家属" }));
+  await userEvent.type(family.getByLabelText("姓名"), "Lim Wei Jie");
+  await userEvent.type(family.getByLabelText("电邮"), "weijie.lim@example.com"); // taste-skill-ignore: spec §11 uses example.com addresses
+  await userEvent.type(family.getByLabelText("给对方的密码"), "family-pass-1");
+  expect(family.getByRole("group", { name: "语言" })).toBeInTheDocument();
+  await userEvent.click(family.getByRole("button", { name: "添加联系人" }));
+  await waitFor(() => expect(family.getByLabelText("电邮")).toHaveAccessibleDescription("已有人用这个电邮注册了"));
+  expectNoEnglish(container, [...NAMES, "Lim Wei Jie"]);
+  await userEvent.click(family.getByRole("button", { name: "取消" }));
+
+  const pin = section("6 位数字密码");
+  await userEvent.click(pin.getByRole("button", { name: "重置 6 位数字密码" }));
+  await userEvent.type(pin.getByLabelText("新的 6 位数字密码"), "13");
+  await userEvent.click(pin.getByRole("button", { name: "继续" }));
+  expect(pin.getByLabelText("新的 6 位数字密码")).toHaveAccessibleDescription(/请输入 6 位数字/);
+  expectNoEnglish(container, NAMES);
+  await userEvent.clear(pin.getByLabelText("新的 6 位数字密码"));
+  await userEvent.type(pin.getByLabelText("新的 6 位数字密码"), "135790");
+  await userEvent.click(pin.getByRole("button", { name: "继续" }));
+  expect(pin.getByText("这会替换长者现在使用的密码")).toBeInTheDocument();
+  expect(pin.getByText("新的 6 位数字密码是")).toBeInTheDocument();
+  expect(pin.getByRole("button", { name: "替换密码" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the today card in Chinese: the moods and the recording have no English left", async () => {
+  recordApi({ "POST /api/seniors/739/checkins": reply(500, { error: "server_error", message: "出错了" }) });
+  const container = await openZh();
+  const today = section("今天");
+  expect(today.getByText("长者致电中心，或职员当面见到长者时使用")).toBeInTheDocument();
+  expect(today.getByRole("group", { name: "长者状况如何？（可选）" })).toBeInTheDocument();
+  for (const mood of ["良好", "一般", "不好"]) expect(today.getByLabelText(mood)).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(today.getByRole("button", { name: "记录报平安" }));
+  expect(await today.findByRole("alert")).toHaveTextContent("没能为 Lim Boon Huat 记录报平安");
+  expectNoEnglish(container, NAMES);
+});
+
+test("changing a senior's language saves it", async () => {
+  const { api } = recordApi({
+    "PATCH /api/seniors/739": (body: { language: string }) => ({ ...LIM, ...body, language: undefined }), // the update does not carry it
+  });
+  await open();
+  const contact = section("Contact and address");
+  expect(contact.getByText("English")).toHaveAttribute("lang", "en"); // the record's own language, shown in itself
+  await userEvent.click(contact.getByRole("button", { name: "Edit" }));
+  const language = within(contact.getByRole("group", { name: "Language" }));
+  expect(language.getByRole("radio", { name: "English" })).toBeChecked();
+  await userEvent.click(language.getByRole("radio", { name: "中文" }));
+  await userEvent.click(contact.getByRole("button", { name: "Save" }));
+  expect(await contact.findByText("中文")).toHaveAttribute("lang", "zh-Hans");
+  expect(requestsTo(api, "PATCH /api/seniors/739")).toEqual([{ address: "Blk 118 Bukit Merah View, #08-34", x: 26420, y: 29780, language: "zh" }]);
+  expect(requestsTo(api, "GET /api/seniors/739")).toHaveLength(1); // the saved value is kept; the record is not opened again
 });

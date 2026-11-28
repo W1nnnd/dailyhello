@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { SeniorListOut, UserOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -169,6 +170,7 @@ test("with consent it enrols, saves the notes, and opens the new record", async 
       checkin_start: "07:00",
       checkin_end: "10:00",
       diet_flags: ["soft"],
+      language: "en",
       consent: true,
     },
   ]);
@@ -213,4 +215,133 @@ test("a phone already enrolled shows beside the phone", async () => {
   await waitFor(() =>
     expect(f.getByLabelText("Phone")).toHaveAccessibleDescription("Someone is already enrolled with this phone number"),
   );
+});
+
+// ---- in Chinese ---------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = [
+  "Priya Nair","Chen Mei Hua", "Lim Boon Huat", "Mohd Yusof bin Hassan", "Blk 118 Bukit Merah View", "SVY21", "OneMap"];
+
+test("the seniors list in Chinese has no English left: the table, the filter, an empty register and a failed load", async () => {
+  signedInAs(STAFF, { "GET /api/seniors": [CHEN, LIM, YUSOF] });
+  const { container } = renderAt("/staff/seniors", ZH);
+  expect(await main().findByRole("heading", { level: 1, name: "长者" })).toBeInTheDocument();
+  const table = await main().findByRole("table", { name: "长者" });
+  expect(main().getByText("本中心有 3 位长者")).toBeInTheDocument();
+  expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+    "姓名",
+    "手机号码",
+    "地址",
+    "报平安时段",
+    "家属联系人",
+    "饮食备注",
+  ]);
+  expect(within(table).getByText("软食")).toBeInTheDocument();
+  expect(within(table).getAllByText("无").length).toBeGreaterThan(0);
+  expect(main().getByRole("link", { name: "登记长者" })).toHaveAttribute("href", "/staff/seniors/new");
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.type(main().getByLabelText("按姓名查找"), "陈");
+  expect(await main().findByText("没有长者的姓名含有“陈”")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(main().getByRole("button", { name: "清除筛选" }));
+  await userEvent.type(main().getByLabelText("按姓名查找"), "li");
+  expect(main().getByText("共 3 位，显示 1 位")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("an empty register and a failed load in Chinese have no English left", async () => {
+  signedInAs(STAFF, { "GET /api/seniors": [] });
+  const empty = renderAt("/staff/seniors", ZH);
+  expect(await main().findByText("还没有登记长者")).toBeInTheDocument();
+  expectNoEnglish(empty.container, NAMES);
+  empty.unmount();
+
+  signedInAs(STAFF, { "GET /api/seniors": reply(500, { error: "boom", message: "出错了" }) });
+  const failed = renderAt("/staff/seniors", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载长者名单");
+  expect(main().getByRole("button", { name: "再试一次" })).toBeInTheDocument();
+  expectNoEnglish(failed.container, NAMES);
+});
+
+async function zhFillForm() {
+  const f = within(await main().findByRole("form", { name: "登记长者" }));
+  await userEvent.type(f.getByLabelText("姓名"), "Tan Ah Kow");
+  await userEvent.type(f.getByLabelText("手机号码"), "9123 4567");
+  await userEvent.type(f.getByLabelText("给长者的 6 位数字密码"), "135790");
+  await userEvent.type(f.getByLabelText("地址"), "Blk 85 Redhill Lane, #05-12");
+  await userEvent.type(f.getByLabelText("x 坐标"), "26300");
+  await userEvent.type(f.getByLabelText("y 坐标"), "30080");
+  return f;
+}
+
+test("the enrolment form in Chinese has no English left, with each validation message", async () => {
+  signedInAs(STAFF, {
+    "POST /api/seniors": reply(422, {
+      detail: [
+        { loc: ["body", "name"], msg: "Field required" },
+        { loc: ["body", "phone"], msg: "Value error, Phone must be +65 followed by 8 digits" },
+        { loc: ["body", "pin"], msg: "String should match pattern '^\\d{6}$'" },
+        { loc: ["body", "address"], msg: "Field required" },
+        { loc: ["body", "x"], msg: "Input should be greater than or equal to 2000" },
+        { loc: ["body", "y"], msg: "Input should be less than or equal to 51000" },
+        { loc: ["body", "checkin_start"], msg: "Field required" },
+        { loc: ["body", "diet_flags"], msg: "bad" },
+        { loc: ["body", "care_note"], msg: "too long" },
+        { loc: ["body", "staff_notes"], msg: "too long" },
+        { loc: ["body"], msg: "Value error, The check-in window must end after it starts" },
+      ],
+    }),
+  });
+  const { container } = renderAt("/staff/seniors/new", ZH);
+  expect(await main().findByRole("heading", { level: 1, name: "登记长者" })).toBeInTheDocument();
+  expect(main().getByRole("link", { name: "返回长者名单" })).toBeInTheDocument();
+  const f = await zhFillForm();
+  expect(f.getByRole("group", { name: "语言" })).toBeInTheDocument();
+  expect(f.getByLabelText("软食")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  // Without the consent box: the sentence beside it
+  await userEvent.click(f.getByRole("button", { name: "登记长者" }));
+  expect(await f.findByText("保存前请勾选同意")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  // Every field refused by the server: each message in Chinese
+  await userEvent.click(f.getByLabelText("我已取得本人同意，保存这些资料"));
+  await userEvent.click(f.getByRole("button", { name: "登记长者" }));
+  await waitFor(() => expect(f.getByLabelText("姓名")).toHaveAttribute("aria-invalid", "true"));
+  expect(f.getByLabelText("手机号码")).toHaveAccessibleDescription("请输入 +65 之后的 8 位数字");
+  expect(f.getByLabelText("结束时间")).toHaveAccessibleDescription("结束时间要晚于开始时间");
+  expectNoEnglish(container, NAMES);
+});
+
+test("a phone already enrolled and a server failure in Chinese have no English left", async () => {
+  signedInAs(STAFF, {
+    "POST /api/seniors": reply(409, { error: "phone_taken", message: "已有账户使用这个手机号码" }),
+  });
+  const { container } = renderAt("/staff/seniors/new", ZH);
+  const f = await zhFillForm();
+  await userEvent.click(f.getByLabelText("我已取得本人同意，保存这些资料"));
+  await userEvent.click(f.getByRole("button", { name: "登记长者" }));
+  await waitFor(() => expect(f.getByLabelText("手机号码")).toHaveAccessibleDescription("已有人用这个手机号码登记了"));
+  expectNoEnglish(container, NAMES);
+});
+
+test("enrolling with 中文 chosen sends language zh", async () => {
+  const api = signedInAs(STAFF, {
+    "POST /api/seniors": CREATED,
+    "GET /api/seniors/800": { ...CREATED, language: "zh", contacts: [] },
+    "GET /api/today": { rows: [] },
+    "GET /api/demo-clock": { now: "2026-12-01T02:00:00Z", offset_minutes: 0, is_demo: false },
+  });
+  renderAt("/staff/seniors/new");
+  const f = await fillForm();
+  const language = within(f.getByRole("group", { name: "Language" }));
+  expect(language.getByRole("radio", { name: "English" })).toBeChecked(); // English unless staff choose otherwise
+  await userEvent.click(language.getByRole("radio", { name: "中文" }));
+  await userEvent.click(f.getByLabelText("I have this person's consent to keep these details"));
+  await userEvent.click(f.getByRole("button", { name: "Enrol senior" }));
+  expect(await main().findByRole("heading", { level: 1, name: "Tan Ah Kow" })).toBeInTheDocument();
+  expect(requestsTo(api, "POST /api/seniors")).toEqual([expect.objectContaining({ language: "zh" })]);
 });

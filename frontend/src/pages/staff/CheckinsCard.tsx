@@ -7,24 +7,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { CheckinDayOut, Mood } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
-import { dayParts, formatSgtTime } from "../../utils/time";
+import { Key, Translate, useI18n } from "../../i18n";
+import { formatSgtTime } from "../../utils/time";
 import { Card } from "./RecordCard";
 import { Badge, CHECKIN_LOOK, LoadFailed } from "./shared";
 
-const MOOD_WORDS: Record<Mood, string> = {
-  good: "Felt good",
-  okay: "Felt okay",
-  not_good: "Did not feel well",
+const MOOD_WORDS: Record<Mood, Key> = {
+  good: "staff.checkins.mood.good",
+  okay: "staff.checkins.mood.okay",
+  not_good: "staff.checkins.mood.not_good",
 };
 
-/** Said after the time when the senior did not check in themself: "09:40, recorded by staff". */
-const WHO: Record<NonNullable<CheckinDayOut["source"]>, string> = {
-  self: "",
-  staff: ", recorded by staff",
-  volunteer: ", seen by a volunteer",
-};
+/** The time, and after it who recorded the check-in when it was not the senior: "09:40, recorded by staff". */
+function timeAndWho(at: string, source: CheckinDayOut["source"], t: Translate): string {
+  const time = formatSgtTime(at);
+  if (source === "staff") return t("staff.checkins.time_staff", { time });
+  if (source === "volunteer") return t("staff.checkins.time_volunteer", { time });
+  return time;
+}
 
 export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: number; refreshKey: number }) {
+  const { t, fmt } = useI18n();
   const [days, setDays] = useState<CheckinDayOut[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const latest = useRef(0); // only the newest load may land
@@ -51,7 +54,7 @@ export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: numbe
   if (days === null && error != null) {
     body = (
       <LoadFailed
-        what="the check-ins"
+        what={t("staff.what.checkins")}
         error={error}
         onRetry={() => {
           setError(null);
@@ -62,34 +65,33 @@ export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: numbe
   } else if (days === null) {
     body = (
       <p className="loading" role="status">
-        Loading the check-ins…
+        {t("staff.checkins.loading")}
       </p>
     );
   } else if (days.length === 0) {
     body = (
       <div className="away-empty">
-        <p className="away-empty-title">No check-ins yet</p>
-        <p className="card-text">Each day shows here, from the day they were enrolled</p>
+        <p className="away-empty-title">{t("family.state.none")}</p>
+        <p className="card-text">{t("staff.checkins.empty_text")}</p>
       </div>
     );
   } else {
     body = (
       <>
-        <p className="card-text">The last 14 days, newest first</p>
-        <ol className="checkin-days" aria-label="Check-ins, newest first">
+        <p className="card-text">{t("staff.checkins.intro")}</p>
+        <ol className="checkin-days" aria-label={t("staff.checkins.list")}>
           {days.map((d) => (
             <li key={d.day} className="checkin-day">
-              <span className="checkin-date">{dayParts(d.day).full}</span>
+              <span className="checkin-date">{fmt.dayParts(d.day).full}</span>
               <Badge look={CHECKIN_LOOK[d.state]} />
               {d.at && (
                 <span className="checkin-detail">
                   <span className="checkin-when num">
-                    {formatSgtTime(d.at)}
-                    {d.source ? WHO[d.source] : ""}
+                    {timeAndWho(d.at, d.source, t)}
                   </span>
                   {d.mood && (
                     <span className={d.mood === "not_good" ? "checkin-mood mood-low" : "checkin-mood"}>
-                      {MOOD_WORDS[d.mood]}
+                      {t(MOOD_WORDS[d.mood])}
                     </span>
                   )}
                 </span>
@@ -101,5 +103,5 @@ export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: numbe
     );
   }
 
-  return <Card title="Check-ins">{body}</Card>;
+  return <Card title={t("staff.checkins.title")}>{body}</Card>;
 }

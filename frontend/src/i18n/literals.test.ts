@@ -16,18 +16,9 @@ import ts from "typescript";
 
 const PENDING = new Set<string>([
   "pages/staff/AuditPage.tsx",
-  "pages/staff/AwayCard.tsx",
-  "pages/staff/CheckinsCard.tsx",
-  "pages/staff/EnrolSenior.tsx",
   "pages/staff/OutboxPage.tsx",
-  "pages/staff/RecordCard.tsx",
-  "pages/staff/SeniorPage.tsx",
-  "pages/staff/SeniorsPage.tsx",
   "pages/staff/StockPage.tsx",
   "pages/staff/TasksPage.tsx",
-  "pages/staff/forms.tsx",
-  "pages/staff/seniorFields.tsx",
-  "pages/staff/shared.tsx",
 ]);
 
 // Every source file under src/, as text, read by Vite (like selfHosted.test.ts). Keys are relative to this folder:

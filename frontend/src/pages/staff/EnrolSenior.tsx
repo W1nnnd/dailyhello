@@ -7,6 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { CreateSeniorIn, SeniorOut, UpdateSeniorIn } from "../../api/types";
 import { IconBack } from "../../components/icons";
+import { useI18n } from "../../i18n";
 import { Field, FieldErrors, FormButtons, placeErrors } from "./forms";
 import {
   AddressFields,
@@ -15,12 +16,11 @@ import {
   EMPTY_DRAFT,
   FIELD_CODES,
   FIELD_WORDS,
+  LanguageField,
   NoteFields,
   SeniorDraft,
   WindowFields,
 } from "./seniorFields";
-
-export const CONSENT_TEXT = "I have this person's consent to keep these details";
 
 function Group({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   const id = useId();
@@ -36,6 +36,7 @@ function Group({ title, text, children }: { title: string; text?: string; childr
 }
 
 export default function EnrolSenior() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<SeniorDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -53,7 +54,7 @@ export default function EnrolSenior() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!draft.consent) {
-      setErrors({ consent: FIELD_CODES.consent_required[1] });
+      setErrors({ consent: t(FIELD_CODES.consent_required[1]) });
       setFormError(null);
       focusFirstError();
       return;
@@ -71,13 +72,14 @@ export default function EnrolSenior() {
       checkin_start: draft.checkin_start,
       checkin_end: draft.checkin_end,
       diet_flags: draft.diet_flags,
+      language: draft.language,
       consent: true,
     };
     let created: SeniorOut;
     try {
       created = await postJson<SeniorOut>("/api/seniors", body);
     } catch (err) {
-      const placed = placeErrors(err, FIELD_WORDS, FIELD_CODES);
+      const placed = placeErrors(err, t, FIELD_WORDS, FIELD_CODES);
       setErrors(placed.fields);
       setFormError(placed.rest);
       setSaving(false);
@@ -93,7 +95,7 @@ export default function EnrolSenior() {
       try {
         await postJson(`/api/seniors/${created.id}`, notes, "PATCH");
       } catch {
-        notice = "Enrolled, but the notes were not saved. Add them again under Notes";
+        notice = t("staff.enrol.notes_lost");
       }
     }
     navigate(`/staff/seniors/${created.id}`, { state: notice ? { notice } : null });
@@ -103,21 +105,21 @@ export default function EnrolSenior() {
     <div className="staff-page">
       <Link to="/staff/seniors" className="back-link">
         <IconBack />
-        Back to seniors
+        {t("staff.enrol.back")}
       </Link>
       <header className="staff-head">
         <div className="staff-answer">
-          <h1>Enrol a senior</h1>
-          <p className="staff-answer-rest">Only what the centre needs to look after them</p>
+          <h1>{t("staff.enrol.title")}</h1>
+          <p className="staff-answer-rest">{t("staff.enrol.sub")}</p>
         </div>
       </header>
-      <form ref={formRef} className="record-form" aria-label="Enrol a senior" onSubmit={submit} noValidate>
-        <Group title="Who" text="Their name, the phone they answer and the PIN they sign in with">
-          <Field label="Name" error={errors.name}>
+      <form ref={formRef} className="record-form" aria-label={t("staff.enrol.title")} onSubmit={submit} noValidate>
+        <Group title={t("staff.enrol.who")} text={t("staff.enrol.who_text")}>
+          <Field label={t("staff.field.name")} error={errors.name}>
             {(p) => <input {...p} autoComplete="off" value={draft.name} onChange={(e) => set({ name: e.target.value })} />}
           </Field>
           <div className="field-row">
-            <Field label="Phone" error={errors.phone}>
+            <Field label={t("staff.case.phone")} error={errors.phone}>
               {(p) => (
                 <div className="input-prefix">
                   <span aria-hidden="true">+65</span>
@@ -132,7 +134,7 @@ export default function EnrolSenior() {
                 </div>
               )}
             </Field>
-            <Field label="PIN to give them" hint="6 digits. They sign in with their phone and this PIN" error={errors.pin}>
+            <Field label={t("staff.enrol.pin")} hint={t("staff.enrol.pin_hint")} error={errors.pin}>
               {(p) => (
                 <input
                   {...p}
@@ -146,20 +148,21 @@ export default function EnrolSenior() {
               )}
             </Field>
           </div>
+          <LanguageField value={draft.language} onChange={(language) => set({ language })} />
         </Group>
-        <Group title="Where" text="Volunteers see the address once a task is theirs">
+        <Group title={t("staff.enrol.where")} text={t("staff.enrol.where_text")}>
           <AddressFields draft={draft} errors={errors} set={set} />
         </Group>
-        <Group title="Check-in time" text="The family is asked if there is no check-in by the end">
+        <Group title={t("staff.field.checkin_time")} text={t("staff.enrol.window_text")}>
           <WindowFields draft={draft} errors={errors} set={set} />
         </Group>
-        <Group title="Food">
+        <Group title={t("staff.enrol.food")}>
           <DietFields draft={draft} errors={errors} set={set} />
         </Group>
-        <Group title="Notes">
+        <Group title={t("staff.notes.title")}>
           <NoteFields draft={draft} errors={errors} set={set} />
         </Group>
-        <Group title="Consent">
+        <Group title={t("staff.enrol.consent_title")}>
           <div className="consent">
             <label className="answer">
               <input
@@ -173,7 +176,7 @@ export default function EnrolSenior() {
                   if (e.target.checked) setErrors(({ consent: _, ...rest }) => rest);
                 }}
               />
-              {CONSENT_TEXT}
+              {t("staff.enrol.consent")}
             </label>
             {errors.consent && (
               <p className="field-error" id={`${consentId}-error`} role="alert">
@@ -186,7 +189,7 @@ export default function EnrolSenior() {
               {formError}
             </p>
           )}
-          <FormButtons save="Enrol senior" saving={saving} savingWord="Enrolling…" onCancel={() => navigate("/staff/seniors")} />
+          <FormButtons save={t("staff.enrol.save")} saving={saving} savingWord={t("staff.enrol.saving")} onCancel={() => navigate("/staff/seniors")} />
         </Group>
       </form>
     </div>

@@ -727,6 +727,9 @@ textarea[aria-invalid="true"] {
   .register .col-contacts {
     width: 5rem;
   }
+  :lang(zh-Hans) .register .col-contacts {
+    width: 6rem; /* "家属联系人" on one line: five characters and the cell's padding */
+  }
   .register .col-diet {
     width: 14.25rem;
   }
@@ -1069,4 +1072,10 @@ textarea[aria-invalid="true"] {
 /* Stock: the line that says what the last action did, above the table, 16px off it like the other stacked blocks */
 .stock-done {
   margin-bottom: var(--space-md);
+}
+
+/* Chinese in the form's side notes: a line breaks after a comma, not inside a word ("报平 / 安"). */
+:lang(zh-Hans) .form-section-text {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }

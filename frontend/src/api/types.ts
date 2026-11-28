@@ -498,6 +498,8 @@ export interface SeniorListOut extends SeniorOut {
 
 /** The staff view of one senior. Reading it is audited. */
 export interface SeniorDetailOut extends SeniorOut {
+  /** Always sent by the server (only the detail carries it). Optional here so a test's fixture may leave it out: "en". */
+  language?: Language;
   contacts: ContactOut[];
 }
 
@@ -512,6 +514,7 @@ export interface CreateSeniorIn {
   checkin_start: string; // "07:00"
   checkin_end: string;
   diet_flags: DietFlag[];
+  language: Language;
   consent: boolean;
 }
 
@@ -525,6 +528,7 @@ export interface UpdateSeniorIn {
   y?: number | null;
   staff_notes?: string | null;
   care_note?: string | null;
+  language?: Language;
 }
 
 export interface ResetPinIn {
@@ -541,6 +545,7 @@ export interface CreateUserIn {
   name: string;
   email: string;
   password: string;
+  language: Language;
 }
 
 /** A pledge as staff see it, with the donor's name. */

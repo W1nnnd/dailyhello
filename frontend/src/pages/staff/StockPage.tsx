@@ -43,7 +43,7 @@ const EXPIRED: Look = { word: "Expired", tint: "state-centre", icon: IconAlert }
 const SOON: Look = { word: "Expires soon", tint: "state-family", icon: IconClock };
 
 function soonWords(lot: StockLotOut, today: string | null): string {
-  if (!today || !lot.expiry_date) return SOON.word;
+  if (!today || !lot.expiry_date) return SOON.word ?? "";
   const n = daysUntil(lot.expiry_date, today);
   if (n <= 0) return "Expires today";
   return `Expires in ${n} ${plural(n, "day", "days")}`;

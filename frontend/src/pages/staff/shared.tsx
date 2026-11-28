@@ -21,21 +21,21 @@ import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
 const screenT: Translate = (key, params) => translate(currentLang(), key, params);
 
 export interface Look {
-  word: string; // the English word; a look with a `key` is shown through the dictionary (the pages not yet converted read `word`)
-  key?: Key;
+  key?: Key; // the word, through the dictionary
+  word?: string; // a word the page wrote itself (the pages not yet converted): shown as it is, until it has a `key`
   tint: string; // a care-state class from base.css
   icon: () => ReactNode;
 }
 
 /** Today's check-in, as the board shows it. A missed check-in reads the same whatever the stage. */
 export const CHECKIN_LOOK: Record<DayState, Look> = {
-  CHECKED_IN: { word: "Checked in", key: "family.state.checked_in", tint: "state-ok", icon: IconCheck },
-  NOT_YET: { word: "Window not open", key: "staff.state.window_not_open", tint: "state-waiting", icon: IconClock },
-  WAITING: { word: "Not yet", key: "family.state.not_yet", tint: "state-waiting", icon: IconClock },
-  FAMILY_ALERTED: { word: "No check-in", key: "staff.state.no_checkin", tint: "state-family", icon: IconPhone },
-  CENTRE_ALERTED: { word: "No check-in", key: "staff.state.no_checkin", tint: "state-centre", icon: IconAlert },
-  CLOSED: { word: "Case closed", key: "staff.state.case_closed", tint: "state-away", icon: IconSettled },
-  AWAY: { word: "Away", key: "family.state.away", tint: "state-away", icon: IconAway },
+  CHECKED_IN: { key: "family.state.checked_in", tint: "state-ok", icon: IconCheck },
+  NOT_YET: { key: "staff.state.window_not_open", tint: "state-waiting", icon: IconClock },
+  WAITING: { key: "family.state.not_yet", tint: "state-waiting", icon: IconClock },
+  FAMILY_ALERTED: { key: "staff.state.no_checkin", tint: "state-family", icon: IconPhone },
+  CENTRE_ALERTED: { key: "staff.state.no_checkin", tint: "state-centre", icon: IconAlert },
+  CLOSED: { key: "staff.state.case_closed", tint: "state-away", icon: IconSettled },
+  AWAY: { key: "family.state.away", tint: "state-away", icon: IconAway },
 };
 
 /** A status chip: tint, icon and word together, so colour is never the only signal. */
@@ -76,11 +76,11 @@ export function closedWords(outcome: Outcome | null, t: Translate = screenT): st
 }
 
 export const TASK_LOOK: Record<TaskStatus, Look> = {
-  open: { word: "Open", tint: "state-waiting", icon: IconClock },
-  assigned: { word: "Assigned", tint: "state-waiting", icon: IconPerson },
-  done: { word: "Done", tint: "state-ok", icon: IconCheck },
-  failed: { word: "Not done", tint: "state-centre", icon: IconAlert },
-  cancelled: { word: "Cancelled", tint: "state-away", icon: IconClose },
+  open: { key: "staff.task.open", tint: "state-waiting", icon: IconClock },
+  assigned: { key: "staff.task.assigned", tint: "state-waiting", icon: IconPerson },
+  done: { key: "staff.task.done", tint: "state-ok", icon: IconCheck },
+  failed: { key: "staff.task.failed", tint: "state-centre", icon: IconAlert },
+  cancelled: { key: "staff.task.cancelled", tint: "state-away", icon: IconClose },
 };
 
 /** "+6580000002" → "+65 8000 0002". */
@@ -98,32 +98,41 @@ export function timeOn(iso: string, day: string | null, lang: Lang = "en"): stri
 }
 
 /** "12:00 to 13:00" on `today`; "1 Dec 10:15 to 3 Dec 18:00" otherwise. */
-export function formatWindow(start: string | null, end: string | null, today: string | null): string {
-  if (!start && !end) return "Any time";
-  if (!start) return `By ${timeOn(end!, today)}`;
-  if (!end) return `From ${timeOn(start, today)}`;
+export function formatWindow(
+  start: string | null,
+  end: string | null,
+  today: string | null,
+  t: Translate = screenT,
+  lang: Lang = currentLang(),
+): string {
+  const span = (from: string, to: string) => t("common.time_span", { from, to });
+  if (!start && !end) return t("staff.window.any_time");
+  if (!start) return t("staff.window.by", { time: timeOn(end!, today, lang) });
+  if (!end) return t("staff.window.from", { time: timeOn(start, today, lang) });
   if (sgtDate(start) === sgtDate(end)) {
     const day = sgtDate(start);
-    const times = `${formatSgtTime(start)} to ${formatSgtTime(end)}`;
-    return day === today ? times : `${timeOn(start, null)} to ${formatSgtTime(end)}`;
+    return day === today
+      ? span(formatSgtTime(start), formatSgtTime(end))
+      : span(timeOn(start, null, lang), formatSgtTime(end));
   }
-  return `${timeOn(start, null)}${NBSP}to ${timeOn(end, null)}`; // breaks only after "to"
+  return t("staff.window.across_days", { from: timeOn(start, null, lang), to: timeOn(end, null, lang) }); // breaks only after "to"
 }
 
 export function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** The four diet notes, in the words staff and volunteers read. */
-export const DIET_WORDS: [DietFlag, string][] = [
-  ["soft", "Soft food"],
-  ["less_oil_salt", "Less oil and salt"],
-  ["no_beef", "No beef"],
-  ["no_pork", "No pork"],
+/** The four diet notes, in the words staff and volunteers read, as dictionary keys. */
+export const DIET_WORDS: [DietFlag, Key][] = [
+  ["soft", "common.diet.flag_soft"],
+  ["less_oil_salt", "common.diet.flag_less_oil_salt"],
+  ["no_beef", "common.diet.flag_no_beef"],
+  ["no_pork", "common.diet.flag_no_pork"],
 ];
 
-export function dietWord(flag: DietFlag): string {
-  return DIET_WORDS.find(([f]) => f === flag)?.[1] ?? flag;
+export function dietWord(flag: DietFlag, t: Translate = screenT): string {
+  const key = DIET_WORDS.find(([f]) => f === flag)?.[1];
+  return key ? t(key) : flag;
 }
 
 /** "07:00:00" → "07:00". */
@@ -132,19 +141,20 @@ export function clockOf(time: string): string {
 }
 
 /** A senior's daily check-in window: "07:00 to 10:00". */
-export function checkinWindow(start: string, end: string): string {
-  return `${clockOf(start)} to ${clockOf(end)}`;
+export function checkinWindow(start: string, end: string, t: Translate = screenT): string {
+  return t("common.time_span", { from: clockOf(start), to: clockOf(end) });
 }
 
 /** A failed load, said in words, with a way to try again. */
 export function LoadFailed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="staff-stack">
       <p className="alert" role="alert">
-        We cannot load {what}. {errorText(error)}
+        {t("staff.load_failed", { what, error: errorText(error, t) })}
       </p>
       <button type="button" className="btn btn-secondary staff-retry" onClick={onRetry}>
-        Try again
+        {t("common.try_again")}
       </button>
     </div>
   );

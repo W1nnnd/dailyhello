@@ -12,6 +12,7 @@ import type {
   ContactIn,
   ContactOut,
   CreateUserIn,
+  Language,
   Mood,
   SeniorDetailOut,
   SeniorOut,
@@ -24,6 +25,7 @@ import type {
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { errorText } from "../../components/ErrorMessage";
 import { IconBack, IconCheck, IconPlus } from "../../components/icons";
+import { Key, LANGS, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";
 import EnrolSenior from "./EnrolSenior";
 import { Audience, Field, FieldErrors, FormButtons, placeErrors } from "./forms";
@@ -33,6 +35,7 @@ import {
   DietFields,
   FIELD_CODES,
   FIELD_WORDS,
+  LanguageField,
   NoteFields,
   SeniorDraft,
   WindowFields,
@@ -50,7 +53,7 @@ export default function SeniorPage() {
   return <SeniorRecord key={id} id={Number(id)} />;
 }
 
-function draftOf(s: SeniorOut): SeniorDraft {
+function draftOf(s: SeniorDetailOut): SeniorDraft {
   return {
     name: s.name,
     phone: s.phone,
@@ -61,6 +64,7 @@ function draftOf(s: SeniorOut): SeniorDraft {
     checkin_start: clockOf(s.checkin_start),
     checkin_end: clockOf(s.checkin_end),
     diet_flags: s.diet_flags,
+    language: s.language ?? "en",
     care_note: s.care_note ?? "",
     staff_notes: s.staff_notes ?? "",
     consent: true,
@@ -68,6 +72,7 @@ function draftOf(s: SeniorOut): SeniorDraft {
 }
 
 function SeniorRecord({ id }: { id: number }) {
+  const { t } = useI18n();
   const location = useLocation();
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
   const [senior, setSenior] = useState<SeniorDetailOut | null>(null);
@@ -110,8 +115,9 @@ function SeniorRecord({ id }: { id: number }) {
     return () => window.removeEventListener(DEMO_CLOCK_EVENT, loadToday);
   }, [loadToday]);
 
-  function saved(next: SeniorOut) {
-    setSenior((s) => (s ? { ...next, contacts: s.contacts } : s));
+  // The update's answer does not carry the language: what was sent is the saved value.
+  function saved(next: SeniorOut, sent: UpdateSeniorIn) {
+    setSenior((s) => (s ? { ...next, language: sent.language ?? s.language, contacts: s.contacts } : s));
     setEditing(null);
   }
 
@@ -119,8 +125,8 @@ function SeniorRecord({ id }: { id: number }) {
     return (
       <div className="staff-page">
         <BackLink />
-        <h1>Senior record</h1>
-        <LoadFailed what="this record" error={loadError} onRetry={fetchRecord} />
+        <h1>{t("staff.record.title")}</h1>
+        <LoadFailed what={t("staff.what.record")} error={loadError} onRetry={fetchRecord} />
       </div>
     );
   }
@@ -128,9 +134,9 @@ function SeniorRecord({ id }: { id: number }) {
     return (
       <div className="staff-page">
         <BackLink />
-        <h1>Senior record</h1>
+        <h1>{t("staff.record.title")}</h1>
         <p className="loading" role="status">
-          Loading the record…
+          {t("staff.record.loading")}
         </p>
       </div>
     );
@@ -150,12 +156,12 @@ function SeniorRecord({ id }: { id: number }) {
             {look && today && (
               <Badge look={look}>
                 {today.state === "CHECKED_IN" && today.checked_in_at
-                  ? `Checked in ${formatSgtTime(today.checked_in_at)}`
-                  : look.word}
+                  ? t("staff.today.checked_in_at", { time: formatSgtTime(today.checked_in_at) })
+                  : undefined}
               </Badge>
             )}
           </div>
-          <p className="record-audit">Opening this record is noted in the activity log</p>
+          <p className="record-audit">{t("staff.record.audit")}</p>
         </div>
       </header>
       {notice && (
@@ -175,31 +181,44 @@ function SeniorRecord({ id }: { id: number }) {
       />
       <div className="record-grid">
         <div className="record-col">
-          <Card title="Contact and address" editing={editing === "contact"} onEdit={edit("contact")}>
+          <Card title={t("staff.record.contact_card")} editing={editing === "contact"} onEdit={edit("contact")}>
             {editing === "contact" ? (
               <EditForm
                 senior={senior}
                 onSaved={saved}
                 onCancel={done}
-                body={(d) => ({ address: d.address, x: coordinate(d.x), y: coordinate(d.y) })}
-                fields={(p) => <AddressFields {...p} />}
+                body={(d) => ({
+                  address: d.address,
+                  x: coordinate(d.x),
+                  y: coordinate(d.y),
+                  ...(d.language !== (senior.language ?? "en") ? { language: d.language } : {}), // only when it changed
+                })}
+                fields={(p) => (
+                  <>
+                    <AddressFields {...p} />
+                    <LanguageField value={p.draft.language} onChange={(language) => p.set({ language })} />
+                  </>
+                )}
               />
             ) : (
               <dl className="facts">
-                <Fact label="Phone">
+                <Fact label={t("staff.case.phone")}>
                   <span className="num phone">{formatPhone(senior.phone)}</span>
                 </Fact>
-                <Fact label="Address">{senior.address}</Fact>
-                <Fact label="Location">
+                <Fact label={t("staff.case.address")}>{senior.address}</Fact>
+                <Fact label={t("staff.record.location")}>
                   <span className="num">
                     {senior.x}, {senior.y}
                   </span>
-                  <span className="fact-note">SVY21, from OneMap</span>
+                  <span className="fact-note">{t("staff.record.location_note")}</span>
+                </Fact>
+                <Fact label={t("staff.language.title")}>
+                  <LanguageName code={senior.language ?? "en"} />
                 </Fact>
               </dl>
             )}
           </Card>
-          <Card title="Check-in time and diet notes" editing={editing === "care"} onEdit={edit("care")}>
+          <Card title={t("staff.record.care_card")} editing={editing === "care"} onEdit={edit("care")}>
             {editing === "care" ? (
               <EditForm
                 senior={senior}
@@ -215,26 +234,26 @@ function SeniorRecord({ id }: { id: number }) {
               />
             ) : (
               <dl className="facts">
-                <Fact label="Check-in time">
-                  <span className="num">{checkinWindow(senior.checkin_start, senior.checkin_end)}</span>
+                <Fact label={t("staff.field.checkin_time")}>
+                  <span className="num">{checkinWindow(senior.checkin_start, senior.checkin_end, t)}</span>
                 </Fact>
-                <Fact label="Diet notes">
+                <Fact label={t("staff.diet.title")}>
                   {senior.diet_flags.length ? (
                     <span className="chips">
                       {senior.diet_flags.map((f) => (
                         <span key={f} className="chip">
-                          {dietWord(f)}
+                          {dietWord(f, t)}
                         </span>
                       ))}
                     </span>
                   ) : (
-                    <span className="dash-word">None</span>
+                    <span className="dash-word">{t("common.none")}</span>
                   )}
                 </Fact>
               </dl>
             )}
           </Card>
-          <Card title="Notes" editing={editing === "notes"} onEdit={edit("notes")}>
+          <Card title={t("staff.notes.title")} editing={editing === "notes"} onEdit={edit("notes")}>
             {editing === "notes" ? (
               <EditForm
                 senior={senior}
@@ -245,8 +264,8 @@ function SeniorRecord({ id }: { id: number }) {
               />
             ) : (
               <div className="notes">
-                <Note title="Visit note for volunteers" who="volunteers" text={senior.care_note} />
-                <Note title="Staff notes" who="staff" text={senior.staff_notes} />
+                <Note title={t("staff.notes.visit")} who="volunteers" text={senior.care_note} />
+                <Note title={t("staff.notes.staff")} who="staff" text={senior.staff_notes} />
               </div>
             )}
           </Card>
@@ -272,10 +291,11 @@ function SeniorRecord({ id }: { id: number }) {
 }
 
 function BackLink() {
+  const { t } = useI18n();
   return (
     <Link to="/staff/seniors" className="back-link">
       <IconBack />
-      Back to seniors
+      {t("staff.enrol.back")}
     </Link>
   );
 }
@@ -289,14 +309,21 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** A language named in itself, whatever the page's language (so a reader of one can find the other). */
+function LanguageName({ code }: { code: Language }) {
+  const l = LANGS.find((x) => x.code === code);
+  return <span lang={l?.htmlLang}>{l?.name ?? code}</span>;
+}
+
 function Note({ title, who, text }: { title: string; who: "volunteers" | "staff"; text: string | null }) {
+  const { t } = useI18n();
   return (
     <div className="note">
       <div className="note-head">
         <h3>{title}</h3>
         <Audience who={who} />
       </div>
-      {text ? <p className="note-text">{text}</p> : <p className="dash-word">None yet</p>}
+      {text ? <p className="note-text">{text}</p> : <p className="dash-word">{t("staff.notes.none_yet")}</p>}
     </div>
   );
 }
@@ -309,12 +336,13 @@ function EditForm({
   onSaved,
   onCancel,
 }: {
-  senior: SeniorOut;
+  senior: SeniorDetailOut;
   body: (d: SeniorDraft) => UpdateSeniorIn;
   fields: (p: { draft: SeniorDraft; errors: FieldErrors; set: (c: Partial<SeniorDraft>) => void }) => ReactNode;
-  onSaved: (s: SeniorOut) => void;
+  onSaved: (s: SeniorOut, sent: UpdateSeniorIn) => void;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(() => draftOf(senior));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -331,9 +359,10 @@ function EditForm({
     setErrors({});
     setFormError(null);
     try {
-      onSaved(await postJson<SeniorOut>(`/api/seniors/${senior.id}`, body(draft), "PATCH"));
+      const sent = body(draft);
+      onSaved(await postJson<SeniorOut>(`/api/seniors/${senior.id}`, sent, "PATCH"), sent);
     } catch (err) {
-      const placed = placeErrors(err, FIELD_WORDS, FIELD_CODES);
+      const placed = placeErrors(err, t, FIELD_WORDS, FIELD_CODES);
       setErrors(placed.fields);
       setFormError(placed.rest);
       setSaving(false);
@@ -348,15 +377,15 @@ function EditForm({
           {formError}
         </p>
       )}
-      <FormButtons save="Save" saving={saving} savingWord="Saving…" onCancel={onCancel} />
+      <FormButtons save={t("common.save")} saving={saving} savingWord={t("common.saving")} onCancel={onCancel} />
     </form>
   );
 }
 
-const MOODS: [Mood, string][] = [
-  ["good", "Good"],
-  ["okay", "Okay"],
-  ["not_good", "Not good"],
+const MOODS: [Mood, Key][] = [
+  ["good", "staff.record.mood.good"],
+  ["okay", "staff.record.mood.okay"],
+  ["not_good", "staff.record.mood.not_good"],
 ];
 
 /** Today's check-in, and recording it on the senior's behalf with an optional mood. */
@@ -373,6 +402,7 @@ function TodayCard({
   quiet: boolean; // another card is being edited: its Save is the screen's one primary button
   onRecorded: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [mood, setMood] = useState<Mood | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -388,28 +418,28 @@ function TodayCard({
       await postJson(`/api/seniors/${seniorId}/checkins`, body);
       await onRecorded();
     } catch (err) {
-      setError(`We could not record the check-in for ${name}. ${errorText(err)}`);
+      setError(t("staff.today.record_failed", { name, error: errorText(err, t) }));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Card title="Today" className="today-card">
+    <Card title={t("shell.nav.today")} className="today-card">
       {checkedIn ? (
         <p className="today-done">
           <span className="today-done-icon">
             <IconCheck />
           </span>
-          {today?.checked_in_at ? `Checked in ${formatSgtTime(today.checked_in_at)}` : "Checked in"}
+          {today?.checked_in_at ? t("staff.today.checked_in_at", { time: formatSgtTime(today.checked_in_at) }) : t("family.state.checked_in")}
         </p>
       ) : (
         <form className="card-form" onSubmit={record} noValidate>
-          <p className="card-text">For when they call the centre, or staff see them in person</p>
+          <p className="card-text">{t("staff.record.today_text")}</p>
           <fieldset className="choice-group">
-            <legend>How are they? (optional)</legend>
+            <legend>{t("staff.record.how_are_they")}</legend>
             <div className="moods">
-              {MOODS.map(([value, word]) => (
+              {MOODS.map(([value, key]) => (
                 <label key={value} className="segment">
                   <input
                     type="radio"
@@ -418,7 +448,7 @@ function TodayCard({
                     checked={mood === value}
                     onChange={() => setMood(value)}
                   />
-                  {word}
+                  {t(key)}
                 </label>
               ))}
             </div>
@@ -430,7 +460,7 @@ function TodayCard({
           )}
           <div className="form-buttons">
             <button type="submit" className={quiet ? "btn btn-secondary" : "btn btn-primary"} disabled={saving}>
-              {saving ? "Recording…" : "Record check-in"}
+              {t(saving ? "staff.record.recording" : "staff.case.record_checkin")}
             </button>
           </div>
         </form>
@@ -439,18 +469,17 @@ function TodayCard({
   );
 }
 
-const PLACE_WORD: Record<1 | 2, string> = { 1: "first", 2: "second" };
+const PLACE_WORD: Record<1 | 2, Key> = { 1: "staff.contact.will_be_first", 2: "staff.contact.will_be_second" };
 type Mode = "existing" | "new";
 
-const NEW_WORDS: Record<string, string> = {
-  name: "Enter their name",
-  email: "Enter an email address, such as name@domain.sg",
-  password: "Use at least 8 characters",
+const NEW_WORDS: Record<string, Key> = {
+  name: "staff.err.name",
+  email: "staff.err.email",
+  password: "staff.err.password",
 };
-const NEW_CODES: Record<string, [string, string]> = {
-  email_taken: ["email", "An account with this email already exists"],
+const NEW_CODES: Record<string, [string, Key]> = {
+  email_taken: ["email", "staff.err.email_taken"],
 };
-const CONFLICT = "This person is already a contact, or that place is taken";
 
 /** Who is told, in which order; and adding a contact, registered already or new. */
 function ContactsCard({
@@ -466,31 +495,32 @@ function ContactsCard({
   onClose: () => void;
   onAdded: (c: ContactOut) => void;
 }) {
+  const { t } = useI18n();
   const taken = senior.contacts.map((c) => c.priority);
   const free = ([1, 2] as const).filter((p) => !taken.includes(p));
   return (
-    <Card title="Family contacts" editing={open}>
+    <Card title={t("staff.contacts.title")} editing={open}>
       {senior.contacts.length > 0 ? (
         <ol className="contacts">
           {senior.contacts.map((c) => (
             <li key={c.family_id}>
               <span className="contact-name">{c.family_name}</span>
-              <span className="contact-place">{c.priority === 1 ? "First contact" : "Second contact"}</span>
+              <span className="contact-place">{t(c.priority === 1 ? "staff.case.first_contact" : "staff.case.second_contact")}</span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="dash-word">No family contact yet. The centre is alerted straight away when they miss a check-in</p>
+        <p className="dash-word">{t("staff.record.no_contacts")}</p>
       )}
       {free.length === 0 ? (
-        <p className="card-text">Two contacts is the most a senior can have</p>
+        <p className="card-text">{t("staff.record.contacts_full")}</p>
       ) : open ? (
         <AddContact senior={senior} free={free} onCancel={onClose} onAdded={onAdded} />
       ) : (
         <div className="form-buttons">
           <button type="button" className="btn btn-secondary" onClick={onOpen}>
             <IconPlus />
-            Add a family contact
+            {t("staff.record.add_contact")}
           </button>
         </div>
       )}
@@ -509,11 +539,12 @@ function AddContact({
   onCancel: () => void;
   onAdded: (c: ContactOut) => void;
 }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<Mode>("existing");
   const [family, setFamily] = useState<StaffUserOut[] | null>(null);
   const [choice, setChoice] = useState("");
   const [place, setPlace] = useState<1 | 2>(free[0]);
-  const [person, setPerson] = useState({ name: "", email: "", password: "" });
+  const [person, setPerson] = useState({ name: "", email: "", password: "", language: "en" as Language });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -535,7 +566,7 @@ function AddContact({
       onAdded(await postJson<ContactOut>(`/api/seniors/${senior.id}/contacts`, body));
       return true;
     } catch (err) {
-      setFormError(err instanceof ApiError && err.status === 409 ? CONFLICT : errorText(err));
+      setFormError(err instanceof ApiError && err.status === 409 ? t("staff.err.contact_conflict") : errorText(err, t));
       return false;
     }
   }
@@ -545,7 +576,7 @@ function AddContact({
     setErrors({});
     setFormError(null);
     if (mode === "existing") {
-      if (!choice) return setErrors({ choice: "Choose a family member" });
+      if (!choice) return setErrors({ choice: t("staff.err.choose_family") });
       setSaving(true);
       await link(Number(choice));
       setSaving(false);
@@ -557,7 +588,7 @@ function AddContact({
       const body: CreateUserIn = { role: "family", ...person };
       created = await postJson<UserOut>("/api/users", body);
     } catch (err) {
-      const placed = placeErrors(err, NEW_WORDS, NEW_CODES);
+      const placed = placeErrors(err, t, NEW_WORDS, NEW_CODES);
       setErrors(placed.fields);
       setFormError(placed.rest);
       setSaving(false);
@@ -573,28 +604,28 @@ function AddContact({
   }
 
   return (
-    <form className="card-form add-contact" onSubmit={submit} noValidate aria-label="Add a family contact">
+    <form className="card-form add-contact" onSubmit={submit} noValidate aria-label={t("staff.record.add_contact")}>
       <fieldset className="choice-group">
-        <legend>Who</legend>
+        <legend>{t("staff.contact.who")}</legend>
         <div className="segmented">
           {(
             [
-              ["existing", "Already registered"],
-              ["new", "New family member"],
-            ] as [Mode, string][]
-          ).map(([value, word]) => (
+              ["existing", "staff.contact.existing"],
+              ["new", "staff.contact.new"],
+            ] as [Mode, Key][]
+          ).map(([value, key]) => (
             <label key={value} className="segment">
               <input type="radio" name={modeName} checked={mode === value} onChange={() => setMode(value)} />
-              {word}
+              {t(key)}
             </label>
           ))}
         </div>
       </fieldset>
       {mode === "existing" ? (
-        <Field label="Family member" error={errors.choice}>
+        <Field label={t("staff.contact.member")} error={errors.choice}>
           {(p) => (
             <select {...p} value={choice} onChange={(e) => setChoice(e.target.value)} disabled={family === null}>
-              <option value="">{family === null ? "Loading…" : "Choose"}</option>
+              <option value="">{t(family === null ? "common.loading" : "staff.contact.choose")}</option>
               {offered.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -605,12 +636,12 @@ function AddContact({
         </Field>
       ) : (
         <>
-          <Field label="Name" error={errors.name}>
+          <Field label={t("staff.field.name")} error={errors.name}>
             {(p) => (
               <input {...p} autoComplete="off" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
             )}
           </Field>
-          <Field label="Email" error={errors.email}>
+          <Field label={t("auth.email")} error={errors.email}>
             {(p) => (
               <input
                 {...p}
@@ -621,7 +652,7 @@ function AddContact({
               />
             )}
           </Field>
-          <Field label="Password to give them" hint="At least 8 characters. They sign in with their email and this" error={errors.password}>
+          <Field label={t("staff.contact.password")} hint={t("staff.contact.password_hint")} error={errors.password}>
             {(p) => (
               <input
                 {...p}
@@ -632,29 +663,30 @@ function AddContact({
               />
             )}
           </Field>
+          <LanguageField value={person.language} onChange={(language) => setPerson({ ...person, language })} />
         </>
       )}
       {free.length === 2 ? (
         <fieldset className="choice-group">
-          <legend>Place</legend>
+          <legend>{t("staff.contact.place")}</legend>
           <div className="segmented">
             {free.map((p) => (
               <label key={p} className="segment">
                 <input type="radio" name={placeName} checked={place === p} onChange={() => setPlace(p)} />
-                {p === 1 ? "First contact" : "Second contact"}
+                {t(p === 1 ? "staff.case.first_contact" : "staff.case.second_contact")}
               </label>
             ))}
           </div>
         </fieldset>
       ) : (
-        <p className="card-text">They will be the {PLACE_WORD[free[0]]} contact</p>
+        <p className="card-text">{t(PLACE_WORD[free[0]])}</p>
       )}
       {formError && (
         <p className="alert" role="alert">
           {formError}
         </p>
       )}
-      <FormButtons save="Add contact" saving={saving} savingWord="Adding…" onCancel={onCancel} />
+      <FormButtons save={t("staff.contact.add")} saving={saving} savingWord={t("staff.contact.adding")} onCancel={onCancel} />
     </form>
   );
 }
@@ -671,6 +703,7 @@ function PinCard({
   onOpen: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [pin, setPin] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -687,7 +720,7 @@ function PinCard({
 
   function next(e: FormEvent) {
     e.preventDefault();
-    if (!/^\d{6}$/.test(pin)) return setError("Enter exactly 6 digits");
+    if (!/^\d{6}$/.test(pin)) return setError(t("staff.err.pin"));
     setError(null);
     setConfirming(true);
   }
@@ -702,7 +735,7 @@ function PinCard({
       setChanged(true);
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err, t));
     } finally {
       setSaving(false);
     }
@@ -717,14 +750,14 @@ function PinCard({
             <span className="today-done-icon">
               <IconCheck />
             </span>
-            PIN changed. Tell them the new one
+            {t("staff.pin.changed")}
           </p>
         ) : (
-          <p className="card-text">For when they forget it, or it is locked after five wrong tries</p>
+          <p className="card-text">{t("staff.pin.text")}</p>
         )}
         <div className="form-buttons">
           <button type="button" className="btn btn-secondary" onClick={start}>
-            Reset PIN
+            {t("staff.pin.reset")}
           </button>
         </div>
       </>
@@ -732,7 +765,7 @@ function PinCard({
   } else if (!confirming) {
     body = (
       <form className="card-form" onSubmit={next} noValidate>
-        <Field label="New PIN" hint="6 digits" error={error ?? undefined}>
+        <Field label={t("staff.pin.new")} hint={t("staff.pin.new_hint")} error={error ?? undefined}>
           {(p) => (
             <input
               {...p}
@@ -746,17 +779,17 @@ function PinCard({
             />
           )}
         </Field>
-        <FormButtons save="Continue" saving={false} savingWord="" onCancel={onClose} />
+        <FormButtons save={t("common.continue")} saving={false} savingWord="" onCancel={onClose} />
       </form>
     );
   } else {
     body = (
       <div className="card-form">
         <p className="confirm-text" role="alert">
-          This replaces the PIN they use now
+          {t("staff.pin.replaces")}
         </p>
         <p className="card-text">
-          The new PIN is <span className="num pin-show">{pin}</span>
+          {t("staff.pin.new_is")} <span className="num pin-show">{pin}</span>
         </p>
         {error && (
           <p className="alert" role="alert">
@@ -765,17 +798,17 @@ function PinCard({
         )}
         <div className="form-buttons">
           <button type="button" className="btn btn-primary" disabled={saving} onClick={replace}>
-            {saving ? "Replacing…" : "Replace PIN"}
+            {t(saving ? "staff.pin.replacing" : "staff.pin.replace")}
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>
-            Back
+            {t("common.back")}
           </button>
         </div>
       </div>
     );
   }
   return (
-    <Card title="PIN" editing={open}>
+    <Card title={t("auth.pin")} editing={open}>
       {body}
     </Card>
   );
