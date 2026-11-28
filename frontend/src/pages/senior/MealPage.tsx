@@ -3,7 +3,8 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { DishTag, MealIn, MealKind, MealOptionsOut, MealOrderOut, StallOut } from "../../api/types";
-import Keep from "../../components/Keep";
+import Keep, { Words } from "../../components/Keep";
+import { Bowl, PageBand } from "../../components/pictures";
 import { Key, localName, Translate, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";
 import { ConfirmWarnings, DishWarnings } from "./DietWarnings";
@@ -239,16 +240,19 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
         {stall.dishes.length === 0 ? (
           <p className="empty">{t("senior.meal.no_dishes")}</p>
         ) : (
-          <ul className="pick-list" aria-label={t("senior.meal.dish_list")}>
+          // The stall's dishes in one card: the name, then its diet marks under it in one column; the price in its own
+          // column at the right, in tabular figures, so the prices line up digit for digit.
+          <ul className="pick-list pick-card" aria-label={t("senior.meal.dish_list")}>
             {stall.dishes.map((d) => (
               <li key={d.id}>
-                <button type="button" className="pick-row" onClick={() => go({ dish: d.id })}>
+                <button type="button" className="pick-row dish-row" onClick={() => go({ dish: d.id })}>
                   <span className="pick-text">
                     <span className="pick-title">{localName(lang, d.name, d.name_zh)}</span>
                     <Tags tags={d.tags} />
                     <DishWarnings codes={d.diet_warnings} />
                   </span>
                   <span className="pick-price num">{money(d.price_cents)}</span>
+                  <IconNext />
                 </button>
               </li>
             ))}
@@ -304,10 +308,18 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
         <IconBack />
         {t("common.back")}
       </button>
-      <header className="senior-head">
-        <h1>{t("senior.order_meal", { meal: mealLower })}</h1>
-        {options && <p className="credit">{t("senior.meal.credit", { amount: money(options.credit_left_cents) })}</p>}
-      </header>
+      <PageBand
+        tone="meal"
+        title={t("senior.order_meal", { meal: mealLower })}
+        lead={
+          options && (
+            <span className="band-figure">
+              <Words text={t("senior.meal.credit", { amount: money(options.credit_left_cents) })} />
+            </span>
+          )
+        }
+        picture={<Bowl />}
+      />
       {step}
     </SeniorPage>
   );

@@ -6,7 +6,7 @@ const KEYS = [38, 48, 58].flatMap((x) => [56, 66, 76].map((y) => [x, y]));
 
 export function Telephone({ className }: PictureProps) {
   return (
-    <Spot className={className}>
+    <Spot name="telephone" className={className}>
       <rect x="18" y="46" width="60" height="40" rx="6" fill="var(--color-tint-peach)" />
       {KEYS.map(([x, y]) => (
         <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" fill="var(--color-charcoal)" stroke="none" />

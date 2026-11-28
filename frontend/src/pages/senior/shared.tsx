@@ -1,10 +1,13 @@
-// Pieces the three senior pages share: the centre's clock, money and meal words, the icons and the page frame.
+// Pieces the senior pages share: the centre's clock, money and meal words, the icons, the page frame and the home's
+// tiles and check mark.
 import { ReactNode, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { apiFetch } from "../../api/client";
 import type { DemoClockOut, MealKind } from "../../api/types";
+import { IconNext } from "../../components/icons";
 import type { Key, Translate } from "../../i18n";
-import { sgtHour } from "../../utils/time";
+import { sgtHour, sgtTimeOfDay, TimeOfDay } from "../../utils/time";
 
 /** "$4.00": Singapore dollars with two decimals. */
 export function money(cents: number): string {
@@ -54,6 +57,17 @@ export function greetingFor(clock: CentreClock | null, name: string, t: Translat
   return t("senior.greeting.evening", { name });
 }
 
+/** The time of day on the centre's clock, for the home's band and its scene: the same clock as the greeting. If the
+ *  centre's clock cannot be read, the device's (the greeting then says "Hello", which fits any time). */
+export function timeOfDayFor(clock: CentreClock | null): TimeOfDay {
+  return sgtTimeOfDay(new Date(clock ? clock.now() : Date.now()).toISOString());
+}
+
+/** Whether a move that answers an action may play: not when the reader has asked the device for less motion. */
+export function motionAllowed(): boolean {
+  return !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
 /**
  * One rule for every senior step: when a step opens, the focus moves to its heading (or, after the last step, to the
  * outcome), so a screen reader reads where the senior is. `stepKey` names the step; the element with `targetId` is
@@ -76,5 +90,60 @@ export function SeniorPage({ children }: { children: ReactNode }) {
   return <div className="senior-page">{children}</div>;
 }
 
+/** A service, by the tint and picture it has wherever it appears (docs/design-system.md, "Warmth and pictures"). */
+export type Service = "meal" | "goods" | "away";
+
+interface ServiceTileProps {
+  to: string;
+  service: Service;
+  /** The service's picture from components/pictures (Bowl, ProvisionBag, Suitcase). */
+  picture: ReactNode;
+  /** Its words: the link's whole name. */
+  children: ReactNode;
+}
+
+/** One of the senior's choices on the home: a large tile in its service's tint, with the service's picture, its words
+ *  and a chevron. A link named by its words alone: the picture and the chevron are hidden from a screen reader. */
+export function ServiceTile({ to, service, picture, children }: ServiceTileProps) {
+  return (
+    <Link to={to} className={`service-tile service-tile-${service}`}>
+      {picture}
+      <span className="service-tile-words">{children}</span>
+      <IconNext />
+    </Link>
+  );
+}
+
+/** The tick of a check-in, beside "You checked in at 08:31": a green disc and a white tick, drawn once on the band when
+ *  the senior has just checked in (senior.css). The words carry the meaning; the mark is hidden. */
+export function CheckMark() {
+  return (
+    <svg className="check-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="20" cy="20" r="20" fill="var(--state-ok-ink)" />
+      <path
+        className="check-mark-tick"
+        d="M11.5 20.5l6 6L29 14"
+        pathLength={1}
+        fill="none"
+        stroke="var(--color-canvas)"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 // The icons live in components/icons.tsx, shared with the family, volunteer and donor pages.
-export { IconBack, IconBowl, IconBox, IconCheck, IconClock, IconMinus, IconNext, IconPerson, IconPlus } from "../../components/icons";
+export {
+  IconBack,
+  IconBowl,
+  IconBox,
+  IconCheck,
+  IconClock,
+  IconMinus,
+  IconNext,
+  IconPerson,
+  IconPlus,
+  IconSunrise,
+} from "../../components/icons";

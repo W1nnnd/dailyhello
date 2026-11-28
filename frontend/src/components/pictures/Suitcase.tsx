@@ -3,7 +3,7 @@ import { PictureProps, Spot } from "./base";
 
 export function Suitcase({ className }: PictureProps) {
   return (
-    <Spot className={className}>
+    <Spot name="suitcase" className={className}>
       <path d="M38 32v-8a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v8" />
       <rect x="26" y="80" width="8" height="6" rx="2" fill={"var(--color-charcoal)"} />
       <rect x="62" y="80" width="8" height="6" rx="2" fill={"var(--color-charcoal)"} />

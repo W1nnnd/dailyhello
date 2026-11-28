@@ -65,7 +65,7 @@ test("an alert at the senior scale reaches the 7:1 of senior text on its own gro
   expect(contrast(plain.color, plain.background)).toBeGreaterThanOrEqual(4.5);
 });
 
-test("a senior's field error reaches 7:1 on white and on the cream ground", () => {
+test("a senior's field error reaches 7:1 on white and on the page's ground", () => {
   expect(contrast("var(--error-ink-senior)", "var(--color-canvas)")).toBeGreaterThanOrEqual(7);
   expect(contrast("var(--error-ink-senior)", "var(--color-ground)")).toBeGreaterThanOrEqual(7);
 });

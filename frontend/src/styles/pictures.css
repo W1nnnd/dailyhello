@@ -69,10 +69,12 @@
   color: var(--text-secondary); /* slate is 5.3:1 or more on every band tint; charcoal, at the senior scale, 9.5:1 or more */
   text-wrap: pretty;
 }
-/* Chinese: a lead breaks at a punctuation mark or a space, not inside a word, wherever a clause fits its line. */
+/* Chinese: a lead breaks at a punctuation mark, a space or between two words (a page marks those with Words, in
+   components/Keep.tsx), never inside a word, and its lines are balanced, so none ends with one character alone. */
 :lang(zh-Hans) .page-band-lead {
   word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* A status line or one action: under the words, beside the picture. */
 .page-band-extra {

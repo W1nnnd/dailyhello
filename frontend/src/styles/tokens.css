@@ -51,9 +51,11 @@
   --color-error: #e03131;
 
   /* Grounds (docs/design-system.md, "Warmth and pictures"): what a page lies on. Cards and the top bar stay
-     canvas white on it. Text on a ground is ink, charcoal or slate; steel and link-blue fall under 4.5:1 there. */
-  --color-ground: var(--color-tint-cream); /* signed-out, senior, family, volunteer and donor pages */
-  --color-ground-staff: var(--color-surface); /* staff pages: quiet grey */
+     canvas white on it. Text on a ground is ink, charcoal or slate; steel and link-blue fall under 4.5:1 there.
+     One ground for the whole app, a low-chroma stone (taste skill pass, 2026-11-28): warmth comes from the bands, the
+     pictures and the sky, never from the page. */
+  --color-ground: var(--color-surface); /* signed-out, senior, family, volunteer and donor pages */
+  --color-ground-staff: var(--color-surface); /* staff pages */
   /* A service's own tint, the same wherever the service appears: its tile, its band, its picture's ground */
   --service-meal-bg: var(--color-tint-peach); /* meals */
   --service-goods-bg: var(--color-tint-mint); /* donated goods */
@@ -74,7 +76,7 @@
   --state-family-ink: var(--color-brand-orange-deep); /* 7.70:1 */
   --state-centre-bg: var(--color-tint-rose); /* centre alerted, overdue, failed, expired */
   --state-centre-ink: #b02525; /* error darkened: 5.43:1 on rose */
-  --error-ink-senior: #851b1b; /* an error at the senior scale: 7.9:1 on the rose alert, 9.7:1 on white, 8.9:1 on cream */
+  --error-ink-senior: #851b1b; /* an error at the senior scale: 7.9:1 on the rose alert, 9.7:1 on white, 8.9:1 on the ground */
   --state-away-bg: var(--color-tint-gray); /* away, cancelled, closed */
   --state-away-ink: var(--color-slate); /* 5.87:1 */
   --state-urgent-bg: var(--color-tint-yellow-bold); /* the one most urgent banner on a screen */
@@ -187,7 +189,7 @@
   --text-small: var(--font-size-senior-small);
   --lh-small: 1.45;
   --text-button: var(--font-size-senior-body);
-  --text-secondary: var(--color-charcoal); /* rule 1: 7:1 or more for senior text; 12.3:1 on white, 11.2:1 on the cream ground, 9.5:1 or more on a band's tint */
+  --text-secondary: var(--color-charcoal); /* rule 1: 7:1 or more for senior text; 12.3:1 on white, 11.3:1 on the ground, 9.5:1 or more on a band's tint */
   --weight-button: var(--font-weight-button-senior);
   --control-height: var(--control-height-large);
   --button-height: var(--control-height-large);

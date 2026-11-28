@@ -1,7 +1,25 @@
 import { render, screen } from "@testing-library/react";
 
 import { BrandMark } from "../Brand";
-import { BlockSunrise, Bowl, Door, PageBand, ProvisionBag, Suitcase, Telephone } from ".";
+import {
+  BlockSunrise,
+  Bowl,
+  CannedFood,
+  Carton,
+  CategoryPicture,
+  DiaperPack,
+  Door,
+  Fan,
+  Kettle,
+  MilkTin,
+  OilBottle,
+  PageBand,
+  ProvisionBag,
+  RiceSack,
+  Suitcase,
+  Telephone,
+  WipesPack,
+} from ".";
 
 const PICTURES = {
   "BlockSunrise in the morning": <BlockSunrise time="morning" className="sized" />,
@@ -12,6 +30,15 @@ const PICTURES = {
   Suitcase: <Suitcase className="sized" />,
   Door: <Door className="sized" />,
   Telephone: <Telephone className="sized" />,
+  RiceSack: <RiceSack className="sized" />,
+  OilBottle: <OilBottle className="sized" />,
+  CannedFood: <CannedFood className="sized" />,
+  MilkTin: <MilkTin className="sized" />,
+  DiaperPack: <DiaperPack className="sized" />,
+  WipesPack: <WipesPack className="sized" />,
+  Fan: <Fan className="sized" />,
+  Kettle: <Kettle className="sized" />,
+  Carton: <Carton className="sized" />,
 };
 
 test.each(Object.entries(PICTURES))("every picture is hidden from assistive technology: %s", (_name, picture) => {
@@ -118,4 +145,43 @@ test("the telephone's keys sit on an even, square grid", () => {
   expect(keys).toHaveLength(9);
   expect(steps("cx")).toEqual([10, 10]);
   expect(steps("cy")).toEqual([10, 10]);
+});
+
+// --- Task 9: a picture per item category, for the senior's goods rows and the donor's (Task 10) -----------------
+
+test("each item category has its own picture, and a code without one shows the plain box", () => {
+  const shown = (code: string) => {
+    const { container, unmount } = render(<CategoryPicture code={code} className="sized" />);
+    const svg = container.querySelector("svg")!;
+    const found = [svg.getAttribute("data-picture"), svg.getAttribute("aria-hidden"), svg.classList.contains("sized")];
+    unmount();
+    return found;
+  };
+  const codes = ["rice", "oil", "canned", "milk_powder", "adult_diapers", "wet_wipes", "fan", "kettle"];
+  expect(codes.map(shown)).toEqual(codes.map((code) => [code, "true", true]));
+  expect(shown("walking_frame")).toEqual(["box", "true", true]);
+  expect(shown("")).toEqual(["box", "true", true]);
+});
+
+test("no two category pictures are the same drawing", () => {
+  const codes = ["rice", "oil", "canned", "milk_powder", "adult_diapers", "wet_wipes", "fan", "kettle", "unknown"];
+  const drawings = codes.map((code) => {
+    const { container, unmount } = render(<CategoryPicture code={code} />);
+    const inner = container.querySelector("svg")!.innerHTML;
+    unmount();
+    return inner;
+  });
+  expect(new Set(drawings).size).toBe(codes.length);
+});
+
+test("the spot pictures of the services say which they are, for the pages' tests", () => {
+  const names = [<Bowl key="b" />, <ProvisionBag key="p" />, <Suitcase key="s" />, <Door key="d" />, <Telephone key="t" />].map(
+    (picture) => {
+      const { container, unmount } = render(picture);
+      const name = container.querySelector("svg")!.getAttribute("data-picture");
+      unmount();
+      return name;
+    },
+  );
+  expect(names).toEqual(["bowl", "provision-bag", "suitcase", "door", "telephone"]);
 });

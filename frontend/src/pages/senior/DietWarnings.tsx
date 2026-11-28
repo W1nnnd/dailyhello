@@ -2,6 +2,7 @@
 // never blocks an order: the confirm step repeats it and says the senior can still order the dish.
 import type { DietWarning } from "../../api/types";
 import { IconAlert } from "../../components/icons";
+import { Words } from "../../components/Keep";
 import { Key, useI18n } from "../../i18n";
 
 const WARNING_WORD: Record<DietWarning, Key> = {
@@ -23,7 +24,9 @@ function Lines({ codes, Item }: { codes: DietWarning[]; Item: "li" | "span" }) {
       {codes.map((c) => (
         <Item key={c} className="diet-warning" role={Item === "span" ? "listitem" : undefined}>
           <IconAlert />
-          {t(WARNING_WORD[c])}
+          <span>
+            <Words text={t(WARNING_WORD[c])} />
+          </span>
         </Item>
       ))}
     </>

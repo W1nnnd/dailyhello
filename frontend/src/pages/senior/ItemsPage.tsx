@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { Delivery, ItemOut, ItemRequestIn, ItemRequestOut } from "../../api/types";
-import Keep from "../../components/Keep";
+import Keep, { Words } from "../../components/Keep";
+import { CategoryPicture, PageBand, ProvisionBag } from "../../components/pictures";
 import { categoryName, Key, Translate, useI18n } from "../../i18n";
 import { IconBack, IconCheck, IconClock, IconMinus, IconNext, IconPlus, SeniorPage, useStepFocus } from "./shared";
 
@@ -92,9 +93,7 @@ export default function ItemsPage() {
     const allocated = outcome.status === "allocated";
     return (
       <SeniorPage>
-        <header className="senior-head">
-          <h1>{t("senior.items.title")}</h1>
-        </header>
+        <PageBand tone="goods" title={t("senior.items.title")} picture={<ProvisionBag />} />
         <div className="senior-stack">
           <div
             id="outcome"
@@ -150,13 +149,14 @@ export default function ItemsPage() {
               const used = item.allowance_left <= 0;
               return (
                 <li key={item.category}>
-                  <button type="button" className="pick-row" disabled={used} onClick={() => choose(item)}>
+                  <button type="button" className="pick-row item-row" disabled={used} onClick={() => choose(item)}>
+                    <CategoryPicture code={item.category} className="pick-picture" />
                     <span className="pick-text">
                       <span className="pick-title">
                         <Keep text={categoryName(lang, item.category, item.name)} />
                       </span>
                       <span className="pick-meta">
-                        <Keep text={shareLine(item, t)} />
+                        <Words text={shareLine(item, t)} />
                       </span>
                     </span>
                     {!used && <IconNext />}
@@ -175,11 +175,14 @@ export default function ItemsPage() {
           {t("senior.items.check")}
         </h2>
         <div className="card confirm-card confirm-request">
-          <div className="step-head">
-            <p className="confirm-title">
-              <Keep text={categoryName(lang, chosen.category, chosen.name)} />
-            </p>
-            {!chosen.in_stock && <p className="muted">{t("senior.items.none_in_stock")}</p>}
+          <div className="confirm-item">
+            <CategoryPicture code={chosen.category} className="confirm-picture" />
+            <div className="step-head">
+              <p className="confirm-title">
+                <Keep text={categoryName(lang, chosen.category, chosen.name)} />
+              </p>
+              {!chosen.in_stock && <p className="muted">{t("senior.items.none_in_stock")}</p>}
+            </div>
           </div>
           {max > 1 && (
             <div className="stepper-field">
@@ -251,10 +254,12 @@ export default function ItemsPage() {
         <IconBack />
         {t("common.back")}
       </button>
-      <header className="senior-head">
-        <h1>{t("senior.items.title")}</h1>
-        <p className="sub">{t("senior.items.sub")}</p>
-      </header>
+      <PageBand
+        tone="goods"
+        title={t("senior.items.title")}
+        lead={<Words text={t("senior.items.sub")} />}
+        picture={<ProvisionBag />}
+      />
       {body}
     </SeniorPage>
   );

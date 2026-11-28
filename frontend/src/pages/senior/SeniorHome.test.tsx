@@ -240,7 +240,8 @@ test("the home offers 'I will be away' below the check-in choices and below the 
   const { unmount } = renderAt("/senior");
   const away = await main().findByRole("link", { name: "I will be away" });
   expect(away).toHaveAttribute("href", "/senior/away");
-  expect(away).toHaveClass("btn-secondary");
+  expect(away).toHaveClass("service-tile"); // Task 9: a tile in the away tint (was a secondary button), never the primary
+  expect(away).not.toHaveClass("btn-primary");
   unmount();
 
   signedInAsSenior("08:40", { "GET /api/me/today": CHECKED_IN });
@@ -569,4 +570,140 @@ test("a meal with no Chinese name (an order made earlier) shows its English name
   signedInAsSenior("08:40", { "GET /api/me/today": { ...CHECKED_IN, meals: [{ ...LUNCH_ORDER, dish_name_zh: null }] } });
   renderAt("/senior", ZH);
   expect(await screen.findByText("午餐：Fishball noodle soup，12:00 至 13:00 送达")).toBeInTheDocument();
+});
+
+// --- Task 9: the band, the choices as tiles, the check-in answer ------------------------------------------------
+
+/** The band at the top of the home: the header that holds the page's one h1. */
+async function homeBand(): Promise<HTMLElement> {
+  const title = await screen.findByRole("heading", { level: 1 });
+  return title.closest("header.page-band") as HTMLElement;
+}
+
+test.each([
+  ["07:30", "Good morning, Tan Ah Mei", "morning"],
+  ["13:00", "Good afternoon, Tan Ah Mei", "day"],
+  ["19:00", "Good evening, Tan Ah Mei", "evening"],
+])("the home band names the time of day: %s on the centre's clock", async (time, greeting, scene) => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(sgt("03:00"))); // the device's clock says something else
+  signedInAsSenior(time, { "GET /api/me/today": EMPTY_DAY });
+  renderAt("/senior");
+  const title = await screen.findByRole("heading", { level: 1, name: greeting });
+  const band = title.closest("header.page-band")!;
+  expect(band).toHaveClass(`page-band-${scene}`); // the band's sky
+  expect(band.querySelector("svg.picture-scene")).toHaveAttribute("data-time", scene); // the scene in it
+  expect(main().getAllByRole("heading", { level: 1 })).toEqual([title]);
+});
+
+test("the home band follows the time of day once checked in too", async () => {
+  signedInAsSenior("19:00", { "GET /api/me/today": { ...CHECKED_IN, checked_in_at: sgt("18:40") } });
+  renderAt("/senior");
+  const band = await homeBand();
+  expect(band).toHaveTextContent("Good evening, Tan Ah Mei");
+  expect(band.querySelector("svg.picture-scene")).toHaveAttribute("data-time", "evening");
+});
+
+/** What a choice is: its words, where it goes, the service's tint and the service's picture. */
+function choice(link: HTMLElement) {
+  const picture = link.querySelector("svg.picture");
+  return {
+    name: link.textContent,
+    href: link.getAttribute("href"),
+    service: [...link.classList].find((c) => c.startsWith("service-tile-")),
+    picture: picture?.getAttribute("data-picture"),
+    hidden: picture?.getAttribute("aria-hidden"),
+  };
+}
+
+test("the choices are links with the service's name", async () => {
+  // Before the check-in the answers are buttons; the one choice beside them is going away.
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY });
+  const first = renderAt("/senior");
+  await main().findByRole("button", { name: "I'm OK" });
+  expect(main().getAllByRole("link").map(choice)).toEqual([
+    { name: "I will be away", href: "/senior/away", service: "service-tile-away", picture: "suitcase", hidden: "true" },
+  ]);
+  first.unmount();
+
+  // Checked in: a meal, items and going away, each named by its words alone (the picture is hidden).
+  signedInAsSenior("08:40", { "GET /api/me/today": CHECKED_IN });
+  renderAt("/senior");
+  await main().findByRole("link", { name: "Order lunch" });
+  expect(main().getAllByRole("link").map(choice)).toEqual([
+    { name: "Order lunch", href: "/senior/meal?meal=lunch", service: "service-tile-meal", picture: "bowl", hidden: "true" },
+    { name: "Ask for items", href: "/senior/items", service: "service-tile-goods", picture: "provision-bag", hidden: "true" },
+    { name: "I will be away", href: "/senior/away", service: "service-tile-away", picture: "suitcase", hidden: "true" },
+  ]);
+  for (const name of ["Order lunch", "Ask for items", "I will be away"]) {
+    expect(main().getByRole("link", { name })).not.toHaveClass("btn-primary");
+  }
+});
+
+test("the main action keeps its size and gains a drawn mark beside its words", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY });
+  renderAt("/senior");
+  const ok = await main().findByRole("button", { name: "I'm OK" });
+  expect(ok).toHaveClass("btn-primary", "btn-hero");
+  const mark = ok.querySelector("svg");
+  expect(mark).toHaveAttribute("aria-hidden", "true");
+  expect(mark!.compareDocumentPosition(screen.getByText("I'm OK")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+function reducedMotion(reduce: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: reduce && query.includes("prefers-reduced-motion: reduce"),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
+test("after 'I'm OK' the band answers once: the sun that waited rises and a tick is drawn", async () => {
+  reducedMotion(false);
+  signedInAsSenior("08:30", dayThatChecksIn());
+  renderAt("/senior");
+  const before = await homeBand();
+  expect(before).toHaveClass("is-waiting"); // the sun waits low until the senior says hello
+  expect(before).not.toHaveClass("is-answering");
+  await userEvent.click(await main().findByRole("button", { name: "I'm OK" }));
+
+  const done = await screen.findByText("You checked in at 08:31");
+  const band = await homeBand();
+  expect(band).toContainElement(done); // the band says it
+  expect(band).toHaveClass("is-answering");
+  expect(band).not.toHaveClass("is-waiting");
+  expect(band.querySelector(".check-mark")).toHaveAttribute("aria-hidden", "true");
+});
+
+test("the check-in answer does not move under reduced motion", async () => {
+  reducedMotion(true);
+  signedInAsSenior("08:30", dayThatChecksIn());
+  renderAt("/senior");
+  await userEvent.click(await main().findByRole("button", { name: "I'm OK" }));
+  await screen.findByText("You checked in at 08:31");
+  const band = await homeBand();
+  expect(band).not.toHaveClass("is-answering");
+  expect(band).not.toHaveClass("is-waiting"); // it shows the checked-in state at once
+});
+
+test("a reload of a day already checked in shows the checked-in band and nothing moves", async () => {
+  reducedMotion(false);
+  signedInAsSenior("08:40", { "GET /api/me/today": CHECKED_IN });
+  renderAt("/senior");
+  const done = await screen.findByText("You checked in at 08:31");
+  const band = await homeBand();
+  expect(band).toContainElement(done);
+  expect(band).not.toHaveClass("is-answering");
+  expect(band).not.toHaveClass("is-waiting");
+});
+
+test("while away today the sun does not wait for a check-in", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY, "GET /api/seniors/114/absences": [AWAY_NOW] });
+  renderAt("/senior");
+  await screen.findByRole("region", { name: "You are marked away until 3 Dec" });
+  expect(await homeBand()).not.toHaveClass("is-waiting");
 });

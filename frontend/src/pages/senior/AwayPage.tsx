@@ -7,6 +7,8 @@ import { useNavigate } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { AbsenceIn, AbsenceOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { Words } from "../../components/Keep";
+import { PageBand, Suitcase } from "../../components/pictures";
 import { Key, useI18n } from "../../i18n";
 import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, reasonToSend, todayOn, withFirstDay } from "../awayDates";
 import { IconBack, IconCheck, SeniorPage, useCentreClock, useStepFocus } from "./shared";
@@ -85,10 +87,12 @@ export default function AwayPage() {
         <IconBack />
         {t("common.back")}
       </button>
-      <header className="senior-head">
-        <h1>{t("senior.away.title")}</h1>
-        <p className="sub">{t("senior.away.sub")}</p>
-      </header>
+      <PageBand
+        tone="away"
+        title={t("senior.away.title")}
+        lead={<Words text={t("senior.away.sub")} />}
+        picture={<Suitcase />}
+      />
       {dates === null ? (
         <p className="loading" role="status">
           {t("common.loading")}

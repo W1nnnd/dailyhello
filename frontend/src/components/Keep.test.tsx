@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 
 import { LanguageProvider } from "../i18n";
 import type { Lang } from "../i18n";
-import Keep from "./Keep";
+import Keep, { Words } from "./Keep";
 
 function units(lang: Lang, text: string): string[] {
   const { container } = render(
@@ -24,4 +24,45 @@ test("in Chinese a bracket, a '× 2' and a number with its measure word each sta
 
 test("English text is left as it is", () => {
   expect(units("en", "Adult diapers (pack) × 2")).toEqual([]);
+});
+
+// --- Task 9: a band's Chinese lead breaks between words, never inside one -----------------------------------------
+
+/** The pieces a line may break between, as `Words` renders them (a <wbr> between two pieces). */
+function pieces(lang: Lang, text: string): string[] {
+  const { container } = render(
+    <LanguageProvider initial={lang}>
+      <p>
+        <Words text={text} />
+      </p>
+    </LanguageProvider>,
+  );
+  const p = container.querySelector("p")!;
+  expect(p.textContent).toBe(text); // the words themselves are untouched
+  return p.innerHTML.split("<wbr>");
+}
+
+test("in Chinese a line may break between words, never inside a glossary word or before a closing mark", () => {
+  const away = pieces("zh", "这些日子不会请您报平安");
+  expect(away.length).toBeGreaterThan(2);
+  expect(away).toContain("报平安"); // 报平安 is one word, whatever the segmenter says
+  const credit = pieces("zh", "您本周的餐费额度还剩 $21.50");
+  expect(credit.some((p) => p.includes("餐费额度"))).toBe(true);
+  expect(credit.join("|")).not.toMatch(/\|\$|\|21|21\.\||\|\.50/); // the amount is never cut
+  const items = pieces("zh", "这些是大家捐给中心的物资，您可以申请");
+  expect(items.every((p) => !/^[，。、；：？！）]/.test(p))).toBe(true); // no line starts with a closing mark
+  expect(items.some((p) => p.endsWith("物资，"))).toBe(true);
+  expect(pieces("zh", "您已在 08:31 报平安").join("|")).not.toMatch(/08\||\|:|:\||\|31/);
+});
+
+test("English is left as it is", () => {
+  expect(pieces("en", "We will not ask you to check in on these days")).toEqual([
+    "We will not ask you to check in on these days",
+  ]);
+});
+
+test("a unit stays whole among the words: '2 件' is never cut from its number", () => {
+  const share = pieces("zh", "这个月您还可以申请 2 件");
+  expect(share.length).toBeGreaterThan(2);
+  expect(share[share.length - 1]).toContain('<span class="nobreak">2 件</span>');
 });

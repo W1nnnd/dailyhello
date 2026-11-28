@@ -327,3 +327,41 @@ test("no items listed, in Chinese, has no English left", async () => {
   expect(await main().findByText("还没有列出物资")).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });
+
+// --- Task 9: a picture per category -------------------------------------------------------------------------------
+
+test("a category row shows its picture and an unknown category shows the box", async () => {
+  signedInAsSenior(
+    "08:40",
+    itemRoutes({
+      "GET /api/me/items": [...REAL_ITEMS, { category: "walking_frame", name: "Walking frame", in_stock: true, allowance_left: 1 }],
+    }),
+  );
+  renderAt("/senior/items");
+  const list = within(await main().findByRole("list", { name: "Items" })).getAllByRole("button");
+  const shown = list.map((row) => {
+    const picture = row.querySelector("svg.picture");
+    return [row.querySelector(".pick-title")?.textContent, picture?.getAttribute("data-picture"), picture?.getAttribute("aria-hidden")];
+  });
+  expect(shown).toEqual([
+    ["Adult diapers (pack)", "adult_diapers", "true"],
+    ["Cooking oil (2 L)", "oil", "true"],
+    ["Rice (5 kg bag)", "rice", "true"],
+    ["Milk powder (tin)", "milk_powder", "true"],
+    ["Wet wipes (pack)", "wet_wipes", "true"],
+    ["Fan", "fan", "true"],
+    ["Walking frame", "box", "true"],
+    ["Electric kettle", "kettle", "true"],
+    ["Canned food (can)", "canned", "true"],
+  ]);
+  // The picture says nothing to a screen reader: each row is named by its words.
+  expect(main().getByRole("button", { name: /^Rice \(5 kg bag\)\s*You can ask for 3 more this month$/ })).toBeInTheDocument();
+});
+
+test("the confirm step shows the chosen category's picture beside its name", async () => {
+  signedInAsSenior("08:40", itemRoutes({ "GET /api/me/items": REAL_ITEMS }));
+  renderAt("/senior/items");
+  await userEvent.click(await main().findByRole("button", { name: /^Rice/ }));
+  const confirm = (await main().findByRole("heading", { name: "Check your request" })).closest("section")!;
+  expect(confirm.querySelector("svg.picture")).toHaveAttribute("data-picture", "rice");
+});

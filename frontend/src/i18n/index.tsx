@@ -65,6 +65,18 @@ export function translate(lang: Lang, key: Key, params?: Params): string {
   return lang === "zh" ? tidyChinese(filled) : filled;
 }
 
+/** The glossary's Chinese words (and four in our sentences that the word segmenter cuts: 平安, 拨打, 还剩, 捐给), longest
+ *  first. A line never breaks inside one of them (`Words` in components/Keep.tsx): "报平安" and "餐费额度" stay whole on
+ *  a band's lead. */
+export const ZH_WHOLE_WORDS: readonly string[] = [
+  "报平安时段", "每周餐费额度", "活跃乐龄中心", "已询问家属", "家属联系人", "已通知中心", "少油少盐", "不吃牛肉",
+  "不吃猪肉", "联系上了", "联系不上", "小贩中心", "餐费额度", "送交日期", "操作记录", "演示时间", "实际时间",
+  "手机号码", "已报平安", "未报平安", "我不舒服", "报平安", "我很好", "捐赠者", "已送达", "发件箱", "到期日",
+  "平安", "拨打", "还剩", "捐给", "长者", "外出", "家属", "中心", "职员", "义工", "个案", "跟进", "回电", "探访", "任务", "餐食",
+  "午餐", "晚餐", "订餐", "订单", "摊位", "餐点", "餐费", "送餐", "派送", "自取", "物资", "申请", "认捐", "库存",
+  "批次", "报废", "登录", "退出", "密码", "电邮", "账户", "同意", "备注", "软食",
+];
+
 /** A name that comes from data (a dish, a stall): the Chinese name when `lang` is Chinese and there is one, else `name`. */
 export function localName(lang: Lang, name: string, nameZh?: string | null): string {
   return lang === "zh" && nameZh ? nameZh : name;

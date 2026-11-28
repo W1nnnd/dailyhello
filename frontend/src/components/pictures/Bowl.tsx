@@ -3,7 +3,7 @@ import { PictureProps, Spot } from "./base";
 
 export function Bowl({ className }: PictureProps) {
   return (
-    <Spot className={className}>
+    <Spot name="bowl" className={className}>
       <path d="M34 30q-4-4.5 0-9q4-4.5 0-9M48 30q-4-4.5 0-9q4-4.5 0-9M62 30q-4-4.5 0-9q4-4.5 0-9" />
       <path d="M22 46a26 12 0 0 1 52 0z" fill="var(--color-brand-yellow)" />
       <rect x="36" y="70" width="24" height="12" rx="2" fill="var(--color-canvas)" />

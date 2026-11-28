@@ -17,16 +17,19 @@ interface FrameProps extends PictureProps {
   fit?: string;
   /** The scene's time of day, for the page's styles and the tests. */
   time?: string;
+  /** Which picture this is (`data-picture`), for the pages' tests: never shown and never read out. */
+  name?: string;
   children: ReactNode;
 }
 
-export function Frame({ kind, viewBox, fit, time, className, children }: FrameProps) {
+export function Frame({ kind, viewBox, fit, time, name, className, children }: FrameProps) {
   return (
     <svg
       className={["picture", `picture-${kind}`, className].filter(Boolean).join(" ")}
       viewBox={viewBox}
       preserveAspectRatio={fit}
       data-time={time}
+      data-picture={name}
       fill="none"
       stroke={LINE}
       strokeWidth="2"
@@ -40,10 +43,10 @@ export function Frame({ kind, viewBox, fit, time, className, children }: FramePr
   );
 }
 
-/** A spot picture: one object on a 96 by 96 box, read at 48px and up. */
-export function Spot({ className, children }: PictureProps & { children: ReactNode }) {
+/** A spot picture: one object on a 96 by 96 box, read at 48px and up. `name` says which it is (`data-picture`). */
+export function Spot({ name, className, children }: PictureProps & { name: string; children: ReactNode }) {
   return (
-    <Frame kind="spot" viewBox="0 0 96 96" className={className}>
+    <Frame kind="spot" viewBox="0 0 96 96" name={name} className={className}>
       {children}
     </Frame>
   );

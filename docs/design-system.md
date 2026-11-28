@@ -239,11 +239,13 @@ DailyHello happens in HDB flats before ten in the morning. The mark is the sun o
 
 | Token | Value | Where |
 |---|---|---|
-| `--color-ground` | `--color-tint-cream` #f8f5e8 | signed-out, senior, family, volunteer and donor pages |
+| `--color-ground` | `--color-surface` #f6f5f4 | signed-out, senior, family, volunteer and donor pages |
 | `--color-ground-staff` | `--color-surface` #f6f5f4 | staff pages |
 
+One ground for the whole app, a low-chroma stone (taste skill pass, 2026-11-28; it was the cream tint, which the skill's inspector reads as the yellow-cream ground of generated pages). Warmth comes from the bands, the pictures and the sky, never from the page. The two tokens stay, so a page still names which it lies on.
+
 - The shell paints the ground (`.shell`, `.shell.staff` in `shell.css`); a page never sets its own.
-- On a ground, these are **white** (`--color-canvas`): the top bar and the demo-clock band, `.card` (with the hairline and `--shadow-1`), `.table`, `.notice-list`, inputs, `.btn-secondary`, `.answer` and `.segment` rows, and `.empty-state` when it is not inside a card (inside a card it stays the grey step).
+- On a ground, these are **white** (`--color-canvas`): the top bar and the demo-clock band, `.card` (flat at rest: its hairline is its edge; shadows only on what floats, a menu, a pinned bar, a sheet), `.table`, `.notice-list`, inputs, `.btn-secondary`, `.answer` and `.segment` rows, and `.empty-state` when it is not inside a card (inside a card it stays the grey step).
 - A grey step that must show on white and on both grounds is `--color-tint-gray` (a disabled input, a disabled pick-row, a `.chip`, a ghost button's hover). `--color-surface` is a grey step only inside a white card or table.
 - Text on a ground is `ink`, `charcoal` or `slate`. **`steel` and `link-blue` are not text colours on a ground or a tint** (4.2:1 and less); a link outside a white card uses `--color-link-blue-pressed`.
 
@@ -269,10 +271,11 @@ Primary purple is still only the one main action of a screen. Colour is never th
 All in `frontend/src/components/pictures/`, one file per picture, imported from its `index.ts`:
 
 ```tsx
-import { BlockSunrise, Bowl, Door, PageBand, ProvisionBag, Suitcase, Telephone } from "../components/pictures";
+import { BlockSunrise, Bowl, CategoryPicture, Door, PageBand, ProvisionBag, Suitcase, Telephone } from "../components/pictures";
 
 <BlockSunrise time="morning" className="..." />   // time: "morning" | "day" | "evening" (required)
 <Bowl className="..." />                           // every spot picture takes className only
+<CategoryPicture code={item.category} className="..." />  // an item category's picture by the server's code; the carton for a code without one
 ```
 
 | Picture | Shows | Use it for | Drawn on | Shown at |
@@ -283,7 +286,18 @@ import { BlockSunrise, Bowl, Door, PageBand, ProvisionBag, Suitcase, Telephone }
 | `Suitcase` | a small suitcase with its tag | away dates | 96 × 96 | 48px to 120px |
 | `Door` | an HDB front door, its gate swung open flat against the wall (a slim frame with one bar, so the door reads first), a mat | a visit | 96 × 96 | 48px to 120px |
 | `Telephone` | a telephone, handset on the base, nine keys on a square 10px grid | a call-back | 96 × 96 | 48px to 120px |
+| `RiceSack` (`rice`) | a white sack tied at the neck (orange tie), its gathered top above the tie, an ear of rice in yellow on its front | goods rows, by category | 96 × 96 | 48px to 96px |
+| `OilBottle` (`oil`) | a tall yellow bottle with round shoulders, a short neck, an orange cap, a plain white label | goods rows | 96 × 96 | 48px to 96px |
+| `CannedFood` (`canned`) | a squat can between two grey rims, an orange fish on its white paper label | goods rows | 96 × 96 | 48px to 96px |
+| `MilkTin` (`milk_powder`) | a tall sky-blue tin under a wide white lid, an orange seal band, a white drop of milk | goods rows | 96 × 96 | 48px to 96px |
+| `DiaperPack` (`adult_diapers`) | a lavender soft pack with a hand slot, a white diaper on its front with orange tabs | goods rows | 96 × 96 | 48px to 96px |
+| `WipesPack` (`wet_wipes`) | a flat mint pack seen from above, its round-ended white flip lid with an orange thumb tab, a sky drop of water on the lid | goods rows | 96 × 96 | 48px to 96px |
+| `Fan` (`fan`) | a standing fan: three sky blades in a round white guard, an orange hub, pole and base | goods rows | 96 × 96 | 48px to 96px |
+| `Kettle` (`kettle`) | a peach electric kettle with its spout, lid, handle and an orange switch, on its grey power base | goods rows | 96 × 96 | 48px to 96px |
+| `Carton` (any other code) | a plain peach carton, its lid taped shut with orange tape | goods rows, for a category with no picture of its own | 96 × 96 | 48px to 96px |
 | `BrandMark({ size })` (`components/Brand.tsx`) | the sun rising behind the horizon: the horizon cuts the sun with no gap, three short rays over it | the wordmark only | 32 × 32 | 32px in a top bar; 64px on the sign-in and registration pages, 48px there on a senior's phone (640px and less) |
+
+The category pictures are told apart at 48px by their outline before their colour: a sack with a gathered top (never a carton), a bottle with a neck, a squat can between rims, a tall tin under a lid, a soft pack with a hand slot, a flat pack with a round lid, a round guard on a pole, a jug with spout and handle, a box with a lid. `CategoryPicture({ code, className })` is the one lookup (the senior's goods rows and confirm card; the donor's pledges, Task 10); every spot picture carries `data-picture` (its code, or `bowl`, `provision-bag`, `suitcase`, `door`, `telephone`, `box`) for the pages' tests, never shown or read out.
 
 Rules for using one:
 
@@ -325,7 +339,21 @@ The first thing on a senior's, a family member's, a volunteer's or a donor's pag
 
 - On a phone the title is always first: only the `h1` sits beside a spot picture (the words' wrapper is `display: contents`, so the title and lead take the band's own rows); the lead and the children go under them across the band's full width, so no line of words runs beside empty tint. At 390 a title of the length of "I will be away" (36px) or "Give to the centre" (28px), and their Chinese, stays on one line beside the 56px picture; at 390 with the text at 125% an English title of that length takes two balanced lines. The scene goes last, at 5:2 of the band's width: its shape does not change with the text size, so it never shows an empty strip of sky above the blocks.
 - The band's layout uses `:has()` to tell the scene from a spot picture; pass the picture component itself as `picture`, not a wrapper.
-- Text on a band: title `ink`, lead `--text-secondary`; a Chinese lead breaks at punctuation or a space, not inside a word, wherever a clause fits its line (`word-break: keep-all`). Put a state's own colours on a band only as a badge with its own tint; green state text is 4.2:1 on lavender.
+- Text on a band: title `ink`, lead `--text-secondary`; a figure that matters in a lead (the meal page's "You have $21.50 left this week") is `.band-figure`, ink at 600. A Chinese lead breaks at punctuation, a space or between two words, never inside one, and its lines are balanced (`word-break: keep-all`, `text-wrap: balance`): pass it through `Words` (`components/Keep.tsx`), which marks with `<wbr>` the places between two words that the browser's word segmenter finds, never inside a glossary word (`ZH_WHOLE_WORDS` in `i18n/index.tsx`: 报平安, 餐费额度, 小贩中心…) or a unit ("2 件"). So "这些日子不会请您报平安" at 390 with the text at 125% reads "这些日子不会请 / 您报平安", and the meal lead "您本周的餐费额度 / 还剩 $21.50". Put a state's own colours on a band only as a badge with its own tint, or as a mark: green state text is 4.2:1 on lavender.
+- `className` (optional) is a page's own hook for its styles: the senior home's `home-band`, `is-waiting`, `is-answering`.
+
+### The senior pages (Task 9)
+
+**The home.** One band, then at most three choices, then Today:
+
+1. The band: the greeting as the `h1`, under the sky of the time of day on **the centre's clock** (`timeOfDayFor(clock)` in `pages/senior/shared.tsx`, the same clock as the greeting; the device's clock only if the centre's cannot be read), with the scene of that time. Before the check-in the lead is the question ("How are you today?", which names the two answers' group) and the sun, or the moon, waits low on the horizon (`.home-band.is-waiting`: 28 drawing units lower). After the check-in the band says so: a 40px green disc with a white tick (`CheckMark`) and "You checked in at 08:31" in ink at 28px, and when the senior is unwell, "We have told the centre…" in charcoal and "If you need help now, call 995" in ink at 600, all inside the band (`.checked-in-band`). While the senior is away today, the sun does not wait.
+2. Before the check-in, the one main action keeps its size (128px, 112 on a phone) and has the sunrise drawn beside its words (`IconSunrise`, 40px, the brand mark in line); "I don't feel well" stays the white secondary button under it.
+3. The other choices are tiles (`ServiceTile({ to, service, picture })`): a link in its service's tint (`service-tile-meal`, `-goods`, `-away`) with the service's picture (72px; 56 on a phone), its words in ink at 28px/600 (24 on a phone) and a chevron. Named by its words alone. Its target is the whole tile, 100px tall (84 on a phone); hover draws a 2px ink edge (the edge is there, transparent, at rest, so nothing moves); focus is the standard 2px primary ring outside it. Order lunch (or dinner) and Ask for items stand together; I will be away stands apart under its own lead-in. The home shows exactly the choices each state showed before: before the check-in, the two answers and going away; after it (or while away), the next meal or the closed-meals line, items, going away. No tile is purple: the purple button is the check-in, and after it the screen's one primary is a "Yes" being asked.
+4. Today: a white card, a row per meal, visit and goods; "Nothing is planned for today" in a white dashed box in its place.
+
+**The check-in answer.** After a check-in made on this page, once: the sun (or moon) rises from where it waited, 400ms, `cubic-bezier(0.2, 0.7, 0.2, 1)`; then the tick is drawn (its stroke, 240ms from 160ms). The page adds `.is-answering` only after a successful check-in, and only when `prefers-reduced-motion` is not set (`motionAllowed()`); the CSS also switches the animations off under that setting. A reload of a day already checked in shows the risen sun and the tick at once. The focus still moves to the status line.
+
+**Meal, goods and away pages.** Back first (in the same place on every step), then the band with the service's tint and picture, then the step. The meal band's lead is the week's credit (`.band-figure`). The meal flow keeps its steps (food centre, stall, dish, confirm); the stall's dishes are one white card, a row per dish divided by hairlines (`.pick-card`), each row still one button with its 88px target and its focus ring inside the card; a row has three columns: the name with its diet marks under it (tags, then warnings, on one left edge), the price (tabular figures, right-aligned: the prices end on one edge) and the chevron. On a phone the marks take the row's width under the name and the price. The goods rows lead with the category's picture (64px; 48 on a phone) and the confirm card shows it beside the item's name (80px; 64); in Chinese a goods row's name and share line break before a bracket or between words. The away page carries the suitcase.
 
 ### The order of a page
 
@@ -348,19 +376,21 @@ Numbers that matter are set at heading size with a small label under or beside t
 
 | Text | on `--color-ground` | on `--color-ground-staff` | on white | on a band tint (lowest: lavender; the morning yellow) |
 |---|---|---|---|---|
-| `ink` (body, titles) | 15.93 | 15.98 | 17.40 | 13.55; 16.15 |
-| `charcoal` (senior secondary) | 11.22 | 11.26 | 12.26 | 9.54; 11.38 |
-| `slate` (standard secondary) | 6.22 | 6.24 | 6.80 | 5.29; 6.31 |
-| `link-blue-pressed` | 6.23 | 6.25 | 6.81 | 5.30; 6.32 |
-| `--state-centre-ink` | 6.13 | 6.15 | 6.69 | 5.21; 6.21 (5.43 on its own rose: standard scale only) |
-| `--state-ok-ink` | 4.99 | 5.01 | 5.45 | 4.24 (not on lavender); 5.06 |
-| `--error-ink-senior` #851b1b | 8.86 | 8.89 | 9.68 | 7.53; 8.98 (7.86 on the rose of an alert) |
-| `steel`, `link-blue` | 4.15, 4.18 (not allowed) | 4.17, 4.19 (not allowed) | 4.54, 4.57 | 3.53, 3.55 (not allowed) |
+| `ink` (body, titles) | 15.98 | 15.98 | 17.40 | 13.55; 16.15 |
+| `charcoal` (senior secondary) | 11.26 | 11.26 | 12.26 | 9.54; 11.38 |
+| `slate` (standard secondary) | 6.24 | 6.24 | 6.80 | 5.29; 6.31 |
+| `link-blue-pressed` | 6.25 | 6.25 | 6.81 | 5.30; 6.32 |
+| `--state-centre-ink` | 6.15 | 6.15 | 6.69 | 5.21; 6.21 (5.43 on its own rose: standard scale only) |
+| `--state-ok-ink` | 5.01 | 5.01 | 5.45 | 4.24 (not on lavender); 5.06 |
+| `--error-ink-senior` #851b1b | 8.89 | 8.89 | 9.68 | 7.53; 8.98 (7.86 on the rose of an alert) |
+| `steel`, `link-blue` | 4.17, 4.19 (not allowed) | 4.17, 4.19 (not allowed) | 4.54, 4.57 | 3.53, 3.55 (not allowed) |
+
+On the senior pages of Task 9 (measured): tile words, ink on peach, mint and sky, 14.71, 14.80 and 14.44; the tile chevron, charcoal, 10.17 or more; the checked-in line, ink on the morning, day and evening skies, 16.15, 14.44 and 13.55, and the unwell lines, charcoal, 11.38, 10.17 and 9.54; the band leads, charcoal on peach, mint and sky, 10.36, 10.43 and 10.17, and the meal credit, ink on peach, 14.71; the tick's disc (`--state-ok-ink`) against the skies 5.06, 4.52 and 4.24 (3:1 is the floor for a mark), the white tick on it 5.45; goods rows, ink and charcoal on white 17.40 and 12.26, on a used-up row's grey 15.04 and 10.59. A tile's fill against the ground is 1.08 to 1.11: a tile is told by its words, its picture and its chevron, not by its edge (the words name the control, as a text link's do).
 
 An alert at the senior scale (`.senior .alert`: every senior page and the senior sign-in) keeps the rose and takes `--error-ink-senior`, 7.86:1, over the 7:1 of senior text (the standard `--state-centre-ink` was 5.43:1 there). A senior's field error (`.away-error`) is the same ink on white, 9.68:1. Both are checked in `styles/colours.test.ts`.
 
-Edges: an input's or a secondary button's edge (`--color-control-line`) is 4.15:1 on the cream ground and 4.17:1 on the staff ground (3:1 is the floor); a white card on either ground is told apart by its hairline (1.17:1) and `--shadow-1`, not by its fill (1.09:1). The morning sky (yellow) and the cream ground are 1.01:1 apart: on the signed-out pages the horizon is the foot of the blocks and the hue step, not a contrast step; nothing that must be read depends on it.
+Edges: an input's or a secondary button's edge (`--color-control-line`) is 4.17:1 on the ground (3:1 is the floor); a white card on the ground is told apart by its hairline (1.18:1), not by its fill (1.09:1), and has no shadow at rest. The morning sky (yellow) and the ground are 1.01:1 apart: on the signed-out pages the horizon is the foot of the blocks and the hue step, not a contrast step; nothing that must be read depends on it.
 
 ### Motion
 
-Nothing plays when a page loads and nothing loops. A hover or a focus may ease (`--motion`, 160ms). A move that answers an action (a check-in) is 200 to 400ms, once, and off under `prefers-reduced-motion`.
+Nothing plays when a page loads and nothing loops. A hover or a focus may ease (`--motion`, 160ms). A move that answers an action (a check-in) is 200 to 400ms, once, and off under `prefers-reduced-motion`. The one such move so far is the senior home's check-in answer (above, "The senior pages"): the page decides it plays (only after a check-in made there, and only when the reader has not asked for less motion), the CSS draws it.

@@ -1,24 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { ReactNode, useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { AbsenceOut, CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
-import Keep from "../../components/Keep";
+import Keep, { Words } from "../../components/Keep";
+import { BlockSunrise, Bowl, PageBand, ProvisionBag, Suitcase } from "../../components/pictures";
 import { categoryName, Key, localName, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
 import { absencesPath, todayOn } from "../awayDates";
 import { AWAY_DONE_ID, awayCardId, AwayStatus } from "./AwayStatus";
 import {
   CentreClock,
+  CheckMark,
   greetingFor,
   IconBowl,
   IconBox,
   IconCheck,
   IconClock,
   IconPerson,
+  IconSunrise,
   MEAL_WORD,
+  motionAllowed,
   SeniorPage,
+  ServiceTile,
+  timeOfDayFor,
   useCentreClock,
 } from "./shared";
 
@@ -49,6 +55,9 @@ const MEAL_STATE: Record<string, [Key, string]> = {
 };
 
 type I18n = ReturnType<typeof useI18n>;
+
+/** What the home's band says under the greeting: the question (lead) or the check-in (status); whether the sun waits. */
+type BandWords = { lead?: ReactNode; status?: ReactNode; waiting?: boolean };
 
 /** What the senior's last action on the day did, in words under Today (kept as data so a switch of language rewrites it). */
 type TodayNote = { kind: "ordered"; meal: MealKind; dish: string; dishZh?: string | null } | { kind: "cancelled"; meal: MealKind };
@@ -94,6 +103,9 @@ export default function SeniorHome() {
   const [checkinFailed, setCheckinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [cancelError, setCancelError] = useState<{ id: number; late: boolean } | null>(null);
+  // The band answers a check-in made here once (the sun rises, the tick is drawn): never on a reload, never when the
+  // reader has asked for less motion.
+  const [answered, setAnswered] = useState(false);
 
   const loadDay = useCallback(async () => {
     setDay(await apiFetch<SeniorTodayOut>("/api/me/today"));
@@ -138,6 +150,7 @@ export default function SeniorHome() {
     try {
       await postJson<CheckinOut>("/api/me/checkin", { mood: chosen });
       await loadDay();
+      setAnswered(motionAllowed());
       setFocusTo(CHECKED_IN_ID); // the buttons are gone: the focus goes to the line that says so
     } catch {
       setCheckinFailed(true);
@@ -164,12 +177,28 @@ export default function SeniorHome() {
 
   const name = user?.name ?? "";
 
+  /** The home's band: the greeting as the page's h1 under the sky of the centre's time of day, with the block scene.
+   *  Before the check-in the sun waits low and the band asks the question; after it the band says so, with a tick. */
+  const band = (title: string, { lead, status, waiting = false }: BandWords = {}) => {
+    const time = timeOfDayFor(clock ?? null);
+    const hooks = ["home-band", waiting && "is-waiting", answered && "is-answering"];
+    return (
+      <PageBand
+        tone={time}
+        title={title}
+        lead={lead}
+        picture={<BlockSunrise time={time} />}
+        className={hooks.filter(Boolean).join(" ")}
+      >
+        {status}
+      </PageBand>
+    );
+  };
+
   if (loadFailed) {
     return (
       <SeniorPage>
-        <header className="senior-head">
-          <h1 className="hello">{t("senior.greeting.hello", { name })}</h1>
-        </header>
+        {band(t("senior.greeting.hello", { name }))}
         <div className="senior-stack">
           <p className="alert" role="alert">
             {t("senior.home.load_failed")}
@@ -214,9 +243,9 @@ export default function SeniorHome() {
   const awayOffer = (
     <section className="away-offer" aria-label={t("common.away.title")}>
       <p className="away-lead">{t("senior.home.away_lead")}</p>
-      <Link to="/senior/away" className="btn btn-secondary btn-block">
+      <ServiceTile to="/senior/away" service="away" picture={<Suitcase />}>
         {t("senior.away.title")}
-      </Link>
+      </ServiceTile>
       {awayCards(false)}
     </section>
   );
@@ -224,12 +253,14 @@ export default function SeniorHome() {
   if (!day.checked_in_at && !awayToday) {
     return (
       <SeniorPage>
-        <header className="senior-head">
-          <h1 className="hello">{greeting}</h1>
-          <p id="checkin-question" className="sub">
-            {t("senior.home.question")}
-          </p>
-        </header>
+        {band(greeting, {
+          waiting: true,
+          lead: (
+            <span id="checkin-question">
+              <Words text={t("senior.home.question")} />
+            </span>
+          ),
+        })}
         <div className="senior-stack" role="group" aria-labelledby="checkin-question">
           {checkinFailed && (
             <p className="alert" role="alert">
@@ -242,7 +273,8 @@ export default function SeniorHome() {
             disabled={sending !== null}
             onClick={() => checkIn("good")}
           >
-            {t(sending === "good" ? "senior.home.checking_in" : "senior.home.im_ok")}
+            <IconSunrise />
+            <span>{t(sending === "good" ? "senior.home.checking_in" : "senior.home.im_ok")}</span>
           </button>
           <button
             type="button"
@@ -266,47 +298,48 @@ export default function SeniorHome() {
   const anyOpen = MEALS.some(isOpen);
   const nothingPlanned = day.meals.length === 0 && day.visits.length === 0 && day.goods.length === 0;
 
+  // The check-in, said on the band: the tick and the time, and when the senior is unwell, what happens next.
+  const checkedIn = day.checked_in_at && (
+    <div id={CHECKED_IN_ID} className="checked-in checked-in-band" role="status" tabIndex={-1}>
+      <CheckMark />
+      <div className="checked-in-text">
+        <p className="checked-in-title">
+          {/* the English has a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
+          <Words text={t("senior.home.checked_in_at", { time: formatSgtTime(day.checked_in_at) })} />
+        </p>
+        {day.mood === "not_good" && (
+          <>
+            <p>
+              <Words text={t("senior.home.told_centre")} />
+            </p>
+            <p className="checked-in-help">
+              <Words text={t("senior.home.call_995")} />
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <SeniorPage>
-      <header className="senior-head">
-        <h1 className="hello">{greeting}</h1>
-      </header>
-
-      {day.checked_in_at && (
-        <div id={CHECKED_IN_ID} className="checked-in state-ok" role="status" tabIndex={-1}>
-          <span className="checked-in-icon">
-            <IconCheck />
-          </span>
-          <div className="checked-in-text">
-            <p className="checked-in-title">
-              {/* the English has a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
-              {t("senior.home.checked_in_at", { time: formatSgtTime(day.checked_in_at) })}
-            </p>
-            {day.mood === "not_good" && (
-              <>
-                <p>{t("senior.home.told_centre")}</p>
-                <p>{t("senior.home.call_995")}</p>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {band(greeting, { status: checkedIn || undefined })}
       {awayCards(true)}
 
       <div className="senior-stack">
         {nextMeal ? (
-          <Link to={`/senior/meal?meal=${nextMeal}`} className={`btn ${primary} btn-block`}>
+          <ServiceTile to={`/senior/meal?meal=${nextMeal}`} service="meal" picture={<Bowl />}>
             {t("senior.order_meal", { meal: t(MEAL_WORD[nextMeal].lower) })}
-          </Link>
+          </ServiceTile>
         ) : (
           <p className="senior-note">
             <IconClock />
             {t(anyOpen ? "senior.home.meals_ordered" : "senior.home.orders_closed")}
           </p>
         )}
-        <Link to="/senior/items" className="btn btn-secondary btn-block">
+        <ServiceTile to="/senior/items" service="goods" picture={<ProvisionBag />}>
           {t("senior.items.title")}
-        </Link>
+        </ServiceTile>
       </div>
       {awayOffer}
 

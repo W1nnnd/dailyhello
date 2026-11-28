@@ -1,6 +1,6 @@
 /* Diet warnings on the senior meal page (large scale): the caution tint (peach) with its deep ink, 7.7:1, so the
    words meet the 7:1 floor for senior text. Icon and words on one line, 8 apart; 4 between two warnings. Under a dish
-   name they take the row's full width, after the tags; on the confirm step they sit in a tinted card above the order
+   name they take the name's column, after the tags; on the confirm step they sit in a tinted card above the order
    button, with "You can still order it" under them. */
 
 .diet-warnings {
@@ -24,14 +24,20 @@
   line-height: 1.4;
   text-align: left;
 }
+/* Chinese: a warning breaks between words, never inside one ("不吃牛肉"), with balanced lines */
+:lang(zh-Hans) .diet-warning {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .diet-warning .icon {
   flex: none;
   width: 1em;
   height: 1em;
   margin-top: 0.2em; /* on the first line's centre: (1.4em - 1em) / 2 */
 }
-.pick-row:has(.pick-price) .diet-warnings {
-  grid-column: 1 / -1; /* the row's full width, after the tags when there are any */
+.dish-row .diet-warnings {
+  grid-column: 1; /* the dish's own column, after the tags: the price column stays clear */
 }
 
 .diet-note {
@@ -52,6 +58,9 @@
   font-size: var(--text-small);
 }
 @media (max-width: 640px) {
+  .dish-row .diet-warnings {
+    grid-column: 1 / -1; /* on a phone, the row's width under the name and the price, like the tags */
+  }
   .diet-note {
     padding: var(--space-lg); /* as the card above narrows its inset on a phone */
   }

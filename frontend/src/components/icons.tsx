@@ -26,6 +26,14 @@ export const IconCheck = () => (
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Svg>
 );
+/** The sun rising over the horizon, the brand mark drawn in line: beside "I'm OK", the morning hello. */
+export const IconSunrise = () => (
+  <Svg>
+    <path d="M2.5 18.5h19" />
+    <path d="M6.5 18.5a5.5 5.5 0 0 1 11 0" />
+    <path d="M12 6v2.5M5.6 9.6l1.8 1.8M18.4 9.6l-1.8 1.8" />
+  </Svg>
+);
 export const IconBack = () => (
   <Svg>
     <path d="M15 5l-7 7 7 7" />

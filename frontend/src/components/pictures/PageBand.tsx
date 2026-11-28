@@ -17,11 +17,13 @@ interface PageBandProps {
   tone: BandTone;
   /** A status line or one action, under the lead. */
   children?: ReactNode;
+  /** The page's own hook for its styles (the senior home's check-in answer). */
+  className?: string;
 }
 
-export function PageBand({ title, lead, picture, tone, children }: PageBandProps) {
+export function PageBand({ title, lead, picture, tone, children, className }: PageBandProps) {
   return (
-    <header className={`page-band page-band-${tone}`}>
+    <header className={["page-band", `page-band-${tone}`, className].filter(Boolean).join(" ")}>
       <div className="page-band-words">
         <h1>{title}</h1>
         {lead && <p className="page-band-lead">{lead}</p>}

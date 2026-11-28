@@ -3,7 +3,7 @@ import { PictureProps, Spot } from "./base";
 
 export function ProvisionBag({ className }: PictureProps) {
   return (
-    <Spot className={className}>
+    <Spot name="provision-bag" className={className}>
       {/* the rice sack: the gathered cloth above its tie, its shoulders, and the tie */}
       <path d="M31 24L27 12H43L39 24z" fill="var(--color-canvas)" />
       <rect x="20" y="24" width="30" height="32" rx="6" fill="var(--color-canvas)" />

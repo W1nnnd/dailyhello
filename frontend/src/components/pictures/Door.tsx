@@ -4,7 +4,7 @@ import { PictureProps, Spot } from "./base";
 
 export function Door({ className }: PictureProps) {
   return (
-    <Spot className={className}>
+    <Spot name="door" className={className}>
       {/* the gate, open: its frame and one bar */}
       <rect x="12" y="18" width="18" height="66" rx="2" fill="var(--color-canvas)" />
       <path d="M21 18v66" />

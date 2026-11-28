@@ -1,15 +1,15 @@
 // In Chinese, keeps a unit on one line: a bracket ("白米（5 公斤）"), a "× 2" and a number with its measure word
 // ("2 件", "80 米"). A Chinese line may break between any two characters, so without this a unit can be cut in two.
-// English text is returned as it is.
+// English text is returned as it is. `Words`, below, does the opposite job for a box that breaks only at spaces and
+// punctuation (`word-break: keep-all`): it marks where a line may break between two words.
 import { Fragment } from "react";
 
-import { useI18n } from "../i18n";
+import { useI18n, ZH_WHOLE_WORDS } from "../i18n";
 
 const UNIT = /（[^）]*）|× ?\d+|\d+ ?[件道个天米]/g;
 
-export default function Keep({ text }: { text: string }) {
-  const { lang } = useI18n();
-  if (lang !== "zh") return <>{text}</>;
+/** The text in pieces: a unit (kept on one line) or plain text. */
+function units(text: string): (string | { unit: string })[] {
   const parts: (string | { unit: string })[] = [];
   let last = 0;
   for (const m of text.matchAll(UNIT)) {
@@ -18,9 +18,13 @@ export default function Keep({ text }: { text: string }) {
     last = m.index! + m[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+function Units({ text }: { text: string }) {
   return (
     <>
-      {parts.map((p, i) =>
+      {units(text).map((p, i) =>
         typeof p === "string" ? (
           <Fragment key={i}>{p}</Fragment>
         ) : (
@@ -29,6 +33,58 @@ export default function Keep({ text }: { text: string }) {
           </span>
         ),
       )}
+    </>
+  );
+}
+
+export default function Keep({ text }: { text: string }) {
+  const { lang } = useI18n();
+  if (lang !== "zh") return <>{text}</>;
+  return <Units text={text} />;
+}
+
+const HAN = /[\u3400-\u9fff]/;
+const CLOSING = /[，。、；：？！）」』》]/; // a line may break after one of these, never before it
+
+/** Where a Chinese line may break: between two words the browser's word segmenter finds (and after a closing mark),
+ *  never inside a glossary word or a unit (Keep), never next to a number, a Latin word or a space (those keep their
+ *  own rules). */
+function wordBreaks(text: string): number[] {
+  const inside = new Set<number>();
+  const hold = (at: number, length: number) => {
+    for (let k = at + 1; k < at + length; k++) inside.add(k);
+  };
+  for (const word of ZH_WHOLE_WORDS) {
+    for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) hold(at, word.length);
+  }
+  for (const m of text.matchAll(UNIT)) hold(m.index!, m[0].length);
+  const segments = [...new Intl.Segmenter("zh-Hans", { granularity: "word" }).segment(text)];
+  return segments
+    .map((s) => s.index)
+    .filter((at) => at > 0 && !inside.has(at))
+    .filter((at) => HAN.test(text[at]) && (HAN.test(text[at - 1]) || CLOSING.test(text[at - 1])));
+}
+
+/**
+ * In Chinese, a line may break only between words. With `word-break: keep-all` (a band's lead and status lines) the
+ * browser breaks only at spaces and punctuation, so a clause wider than its box used to be cut anywhere ("报平 / 安");
+ * this puts a <wbr> between its words, so it is cut between them instead, and keeps each unit whole as Keep does.
+ * The words themselves are unchanged (a test reads them whole). English, and a browser without a word segmenter, get
+ * the text as it is (with its units kept, in Chinese).
+ */
+export function Words({ text }: { text: string }) {
+  const { lang } = useI18n();
+  if (lang !== "zh") return <>{text}</>;
+  if (typeof Intl.Segmenter !== "function") return <Units text={text} />;
+  const cuts = [0, ...wordBreaks(text), text.length];
+  return (
+    <>
+      {cuts.slice(1).map((end, i) => (
+        <Fragment key={i}>
+          {i > 0 && <wbr />}
+          <Units text={text.slice(cuts[i], end)} />
+        </Fragment>
+      ))}
     </>
   );
 }
