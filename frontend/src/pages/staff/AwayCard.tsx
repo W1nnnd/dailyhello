@@ -58,7 +58,7 @@ export default function AwayCard({
           <AwayForm
             seniorId={seniorId}
             today={today}
-            refusalWords={{ case_open: "Close today's case first" }}
+            refusalWords={{ case_open: "staff.away.case_open" }}
             onCancel={() => start(null)}
             onSaved={async () => {
               await load();

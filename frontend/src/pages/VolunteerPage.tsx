@@ -6,20 +6,24 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { TaskDoneIn, VolunteerTaskOut } from "../api/types";
 import { IconCheck, IconInbox, IconInfo } from "../components/icons";
+import Keep from "../components/Keep";
 import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
 import { TASK_KIND } from "../components/taskKinds";
-import { dayParts, formatSgtTime, sgtDate } from "../utils/time";
+import { Key, Translate, useI18n } from "../i18n";
+import { formatSgtTime, sgtDate } from "../utils/time";
 
-function when(task: VolunteerTaskOut): string {
-  if (task.kind === "visit") return task.window_end ? `by ${formatSgtTime(task.window_end)} today` : "today";
+function when(task: VolunteerTaskOut, t: Translate, shortDay: (day: string) => string): string {
+  if (task.kind === "visit") {
+    return task.window_end ? t("volunteer.when.visit_by", { time: formatSgtTime(task.window_end) }) : t("volunteer.when.today");
+  }
   if (task.window_end && (!task.window_start || sgtDate(task.window_start) !== sgtDate(task.window_end))) {
-    return `by ${formatSgtTime(task.window_end)} on ${dayParts(sgtDate(task.window_end)).short}`;
+    return t("volunteer.when.by_on", { time: formatSgtTime(task.window_end), day: shortDay(sgtDate(task.window_end)) });
   }
   if (task.window_start && task.window_end) {
-    return `between ${formatSgtTime(task.window_start)} and ${formatSgtTime(task.window_end)}`;
+    return t("volunteer.when.between", { start: formatSgtTime(task.window_start), end: formatSgtTime(task.window_end) });
   }
-  return "today";
+  return t("volunteer.when.today");
 }
 
 /** Earliest deadline first; a task with no window goes last. */
@@ -32,6 +36,7 @@ type Mode = "done" | "failed";
 type Answering = { id: number; mode: Mode } | null;
 
 export default function VolunteerPage() {
+  const { t } = useI18n();
   const [tasks, setTasks] = useState<VolunteerTaskOut[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [answering, setAnswering] = useState<Answering>(null);
@@ -70,17 +75,17 @@ export default function VolunteerPage() {
 
   let body: ReactNode;
   if (loadFailed && tasks === null) {
-    body = <LoadFailed text="We cannot load your tasks right now. Please try again in a minute" onRetry={load} />;
+    body = <LoadFailed text={t("volunteer.load_failed")} onRetry={load} />;
   } else if (tasks === null) {
     body = (
       <p className="loading" role="status">
-        Loading your tasks…
+        {t("volunteer.loading")}
       </p>
     );
   } else if (tasks.length === 0) {
     body = (
-      <EmptyState icon={<IconInbox />} title="No tasks right now">
-        The centre will send you one when needed
+      <EmptyState icon={<IconInbox />} title={t("volunteer.empty")}>
+        {t("volunteer.empty_text")}
       </EmptyState>
     );
   } else {
@@ -106,18 +111,18 @@ export default function VolunteerPage() {
   return (
     <MemberPage narrow>
       <header className="member-head">
-        <h1 id="tasks-title">My tasks</h1>
-        <p className="sub">Your visits and deliveries, the earliest first</p>
+        <h1 id="tasks-title">{t("volunteer.title")}</h1>
+        <p className="sub">{t("volunteer.sub")}</p>
       </header>
       {flash === "saved" && (
         <p ref={flashRef} tabIndex={-1} className="member-done state-ok" role="status">
           <IconCheck />
-          Saved. Thank you
+          {t("volunteer.saved")}
         </p>
       )}
       {flash === "changed" && (
         <p ref={flashRef} tabIndex={-1} className="alert" role="alert">
-          This task has changed
+          {t("volunteer.changed")}
         </p>
       )}
       {body}
@@ -145,6 +150,7 @@ function TaskCard({
   onCancel: () => void;
   onFinished: (result: "saved" | "changed") => void;
 }) {
+  const { t, fmt } = useI18n();
   const kind = TASK_KIND[task.kind];
   const titleId = `task-${task.id}`;
   const bring = task.kind === "meal" ? (task.meal ? [task.meal] : []) : task.items;
@@ -154,9 +160,9 @@ function TaskCard({
       <div className="task-top">
         <span className="task-kind">
           <kind.icon />
-          {kind.word}
+          {t(kind.word)}
         </span>
-        <span className="task-when">{when(task)}</span>
+        <span className="task-when">{when(task, t, (day) => fmt.dayParts(day).short)}</span>
       </div>
       <div className="task-who">
         <h2 id={titleId} className="task-name">
@@ -167,13 +173,17 @@ function TaskCard({
 
       {bring.length > 0 && (
         <div className="task-bring">
-          <p className="task-label">{task.kind === "meal" ? "Collect and bring" : "Bring"}</p>
+          <p className="task-label">{t(task.kind === "meal" ? "volunteer.collect_bring" : "volunteer.bring")}</p>
           {task.kind === "meal" ? (
-            <p>{bring[0]}</p>
+            <p>
+              <Keep text={bring[0]} />
+            </p>
           ) : (
             <ul className="task-items">
               {bring.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  <Keep text={item} />
+                </li>
               ))}
             </ul>
           )}
@@ -184,7 +194,7 @@ function TaskCard({
         <div className="care-note" role="note">
           <IconInfo />
           <div>
-            <p className="task-label">Before you knock</p>
+            <p className="task-label">{t("volunteer.knock")}</p>
             <p>{task.care_note}</p>
           </div>
         </div>
@@ -198,10 +208,10 @@ function TaskCard({
             disabled={locked}
             onClick={() => onOpen("done")}
           >
-            Done
+            {t("volunteer.done")}
           </button>
           <button type="button" className="btn btn-secondary" disabled={locked} onClick={() => onOpen("failed")}>
-            Couldn't finish
+            {t("volunteer.failed")}
           </button>
         </div>
       ) : (
@@ -213,11 +223,10 @@ function TaskCard({
 
 // "No" covers both ways a visit can go wrong: not seen at all, or seen and not well. Either way the volunteer says
 // what they found, and the server keeps the case open for staff (no check-in is recorded).
-const SEEN = [
-  { value: "yes", label: "Yes, I saw them and they were well" },
-  { value: "no", label: "No. I did not see them, or they were not well" },
+const SEEN: { value: string; label: Key }[] = [
+  { value: "yes", label: "volunteer.seen_yes" },
+  { value: "no", label: "volunteer.seen_no" },
 ];
-const FOUND_MISSING = "Say what you found";
 
 function AnswerStep({
   task,
@@ -230,6 +239,7 @@ function AnswerStep({
   onCancel: () => void;
   onFinished: (result: "saved" | "changed") => void;
 }) {
+  const { t } = useI18n();
   const [seen, setSeen] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -247,11 +257,11 @@ function AnswerStep({
   async function save(e: FormEvent) {
     e.preventDefault();
     const words = text.trim();
-    if (mode === "done" && seen === null) return setError("Please choose one");
-    if (mode === "failed" && !words) return setError("Please say what happened");
+    if (mode === "done" && seen === null) return setError(t("volunteer.choose_one"));
+    if (mode === "failed" && !words) return setError(t("volunteer.say_what"));
     setError(null);
     if (mode === "done" && found && !words) {
-      setNoteError(FOUND_MISSING);
+      setNoteError(t("volunteer.found_missing"));
       noteRef.current?.focus();
       return;
     }
@@ -269,12 +279,12 @@ function AnswerStep({
     } catch (err) {
       setSaving(false);
       if (err instanceof ApiError && (err.status === 404 || err.status === 409)) return onFinished("changed");
-      if (err instanceof ApiError && err.error === "reason_required") return setError("Please say what happened");
+      if (err instanceof ApiError && err.error === "reason_required") return setError(t("volunteer.say_what"));
       if (err instanceof ApiError && err.error === "note_required") {
-        setNoteError(FOUND_MISSING);
+        setNoteError(t("volunteer.found_missing"));
         return noteRef.current?.focus();
       }
-      setError("We could not save this. Please try again");
+      setError(t("volunteer.save_failed"));
     }
   }
 
@@ -283,7 +293,7 @@ function AnswerStep({
       {mode === "done" ? (
         <>
           <fieldset className="answer-group">
-            <legend className="task-question">Did you see them, and were they well?</legend>
+            <legend className="task-question">{t("volunteer.question")}</legend>
             <div className="answers">
               {SEEN.map((o) => (
                 <label key={o.value} className="answer">
@@ -298,13 +308,13 @@ function AnswerStep({
                       setError(null);
                     }}
                   />
-                  {o.label}
+                  {t(o.label)}
                 </label>
               ))}
             </div>
           </fieldset>
           <div className="field">
-            <label htmlFor={`${id}-note`}>{found ? "What you found" : "Note (optional)"}</label>
+            <label htmlFor={`${id}-note`}>{t(found ? "volunteer.found" : "volunteer.note_optional")}</label>
             <textarea
               ref={noteRef}
               id={`${id}-note`}
@@ -325,7 +335,7 @@ function AnswerStep({
       ) : (
         <div className="field">
           <label htmlFor={`${id}-reason`} className="task-question">
-            What happened?
+            {t("volunteer.what_happened")}
           </label>
           <textarea
             id={`${id}-reason`}
@@ -344,10 +354,10 @@ function AnswerStep({
       )}
       <div className="task-actions">
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Saving…" : "Save"}
+          {t(saving ? "common.saving" : "common.save")}
         </button>
         <button type="button" className="btn btn-secondary" disabled={saving} onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </form>

@@ -204,7 +204,7 @@ export function AwayForm({
   onSaved: (a: AbsenceOut) => void;
   onCancel: () => void;
   quiet?: boolean; // another action on the screen is the one primary: Save takes the secondary style
-  refusalWords?: Record<string, string>; // a refusal said in this page's own words, by its code
+  refusalWords?: Record<string, Key>; // a refusal said in this page's own words (a dictionary key), by its code
 }) {
   const { t } = useI18n();
   const [dates, setDates] = useState<Record<AwayField, string>>({ start_day: today, end_day: today });
@@ -233,7 +233,7 @@ export function AwayForm({
     } catch (err) {
       const refusal = awayRefusal(err);
       if (refusal) {
-        setErrors({ [refusal.field]: refusalWords[refusal.code] ?? t(refusal.key) });
+        setErrors({ [refusal.field]: t(refusalWords[refusal.code] ?? refusal.key) });
         focus(refusal.field);
       } else {
         setFormError(t("common.away.save_failed", { error: errorText(err, t) }));

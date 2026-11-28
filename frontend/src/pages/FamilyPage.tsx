@@ -8,44 +8,47 @@ import { IconAlert, IconAway, IconCheck, IconClock, IconPerson, IconPhone, IconP
 import { AwayForm, AwayList, useAbsences } from "../components/AwayDates";
 import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
-import { dayParts, formatSgtTime } from "../utils/time";
+import { Key, Translate, useI18n } from "../i18n";
+import { formatSgtTime } from "../utils/time";
 import { todayOn } from "./awayDates";
 import { useCentreClock } from "./senior/shared";
 
 interface StateLook {
-  word: string; // the short word on a day cell and in the legend
+  word: Key; // the short word on a day cell and in the legend
   tint: string; // a care-state class from base.css
   icon: () => ReactNode;
 }
 
-const NO_DAYS: StateLook = { word: "No check-ins yet", tint: "state-away", icon: IconClock };
+const NO_DAYS: StateLook = { word: "family.state.none", tint: "state-away", icon: IconClock };
 
 const LOOK: Record<DayState, StateLook> = {
-  CHECKED_IN: { word: "Checked in", tint: "state-ok", icon: IconCheck },
-  NOT_YET: { word: "Not yet", tint: "state-waiting", icon: IconClock },
-  WAITING: { word: "Not yet", tint: "state-waiting", icon: IconClock },
-  AWAY: { word: "Away", tint: "state-away", icon: IconAway },
-  FAMILY_ALERTED: { word: "Family asked", tint: "state-family", icon: IconPhone },
-  CENTRE_ALERTED: { word: "Centre following up", tint: "state-centre", icon: IconAlert },
-  CLOSED: { word: "Settled", tint: "state-away", icon: IconSettled },
+  CHECKED_IN: { word: "family.state.checked_in", tint: "state-ok", icon: IconCheck },
+  NOT_YET: { word: "family.state.not_yet", tint: "state-waiting", icon: IconClock },
+  WAITING: { word: "family.state.not_yet", tint: "state-waiting", icon: IconClock },
+  AWAY: { word: "family.state.away", tint: "state-away", icon: IconAway },
+  FAMILY_ALERTED: { word: "family.state.family_asked", tint: "state-family", icon: IconPhone },
+  CENTRE_ALERTED: { word: "family.state.centre", tint: "state-centre", icon: IconAlert },
+  CLOSED: { word: "family.state.settled", tint: "state-away", icon: IconSettled },
 };
 
 /** The answer to "Are they all right today?" in plain words. The check-in window is not sent, so no end time. */
-function todayWords(day: FamilyDayOut): string {
+function todayWords(day: FamilyDayOut, t: Translate): string {
   switch (day.state) {
     case "CHECKED_IN":
-      return day.checked_in_at ? `Checked in at ${formatSgtTime(day.checked_in_at)}` : "Checked in today";
+      return day.checked_in_at
+        ? t("family.today.checked_in_at", { time: formatSgtTime(day.checked_in_at) })
+        : t("family.today.checked_in");
     case "NOT_YET":
     case "WAITING":
-      return "Not checked in yet";
+      return t("family.today.not_yet");
     case "AWAY":
-      return "Away today";
+      return t("family.today.away");
     case "FAMILY_ALERTED":
-      return "Not checked in today";
+      return t("family.today.not_today");
     case "CENTRE_ALERTED":
-      return "The centre is following up";
+      return t("family.today.centre");
     case "CLOSED":
-      return "Settled today";
+      return t("family.today.settled");
   }
 }
 
@@ -55,6 +58,7 @@ const ASKING: DayState[] = ["FAMILY_ALERTED", "CENTRE_ALERTED"];
 type Outcome = { kind: "thanks"; reply: FamilyReply } | { kind: "settled" } | { kind: "failed" };
 
 export default function FamilyPage() {
+  const { t } = useI18n();
   const [seniors, setSeniors] = useState<FamilySeniorOut[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [sending, setSending] = useState<{ id: number; reply: FamilyReply } | null>(null);
@@ -94,17 +98,17 @@ export default function FamilyPage() {
 
   let body: ReactNode;
   if (loadFailed && seniors === null) {
-    body = <LoadFailed text="We cannot load today's news right now. Please try again in a minute" onRetry={load} />;
+    body = <LoadFailed text={t("family.load_failed")} onRetry={load} />;
   } else if (seniors === null) {
     body = (
       <p className="loading" role="status">
-        Loading today's news…
+        {t("family.loading")}
       </p>
     );
   } else if (seniors.length === 0) {
     body = (
-      <EmptyState icon={<IconPerson />} title="No one is linked to your account yet">
-        The centre will add your relative once they agree
+      <EmptyState icon={<IconPerson />} title={t("family.none_title")}>
+        {t("family.none_text")}
       </EmptyState>
     );
   } else {
@@ -123,7 +127,7 @@ export default function FamilyPage() {
 
   return (
     <MemberPage narrow>
-      <MemberHead title="Family updates" sub="Their check-ins, day by day" />
+      <MemberHead title={t("family.title")} sub={t("family.sub")} />
       {body}
       <Notices reloadKey={noticesKey} />
     </MemberPage>
@@ -145,6 +149,7 @@ function SeniorCard({
   centreDay: string | null; // the centre's date, once its clock is known
   named: boolean; // more than one senior: the away card says whose dates they are
 }) {
+  const { t, fmt } = useI18n();
   const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
   const openId = senior.open_escalation_id;
   const asking = openId !== null && today !== undefined && ASKING.includes(today.state);
@@ -156,13 +161,11 @@ function SeniorCard({
   return (
     <div className="member-stack">
       {asking && openId !== null && (
-        <section className="ask-banner state-urgent" aria-label={`${senior.name} has not checked in today`}>
+        <section className="ask-banner state-urgent" aria-label={t("family.ask.label", { name: senior.name })}>
           <h2 className="ask-title">
             <IconPhone />
             <span>
-              {toldCentre
-                ? "You told us you could not reach them. The centre is following up"
-                : `${senior.name} has not checked in today. Can you reach them?`}
+              {toldCentre ? t("family.ask.told") : t("family.ask.title", { name: senior.name })}
             </span>
           </h2>
           <div className="ask-actions">
@@ -173,10 +176,10 @@ function SeniorCard({
               onClick={() => onAnswer(openId, "reached_ok")}
             >
               {sending === "reached_ok"
-                ? "Sending…"
+                ? t("senior.items.sending")
                 : toldCentre
-                  ? "I have reached them now, they're OK"
-                  : "I reached them, they're OK"}
+                  ? t("family.ask.reached_now")
+                  : t("family.ask.reached")}
             </button>
             {!toldCentre && (
               <button
@@ -185,13 +188,13 @@ function SeniorCard({
                 disabled={sending !== null}
                 onClick={() => onAnswer(openId, "not_reached")}
               >
-                {sending === "not_reached" ? "Sending…" : "I can't reach them"}
+                {sending === "not_reached" ? t("senior.items.sending") : t("family.ask.not_reached")}
               </button>
             )}
           </div>
           {outcome?.kind === "failed" && (
             <p className="alert" role="alert">
-              We could not send your answer. Please try again
+              {t("family.ask.failed")}
             </p>
           )}
         </section>
@@ -200,12 +203,12 @@ function SeniorCard({
       {outcome?.kind === "thanks" && outcome.reply === "reached_ok" && (
         <p className="member-done state-ok" role="status">
           <IconCheck />
-          Thank you. We have told the centre
+          {t("family.thanks")}
         </p>
       )}
       {outcome?.kind === "settled" && (
         <p className="alert" role="alert">
-          This has already been settled
+          {t("family.settled")}
         </p>
       )}
 
@@ -215,38 +218,38 @@ function SeniorCard({
         </h2>
         <p className={`today-state ${look.tint}`}>
           <look.icon />
-          <span>{today ? todayWords(today) : "No check-ins yet"}</span>
+          <span>{today ? todayWords(today, t) : t("family.state.none")}</span>
         </p>
 
         {senior.days.length > 0 && (
           <div className="days">
             <h3 id={`${titleId}-days`} className="days-title">
-              Last 14 days
+              {t("family.days")}
             </h3>
             <ol className="day-strip" aria-labelledby={`${titleId}-days`}>
               {senior.days.map((d) => {
-                const parts = dayParts(d.day);
+                const parts = fmt.dayParts(d.day);
                 const cell = LOOK[d.state];
                 return (
-                  <li key={d.day} className={`day-cell ${cell.tint}`} title={`${parts.full}: ${cell.word}`}>
+                  <li key={d.day} className={`day-cell ${cell.tint}`} title={t("family.day_state", { day: parts.full, state: t(cell.word) })}>
                     <span className="day-weekday">{parts.weekday}</span>
                     <span className="day-date">{parts.date}</span>
                     <cell.icon />
                     <span className="visually-hidden">
                       {" "}
-                      {parts.full}: {cell.word}
+                      {t("family.day_state", { day: parts.full, state: t(cell.word) })}
                     </span>
                   </li>
                 );
               })}
             </ol>
-            <ul className="legend" aria-label="What the days mean">
+            <ul className="legend" aria-label={t("family.legend")}>
               {shown.map((l) => (
                 <li key={l.word} className="legend-item">
                   <span className={`legend-swatch ${l.tint}`}>
                     <l.icon />
                   </span>
-                  {l.word}
+                  {t(l.word)}
                 </li>
               ))}
             </ul>
@@ -280,6 +283,7 @@ function FamilyAway({
   today: string;
   quiet: boolean; // the missed check-in question is showing: its answer is the screen's one primary
 }) {
+  const { t } = useI18n();
   const { absences, loadError, load } = useAbsences(seniorId);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<number | null>(null);
@@ -298,11 +302,11 @@ function FamilyAway({
 
   let body: ReactNode;
   if (loadError != null) {
-    body = <LoadFailed text="We cannot load the away dates right now. Please try again in a minute" onRetry={load} />;
+    body = <LoadFailed text={t("family.away.load_failed")} onRetry={load} />;
   } else if (absences === null) {
     body = (
       <p className="loading" role="status">
-        Loading the away dates…
+        {t("family.away.loading")}
       </p>
     );
   } else {
@@ -325,7 +329,7 @@ function FamilyAway({
             seniorId={seniorId}
             today={today}
             quiet={quiet}
-            refusalWords={{ case_open: "Reply to today's missed check-in first" }}
+            refusalWords={{ case_open: "family.away.case_open" }}
             onCancel={close}
             onSaved={async () => {
               await load();
@@ -344,7 +348,7 @@ function FamilyAway({
               }}
             >
               <IconPlus />
-              Add away dates
+              {t("common.away.add")}
             </button>
           </div>
         )}
@@ -353,8 +357,8 @@ function FamilyAway({
   }
 
   return (
-    <section className="card away-dates-card" aria-label={`Away dates for ${name}`}>
-      <h2 className="away-dates-title">{named ? `Away dates for ${name}` : "Away dates"}</h2>
+    <section className="card away-dates-card" aria-label={t("family.away.title", { name })}>
+      <h2 className="away-dates-title">{named ? t("family.away.title", { name }) : t("common.away.title")}</h2>
       {body}
     </section>
   );

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { UserOut, VolunteerTaskOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { expectNoEnglish } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
 afterEach(() => {
@@ -370,4 +371,110 @@ test("after the first card is saved and leaves, the next card's Done is the prim
   const [meal] = await cards();
   expect(meal).toHaveTextContent("Tan Ah Mei");
   expect(primaries()).toEqual([within(meal).getByRole("button", { name: "Done" })]);
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = ["Ahmad Ismail", "Tan Ah Mei", "Lim Boon Huat", "Wong Siew Lan", "Blk", "Redhill", "Lane", "Bukit", "Merah", "View", "Ah Seng", "Food", "Centre"];
+// Server-written wording (the meal, the goods, the care note's own words) arrives in the reader's language.
+const MEAL_ZH: VolunteerTaskOut = { ...MEAL, meal: "鱼丸汤面，来自 Ah Seng，Redhill Food Centre" };
+const GOODS_ZH: VolunteerTaskOut = { ...GOODS, items: ["白米（5 公斤） × 1", "食用油（2 升） × 1"] };
+const VISIT_ZH: VolunteerTaskOut = { ...VISIT, care_note: "请按门铃，多等一会儿，长者走路慢" };
+
+async function zhCards() {
+  return within(await main().findByRole("list", { name: "我的任务" })).getAllByRole("article");
+}
+
+test("the volunteer page in Chinese has no English left: a visit, a meal delivery and a goods delivery", async () => {
+  withTasks(() => [MEAL_ZH, VISIT_ZH, GOODS_ZH]);
+  const { container } = renderAt("/volunteer", ZH);
+  expect(await main().findByRole("heading", { name: "我的任务" })).toBeInTheDocument();
+  const [visit, meal, goods] = await zhCards();
+  expect(visit).toHaveTextContent("上门探访");
+  expect(visit).toHaveTextContent("今天 12:10 前");
+  expect(visit).toHaveTextContent("敲门前请留意");
+  expect(meal).toHaveTextContent("送餐");
+  expect(meal).toHaveTextContent("取餐并送上");
+  expect(meal).toHaveTextContent("12:00 至 13:00");
+  expect(goods).toHaveTextContent("物资派送");
+  expect(goods).toHaveTextContent("需带上");
+  expect(within(goods).getByRole("button", { name: "已完成" })).toBeInTheDocument();
+  expect(within(goods).getByRole("button", { name: "未能完成" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the volunteer page in Chinese has no English left: a delivery that runs over several days, and one with no window", async () => {
+  const days = { ...GOODS_ZH, window_start: sgt("14:00"), window_end: new Date(Date.UTC(2026, 11, 3, 9, 0)).toISOString() };
+  const loose = { ...VISIT_ZH, id: 34, window_start: null, window_end: null };
+  withTasks(() => [days, loose]);
+  const { container } = renderAt("/volunteer", ZH);
+  const [first, second] = await zhCards();
+  expect(first).toHaveTextContent("12月3日 17:00 前");
+  expect(second).toHaveTextContent("今天");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the volunteer page in Chinese has no English left: the Done step, with each answer and its messages", async () => {
+  withTasks(() => [VISIT_ZH], { "POST /api/tasks/32/done": reply(422, { error: "note_required", message: "x" }) });
+  const { container } = renderAt("/volunteer", ZH);
+  const [visit] = await zhCards();
+  await userEvent.click(within(visit).getByRole("button", { name: "已完成" }));
+  const question = within(within(visit).getByRole("group", { name: "您见到长者了吗？长者状况好吗？" }));
+  expect(question.getByRole("radio", { name: "是，我见到了长者，状况良好" })).toBeInTheDocument();
+  expect(within(visit).getByLabelText("备注（可选）")).toBeInTheDocument();
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(within(visit).getByRole("alert")).toHaveTextContent("请选择一项");
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.click(question.getByRole("radio", { name: "否。我没有见到长者，或长者状况不好" }));
+  expect(within(visit).getByLabelText("您看到的情况")).toBeRequired();
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(await within(visit).findByText("请写下您看到的情况")).toBeInTheDocument();
+  expect(within(visit).getByRole("button", { name: "取消" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the volunteer page in Chinese has no English left: the could-not-complete form, a failed save and a changed task", async () => {
+  let status = 500;
+  withTasks(() => [VISIT_ZH], {
+    "POST /api/tasks/32/failed": () => reply(status, { error: status === 404 ? "not_found" : "boom", message: "x" }),
+  });
+  const { container } = renderAt("/volunteer", ZH);
+  const [visit] = await zhCards();
+  await userEvent.click(within(visit).getByRole("button", { name: "未能完成" }));
+  expect(within(visit).getByLabelText("发生了什么？")).toBeInTheDocument();
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(within(visit).getByRole("alert")).toHaveTextContent("请说明发生了什么");
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.type(within(visit).getByLabelText("发生了什么？"), "没人应门");
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(await within(visit).findByRole("alert")).toHaveTextContent("没能保存。请再试一次");
+  expectNoEnglish(container, NAMES);
+
+  status = 404;
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("这项任务已有变动");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the volunteer page in Chinese has no English left: saved, no task, and a load that fails", async () => {
+  let tasks = [VISIT_ZH];
+  withTasks(() => tasks, { "POST /api/tasks/32/done": () => ((tasks = []), { ...VISIT_ZH, status: "done" }) });
+  const first = renderAt("/volunteer", ZH);
+  const [visit] = await zhCards();
+  await userEvent.click(within(visit).getByRole("button", { name: "已完成" }));
+  await userEvent.click(within(visit).getByRole("radio", { name: "是，我见到了长者，状况良好" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "保存" }));
+  expect(await main().findByText("已保存。谢谢您")).toBeInTheDocument();
+  expect(await main().findByText("目前没有任务")).toBeInTheDocument();
+  expect(main().getByText("有需要时，中心会安排给您")).toBeInTheDocument();
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  withTasks(() => [], { "GET /api/me/tasks": reply(500, { error: "boom", message: "x" }) });
+  const second = renderAt("/volunteer", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("现在无法加载您的任务。请稍后再试");
+  expectNoEnglish(second.container, NAMES);
 });

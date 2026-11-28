@@ -7,6 +7,7 @@ import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../a
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconClock, IconInbox } from "../../components/icons";
 import { TASK_KIND } from "../../components/taskKinds";
+import { useI18n } from "../../i18n";
 import { sgtDate } from "../../utils/time";
 import { Badge, formatWindow, Look, plural, TASK_LOOK } from "./shared";
 
@@ -191,6 +192,7 @@ function TaskRow({
   volunteers: StaffUserOut[];
   onAssigned: (v: StaffUserOut) => void;
 }) {
+  const { t } = useI18n();
   const kind = TASK_KIND[task.kind];
   // Finished with "No. I did not see them, or they were not well": done, but not the green all-clear.
   const look = task.status === "done" && task.seen_well === false ? DONE_WITH_CONCERN : TASK_LOOK[task.status];
@@ -226,7 +228,7 @@ function TaskRow({
       <td className="col-kind">
         <span className="kind">
           <kind.icon />
-          {kind.word}
+          {t(kind.word)}
         </span>
       </td>
       <th scope="row" className="col-name">

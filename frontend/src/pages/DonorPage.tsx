@@ -5,28 +5,27 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
 import { IconCheck, IconClock, IconInbox, IconInfo, IconMinus } from "../components/icons";
+import Keep from "../components/Keep";
 import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
-import { formatDay } from "../utils/time";
+import { categoryName, Key, useI18n } from "../i18n";
 import { todayOn } from "./awayDates";
 import { useCentreClock } from "./senior/shared";
 
-const FOOD_RULE = "Food needs at least 30 days left before it expires on the day you drop it off";
-const APPLIANCE_RULE = "We can only accept new appliances";
-
-const ERROR_TEXT: Record<string, string> = {
-  short_shelf_life: "This food expires too soon. It needs at least 30 days left on the drop-off day",
-  expiry_required: "Please enter the expiry date",
-  appliance_must_be_new: APPLIANCE_RULE,
-  drop_off_in_past: "Choose today or a later date",
+const ERROR_TEXT: Record<string, Key> = {
+  short_shelf_life: "donor.error.short_shelf_life",
+  expiry_required: "donor.error.expiry_required",
+  appliance_must_be_new: "donor.appliance_rule",
+  drop_off_in_past: "donor.error.drop_off_in_past",
 };
 
-const STATUS: Record<DonorPledgeOut["status"], { word: string; tint: string; icon: () => ReactNode }> = {
-  pledged: { word: "To drop off", tint: "state-waiting", icon: IconClock },
-  received: { word: "Received", tint: "state-ok", icon: IconCheck },
-  void: { word: "Void", tint: "state-away", icon: IconMinus },
+const STATUS: Record<DonorPledgeOut["status"], { word: Key; tint: string; icon: () => ReactNode }> = {
+  pledged: { word: "donor.status.pledged", tint: "state-waiting", icon: IconClock },
+  received: { word: "donor.register.received", tint: "state-ok", icon: IconCheck },
+  void: { word: "donor.status.void", tint: "state-away", icon: IconMinus },
 };
 
 export default function DonorPage() {
+  const { t, lang } = useI18n();
   const [categories, setCategories] = useState<ItemCategoryOut[] | null>(null);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
   const [pledges, setPledges] = useState<DonorPledgeOut[] | null>(null);
@@ -54,11 +53,14 @@ export default function DonorPage() {
     loadPledges();
   }, [loadPledges]);
 
-  const nameOf = (code: string) => categories?.find((c) => c.code === code)?.name ?? code;
+  const nameOf = (code: string) => {
+    const found = categories?.find((c) => c.code === code);
+    return found ? categoryName(lang, code, found.name) : code;
+  };
 
   return (
     <MemberPage>
-      <MemberHead title="Give to the centre" sub="Pledge goods, bring them in, and see what became of them" />
+      <MemberHead title={t("donor.title")} sub={t("donor.sub")} />
       <div className="donor-grid">
         <PledgeForm
           categories={categories}
@@ -68,18 +70,18 @@ export default function DonorPage() {
         />
         <section className="card donor-list" aria-labelledby="donations-title">
           <header className="card-head">
-            <h2 id="donations-title">My donations</h2>
-            <p className="side-note">We never show who received your items</p>
+            <h2 id="donations-title">{t("donor.list_title")}</h2>
+            <p className="side-note">{t("donor.never_show")}</p>
           </header>
           {pledgesFailed && pledges === null ? (
-            <LoadFailed text="We cannot load your donations right now. Please try again in a minute" onRetry={loadPledges} />
+            <LoadFailed text={t("donor.list_failed")} onRetry={loadPledges} />
           ) : pledges === null ? (
             <p className="loading" role="status">
-              Loading your donations…
+              {t("donor.list_loading")}
             </p>
           ) : pledges.length === 0 ? (
-            <EmptyState icon={<IconInbox />} title="No donations yet">
-              What you pledge shows here, and what became of it
+            <EmptyState icon={<IconInbox />} title={t("donor.empty")}>
+              {t("donor.empty_text")}
             </EmptyState>
           ) : (
             <PledgeTable pledges={pledges} nameOf={nameOf} />
@@ -90,52 +92,63 @@ export default function DonorPage() {
   );
 }
 
-const COLUMNS = ["Item", "Pledged", "Status", "Received", "Handed out", "In stock", "Written off"];
+const COLUMNS: Key[] = [
+  "donor.col.item",
+  "donor.register.pledged",
+  "donor.col.status",
+  "donor.register.received",
+  "donor.col.handed_out",
+  "donor.register.in_stock",
+  "donor.register.written_off",
+];
 
 function PledgeTable({ pledges, nameOf }: { pledges: DonorPledgeOut[]; nameOf: (code: string) => string }) {
+  const { t } = useI18n();
   return (
     <table className="table pledge-table" aria-labelledby="donations-title">
       <thead>
         <tr>
           {COLUMNS.map((c, i) => (
             <th key={c} scope="col" className={i === 1 || i > 2 ? "n" : undefined}>
-              {c}
+              {t(c)}
             </th>
           ))}
         </tr>
       </thead>
       <tbody>
         {pledges.map((p) => {
-          const status = STATUS[p.status] ?? { word: p.status, tint: "state-away", icon: IconMinus };
+          const status = STATUS[p.status] ?? { word: null, tint: "state-away", icon: IconMinus };
           // Only these fields, by name: anything else that arrived is never drawn.
           const counts = [p.received, p.distributed, p.remaining, p.written_off];
           return (
             <tr key={p.id}>
               <td className="pledge-item">
-                <span className="cell-value">{nameOf(p.category)}</span>
+                <span className="cell-value">
+                  <Keep text={nameOf(p.category)} />
+                </span>
                 {p.status === "void" && (
                   <span className="pledge-why">
                     <IconInfo />
-                    Not dropped off within 14 days of the date you gave
+                    <Keep text={t("donor.void_why")} />
                   </span>
                 )}
               </td>
               <td className="n">
                 <span className="cell-label" aria-hidden="true">
-                  {COLUMNS[1]}
+                  {t(COLUMNS[1])}
                 </span>
                 <span className="cell-value">{p.qty}</span>
               </td>
               <td className="pledge-status">
                 <span className={`badge cell-value ${status.tint}`}>
                   <status.icon />
-                  {status.word}
+                  {status.word ? t(status.word) : p.status}
                 </span>
               </td>
               {counts.map((n, i) => (
                 <td key={COLUMNS[i + 3]} className="n">
                   <span className="cell-label" aria-hidden="true">
-                    {COLUMNS[i + 3]}
+                    {t(COLUMNS[i + 3])}
                   </span>
                   <span className="cell-value">{n}</span>
                 </td>
@@ -171,6 +184,7 @@ function PledgeForm({
   onRetry: () => void;
   onPledged: () => Promise<void>;
 }) {
+  const { t, lang, fmt } = useI18n();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [thanks, setThanks] = useState<string | null>(null);
@@ -192,10 +206,10 @@ function PledgeForm({
   }
 
   function problem(): string | null {
-    if (!chosen) return "Please choose an item";
+    if (!chosen) return t("donor.problem.item");
     const qty = Number(draft.qty);
-    if (!Number.isInteger(qty) || qty < 1) return "Please enter how many, 1 or more";
-    if (!dropOff) return "Please choose a drop-off date";
+    if (!Number.isInteger(qty) || qty < 1) return t("donor.problem.qty");
+    if (!dropOff) return t("donor.problem.date");
     return null;
   }
 
@@ -215,14 +229,10 @@ function PledgeForm({
     try {
       const out = await postJson<PledgeOut>("/api/pledges", body);
       setDraft(EMPTY);
-      setThanks(`Thank you. Please bring it to the centre on ${formatDay(out.drop_off_date)}`);
+      setThanks(t("donor.thanks", { day: fmt.formatDay(out.drop_off_date) }));
       await onPledged();
     } catch (err) {
-      setError(
-        err instanceof ApiError && ERROR_TEXT[err.error]
-          ? ERROR_TEXT[err.error]
-          : "We could not save your pledge. Please try again",
-      );
+      setError(t(err instanceof ApiError && ERROR_TEXT[err.error] ? ERROR_TEXT[err.error] : "donor.save_failed"));
     } finally {
       setSending(false);
     }
@@ -231,32 +241,32 @@ function PledgeForm({
   return (
     <section className="card donor-form" aria-labelledby="give-title">
       <header className="card-head">
-        <h2 id="give-title">Give items</h2>
-        <p className="side-note">Tell us what you will bring and when</p>
+        <h2 id="give-title">{t("donor.give_title")}</h2>
+        <p className="side-note">{t("donor.give_sub")}</p>
       </header>
       {failed && categories === null ? (
-        <LoadFailed text="We cannot load the list of items right now" onRetry={onRetry} />
+        <LoadFailed text={t("donor.items_failed")} onRetry={onRetry} />
       ) : (
         <form className="pledge-form" aria-labelledby="give-title" onSubmit={submit} noValidate>
           <div className={extra ? "pledge-row has-extra" : "pledge-row"}>
             <div className="field">
-              <label htmlFor="pledge-item">Item</label>
+              <label htmlFor="pledge-item">{t("donor.col.item")}</label>
               <select
                 id="pledge-item"
                 value={draft.category}
                 disabled={categories === null}
                 onChange={(e) => set("category", e.target.value)}
               >
-                <option value="">{categories === null ? "Loading items…" : "Choose an item"}</option>
+                <option value="">{t(categories === null ? "donor.items_loading" : "donor.choose_item")}</option>
                 {categories?.map((c) => (
                   <option key={c.code} value={c.code}>
-                    {c.name}
+                    {categoryName(lang, c.code, c.name)}
                   </option>
                 ))}
               </select>
             </div>
             <div className="field">
-              <label htmlFor="pledge-qty">Quantity</label>
+              <label htmlFor="pledge-qty">{t("donor.quantity")}</label>
               <input
                 id="pledge-qty"
                 type="number"
@@ -268,7 +278,7 @@ function PledgeForm({
               />
             </div>
             <div className="field">
-              <label htmlFor="pledge-drop">Drop-off date</label>
+              <label htmlFor="pledge-drop">{t("donor.drop_off")}</label>
               <input
                 id="pledge-drop"
                 type="date"
@@ -279,7 +289,7 @@ function PledgeForm({
             </div>
             {chosen?.is_food && (
               <div className="field">
-                <label htmlFor="pledge-expiry">Expiry date</label>
+                <label htmlFor="pledge-expiry">{t("donor.expiry")}</label>
                 <input
                   id="pledge-expiry"
                   type="date"
@@ -293,7 +303,7 @@ function PledgeForm({
             )}
             {chosen?.is_appliance && (
               <fieldset className="field condition-field" aria-describedby="appliance-rule">
-                <legend>Condition</legend>
+                <legend>{t("donor.condition")}</legend>
                 <div className="segmented">
                   {(["new", "used"] as PledgeCondition[]).map((c) => (
                     <label key={c} className="segment">
@@ -304,30 +314,30 @@ function PledgeForm({
                         checked={draft.condition === c}
                         onChange={() => set("condition", c)}
                       />
-                      {c === "new" ? "New" : "Used"}
+                      {t(c === "new" ? "donor.condition.new" : "donor.condition.used")}
                     </label>
                   ))}
                 </div>
               </fieldset>
             )}
             <button type="submit" className="btn btn-primary" disabled={sending || categories === null}>
-              {sending ? "Saving…" : "Pledge these items"}
+              {t(sending ? "common.saving" : "donor.pledge")}
             </button>
           </div>
           {/* The rules sit under the row, so every control in it keeps one bottom edge */}
           <div className="pledge-notes">
             <p id="food-rule" className="hint">
-              {FOOD_RULE}
+              <Keep text={t("donor.food_rule")} />
             </p>
             {chosen?.is_appliance && (
               <p id="appliance-rule" className="hint">
-                {APPLIANCE_RULE}
+                {t("donor.appliance_rule")}
               </p>
             )}
           </div>
           {error && (
             <p className="alert" role="alert">
-              {error}
+              <Keep text={error} />
             </p>
           )}
           {thanks && (

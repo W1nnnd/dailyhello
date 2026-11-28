@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { DonorPledgeOut, ItemCategoryOut, UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { expectNoEnglish, whole } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
 afterEach(() => {
@@ -287,4 +288,136 @@ test("after a pledge the focus moves to the thank-you line", async () => {
   expect(thanks).toHaveTextContent("Thank you. Please bring it to the centre on 5 Dec 2026");
   expect(thanks).toHaveAttribute("tabindex", "-1");
   await waitFor(() => expect(thanks).toHaveFocus());
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = ["Grace Ong"];
+
+async function zhForm() {
+  return within(await main().findByRole("form", { name: "捐赠物资" }));
+}
+
+test("the donor page in Chinese has no English left: the form with each item, the rules and the choices", async () => {
+  donorRoutes();
+  const { container } = renderAt("/donor", ZH);
+  expect(await main().findByRole("heading", { name: "向中心捐赠" })).toBeInTheDocument();
+  const f = await zhForm();
+  const item = await f.findByLabelText("物资");
+  expect(within(item).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    "请选择物资",
+    "成人纸尿片（包）",
+    "食用油（2 升）",
+    "电热水壶",
+    "白米（5 公斤）",
+  ]);
+  expect(f.getByLabelText("数量")).toBeInTheDocument();
+  expect(f.getByLabelText("送交日期")).toBeInTheDocument();
+  expect(f.getByText(whole("食品在您送交当天，距离到期日至少要有 30 天"))).toBeInTheDocument();
+  expect(f.getByRole("button", { name: "认捐这些物资" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.selectOptions(item, "白米（5 公斤）");
+  expect(f.getByLabelText("到期日")).toBeInTheDocument();
+  await userEvent.selectOptions(item, "电热水壶");
+  const condition = f.getByRole("group", { name: "状况" });
+  expect(within(condition).getByRole("radio", { name: "全新" })).toBeChecked();
+  expect(within(condition).getByRole("radio", { name: "二手" })).toBeInTheDocument();
+  expect(f.getByText("我们只接受全新的电器")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the donor page in Chinese has no English left: each message the form can give", async () => {
+  const fetchMock = donorRoutes({ "POST /api/pledges": reply(500, { error: "boom", message: "x" }) });
+  const { container } = renderAt("/donor", ZH);
+  const f = await zhForm();
+  await userEvent.click(await f.findByRole("button", { name: "认捐这些物资" }));
+  expect(f.getByRole("alert")).toHaveTextContent("请选择物资");
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.selectOptions(f.getByLabelText("物资"), "白米（5 公斤）");
+  await userEvent.clear(f.getByLabelText("数量"));
+  await userEvent.type(f.getByLabelText("数量"), "0");
+  await userEvent.click(f.getByRole("button", { name: "认捐这些物资" }));
+  expect(f.getByRole("alert")).toHaveTextContent("请填写数量，至少为 1");
+
+  await userEvent.clear(f.getByLabelText("数量"));
+  await userEvent.type(f.getByLabelText("数量"), "2");
+  fireEvent.change(f.getByLabelText("送交日期"), { target: { value: "" } });
+  await userEvent.click(f.getByRole("button", { name: "认捐这些物资" }));
+  expect(f.getByRole("alert")).toHaveTextContent("请选择送交日期");
+
+  fireEvent.change(f.getByLabelText("送交日期"), { target: { value: "2026-12-02" } });
+  await userEvent.click(f.getByRole("button", { name: "认捐这些物资" }));
+  expect(await f.findByRole("alert")).toHaveTextContent("没能保存您的认捐。请再试一次");
+  expectNoEnglish(container, NAMES);
+  expect(requestsTo(fetchMock, "POST /api/pledges")).toHaveLength(1);
+});
+
+test.each([
+  ["short_shelf_life", "这种食品离到期日太近。送交当天，它必须至少还有 30 天才到期"],
+  ["expiry_required", "请填写到期日"],
+  ["appliance_must_be_new", "我们只接受全新的电器"],
+  ["drop_off_in_past", "请选择今天或之后的日期"],
+])("the donor page in Chinese says the server's %s in Chinese", async (code, text) => {
+  donorRoutes({ "POST /api/pledges": reply(422, { error: code, message: "server words" }) });
+  const { container } = renderAt("/donor", ZH);
+  const f = await zhForm();
+  await userEvent.selectOptions(await f.findByLabelText("物资"), "白米（5 公斤）");
+  fireEvent.change(f.getByLabelText("送交日期"), { target: { value: "2026-12-02" } });
+  await userEvent.click(f.getByRole("button", { name: "认捐这些物资" }));
+  expect(await f.findByRole("alert")).toHaveTextContent(text);
+  expectNoEnglish(container, NAMES);
+});
+
+test("the donor page in Chinese has no English left: a pledge goes through, and the list shows each status", async () => {
+  donorRoutes({ "POST /api/pledges": reply(201, { id: 60, category: "rice", qty: 1, drop_off_date: "2026-12-02" }) });
+  const { container } = renderAt("/donor", ZH);
+  const table = await main().findByRole("table", { name: "我的捐赠" });
+  const [head, ...rows] = within(table).getAllByRole("row");
+  expect(within(head).getAllByRole("columnheader").map((c) => c.textContent)).toEqual([
+    "物资",
+    "已认捐",
+    "状态",
+    "已收到",
+    "已发出",
+    "库存中",
+    "已报废",
+  ]);
+  const cells = rows.map((r) => within(r).getAllByRole("cell").map((c) => c.querySelector(".cell-value")?.textContent));
+  expect(cells.map((c) => [c?.[0], c?.[2]])).toEqual([
+    ["电热水壶", "已作废"],
+    ["成人纸尿片（包）", "待送交"],
+    ["食用油（2 升）", "已收到"],
+    ["白米（5 公斤）", "已收到"],
+  ]);
+  expect(rows[0]).toHaveTextContent("送交日期后 14 天内未送到");
+  expect(main().getByText("我们绝不会显示谁领取了您的物资")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  const f = await zhForm();
+  await userEvent.selectOptions(f.getByLabelText("物资"), "白米（5 公斤）");
+  fireEvent.change(f.getByLabelText("送交日期"), { target: { value: "2026-12-02" } });
+  await userEvent.click(f.getByRole("button", { name: "认捐这些物资" }));
+  expect(await f.findByRole("status")).toHaveTextContent("谢谢您。请在 2026年12月2日把物资送到中心");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the donor page in Chinese has no English left: no pledge yet, and loads that fail", async () => {
+  donorRoutes({ "GET /api/me/pledges": [] });
+  const first = renderAt("/donor", ZH);
+  expect(await main().findByText("还没有捐赠记录")).toBeInTheDocument();
+  expect(main().getByText("您认捐的物资及其去向会显示在这里")).toBeInTheDocument();
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  donorRoutes({
+    "GET /api/item-categories": reply(500, { error: "boom", message: "x" }),
+    "GET /api/me/pledges": reply(500, { error: "boom", message: "x" }),
+  });
+  const second = renderAt("/donor", ZH);
+  expect(await main().findByText("现在无法加载物资清单")).toBeInTheDocument();
+  expect(await main().findByText("现在无法加载您的捐赠记录。请稍后再试")).toBeInTheDocument();
+  expectNoEnglish(second.container, NAMES);
 });

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { expectNoEnglish } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
 afterEach(() => {
@@ -462,4 +463,118 @@ test("away dates: with one senior the heading is just Away dates", async () => {
   awayApi();
   const card = await awayCard();
   expect(card.getByRole("heading", { name: "Away dates" })).toBeInTheDocument();
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = ["Lim Boon Huat", "Lim Mei Ling", "Lim Ah Kow"];
+
+test("the family page in Chinese has no English left: all well, with the days and the legend", async () => {
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  const { container } = renderAt("/family", ZH);
+  expect(await main().findByRole("heading", { name: "家属动态" })).toBeInTheDocument();
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
+  expect(card.getByText("已于 07:42 报平安")).toBeInTheDocument();
+  const cells = within(card.getByRole("list", { name: "最近 14 天" })).getAllByRole("listitem");
+  expect(cells[0]).toHaveTextContent("周三18");
+  expect(cells[0]).toHaveAttribute("title", "11月18日周三的状态：已报平安");
+  expect(cells[3]).toHaveTextContent("已处理");
+  expect(cells[5]).toHaveTextContent("外出");
+  const legend = card.getByRole("list", { name: "各日的含义" });
+  for (const word of ["已报平安", "已处理", "外出"]) expect(legend).toHaveTextContent(word);
+  expect(await main().findByText("还没有通知")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the family page in Chinese has no English left: the other states of today and a senior with no days", async () => {
+  const states: [DayState, string][] = [
+    ["NOT_YET", "还没有报平安"],
+    ["AWAY", "今天外出"],
+    ["CENTRE_ALERTED", "中心正在跟进"],
+    ["CLOSED", "今天已处理"],
+  ];
+  for (const [state, words] of states) {
+    familyApi({ "GET /api/family/seniors": [senior(state)], "GET /api/me/messages": [] });
+    const { container, unmount } = renderAt("/family", ZH);
+    expect(await main().findByText(words, { selector: ".today-state span" })).toBeInTheDocument();
+    expectNoEnglish(container, NAMES);
+    unmount();
+  }
+  familyApi({ "GET /api/family/seniors": [{ ...senior("NOT_YET"), days: [] }], "GET /api/me/messages": [] });
+  const { container } = renderAt("/family", ZH);
+  expect(await main().findByText("还没有报平安记录")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the family page in Chinese has no English left: asked to confirm, each answer, and an answer that fails", async () => {
+  let fail = true;
+  familyApi({
+    "GET /api/family/seniors": [ALERTED],
+    "GET /api/me/messages": [],
+    "POST /api/escalations/77/family-reply": () =>
+      fail ? reply(500, { error: "boom", message: "boom" }) : { id: 77, family_reply: "reached_ok" },
+  });
+  const { container } = renderAt("/family", ZH);
+  const banner = within(await main().findByRole("region", { name: "Lim Boon Huat 今天没有报平安" }));
+  expect(banner.getByRole("heading")).toHaveTextContent("Lim Boon Huat 今天没有报平安。您能联系上吗？");
+  expect(banner.getByRole("button", { name: "我联系上了，长者平安" })).toBeInTheDocument();
+  expect(banner.getByRole("button", { name: "我联系不上" })).toBeInTheDocument();
+  await userEvent.click(banner.getByRole("button", { name: "我联系上了，长者平安" }));
+  expect(await banner.findByRole("alert")).toHaveTextContent("没能发送您的回复。请再试一次");
+  expectNoEnglish(container, NAMES);
+  fail = false;
+  await userEvent.click(banner.getByRole("button", { name: "我联系上了，长者平安" }));
+  expect(await main().findByText("谢谢您。我们已通知中心")).toBeInTheDocument();
+});
+
+test("the family page in Chinese has no English left: told the centre they could not reach, and an answer already settled", async () => {
+  familyApi({
+    "GET /api/family/seniors": [senior("FAMILY_ALERTED", 77, null, "not_reached")],
+    "GET /api/me/messages": [],
+    "POST /api/escalations/77/family-reply": reply(409, { error: "conflict", message: "done" }),
+  });
+  const { container } = renderAt("/family", ZH);
+  expect(await main().findByRole("heading", { name: "您说联系不上长者。中心正在跟进" })).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "我现在联系上了，长者平安" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("这件事已经处理完了");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the family page in Chinese has no English left: nobody linked, and a load that fails", async () => {
+  familyApi({ "GET /api/family/seniors": [], "GET /api/me/messages": [] });
+  const first = renderAt("/family", ZH);
+  expect(await main().findByText("您的账户还没有关联任何长者")).toBeInTheDocument();
+  expect(main().getByText("长者同意后，中心会为您添加")).toBeInTheDocument();
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  familyApi({ "GET /api/family/seniors": reply(500, { error: "boom", message: "boom" }), "GET /api/me/messages": [] });
+  const second = renderAt("/family", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("现在无法加载今天的消息。请稍后再试");
+  expect(main().getByRole("button", { name: "再试一次" })).toBeInTheDocument();
+  expectNoEnglish(second.container, NAMES);
+});
+
+test("the family page in Chinese has no English left: away dates, empty, listed, adding and refused", async () => {
+  const second = { ...ALL_WELL, senior_id: 212, name: "Lim Ah Kow" };
+  awayApi({
+    "GET /api/family/seniors": [ALL_WELL, second],
+    "GET /api/seniors/211/absences": [IN_PROGRESS, { ...LATER, reason: "Travelling" }],
+    "GET /api/seniors/212/absences": [],
+    "POST /api/seniors/211/absences": reply(409, { error: "case_open", message: "refused" }),
+  });
+  const { container } = renderAt("/family", ZH);
+  const empty = within(await main().findByRole("region", { name: "Lim Ah Kow 的外出日期" }));
+  expect(await empty.findByText("没有外出日期")).toBeInTheDocument();
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat 的外出日期" }));
+  const rows = within(await card.findByRole("list")).getAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("11月30日至12月3日");
+  expect(rows[0]).toHaveTextContent("住院");
+  expect(rows[1]).toHaveTextContent("旅行");
+  await userEvent.click(card.getByRole("button", { name: "添加外出日期" }));
+  await userEvent.click(card.getByRole("button", { name: "保存外出日期" }));
+  const first = card.getByLabelText("外出第一天");
+  await waitFor(() => expect(first).toHaveAccessibleDescription("请先回复今天未报平安的询问"));
+  expectNoEnglish(container, NAMES);
 });
