@@ -129,9 +129,9 @@ test("Today lists the meal, the visit and the goods with what, who and when", as
       meals: [LUNCH_ORDER],
       visits: [{ kind: "visit", window_start: sgt("10:10"), window_end: sgt("12:10"), volunteer_first_name: "Ahmad" }],
       goods: [
-        { category_name: "Rice (5 kg bag)", qty: 1, status: "allocated", delivery: "deliver" },
-        { category_name: "Cooking oil (2 L)", qty: 1, status: "allocated", delivery: "collect" },
-        { category_name: "Adult diapers (pack)", qty: 2, status: "allocated", delivery: "collect" },
+        { category: "rice", category_name: "Rice (5 kg bag)", qty: 1, status: "allocated", delivery: "deliver" },
+        { category: "oil", category_name: "Cooking oil (2 L)", qty: 1, status: "allocated", delivery: "collect" },
+        { category: "adult_diapers", category_name: "Adult diapers (pack)", qty: 2, status: "allocated", delivery: "collect" },
       ],
     },
   });
@@ -444,9 +444,10 @@ test("the home in Chinese has no English left: checked in, with a meal, a visit 
         { kind: "visit", window_start: null, window_end: null, volunteer_first_name: "Ahmad" },
       ],
       goods: [
-        { category_name: "食用油（2 升）", qty: 1, status: "allocated", delivery: "collect" },
-        { category_name: "成人纸尿片（包）", qty: 2, status: "allocated", delivery: "collect" },
-        { category_name: "白米（5 公斤）", qty: 1, status: "allocated", delivery: "deliver" },
+        { category: "oil", category_name: "Cooking oil (2 L)", qty: 1, status: "allocated", delivery: "collect" },
+        { category: "adult_diapers", category_name: "Adult diapers (pack)", qty: 2, status: "allocated", delivery: "collect" },
+        { category: "rice", category_name: "Rice (5 kg bag)", qty: 1, status: "allocated", delivery: "deliver" },
+        { category: "mystery", category_name: "鲜花", qty: 1, status: "allocated", delivery: "collect" },
       ],
     },
   });
@@ -458,6 +459,7 @@ test("the home in Chinese has no English left: checked in, with a meal, a visit 
   expect(today.getByText(whole("食用油（2 升）已备好，可到中心自取"))).toBeInTheDocument();
   expect(today.getByText(whole("成人纸尿片（包） × 2 已备好，可到中心自取"))).toBeInTheDocument();
   expect(today.getByText(whole("义工会送来白米（5 公斤）"))).toBeInTheDocument();
+  expect(today.getByText(whole("鲜花已备好，可到中心自取"))).toBeInTheDocument(); // a code the dictionary lacks: the server's name
   expect(screen.getByText(/您已在\s*08:31\s*报平安/)).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });

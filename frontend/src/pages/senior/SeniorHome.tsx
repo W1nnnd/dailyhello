@@ -5,7 +5,7 @@ import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { AbsenceOut, CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import Keep from "../../components/Keep";
-import { Key, localName, useI18n } from "../../i18n";
+import { categoryName, Key, localName, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
 import { absencesPath, todayOn } from "../awayDates";
 import { AWAY_DONE_ID, awayCardId, AwayStatus } from "./AwayStatus";
@@ -53,10 +53,11 @@ type I18n = ReturnType<typeof useI18n>;
 /** What the senior's last action on the day did, in words under Today (kept as data so a switch of language rewrites it). */
 type TodayNote = { kind: "ordered"; meal: MealKind; dish: string; dishZh?: string | null } | { kind: "cancelled"; meal: MealKind };
 
-/** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". The category's name
- *  arrives in the reader's language. */
-function goodsLine(g: SeniorGoodsOut, { t, tn }: I18n): string {
-  const what = g.qty === 1 ? g.category_name : `${g.category_name} × ${g.qty}`;
+/** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". The category is named in
+ *  the reader's language by its code. */
+function goodsLine(g: SeniorGoodsOut, { t, tn, lang }: I18n): string {
+  const name = categoryName(lang, g.category, g.category_name);
+  const what = g.qty === 1 ? name : `${name} × ${g.qty}`;
   if (g.delivery === "collect") return tn("senior.home.goods_collect", g.qty, { what });
   return t("senior.home.goods_bring", { what });
 }

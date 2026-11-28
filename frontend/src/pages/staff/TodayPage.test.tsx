@@ -72,7 +72,7 @@ const GOH = row("Goh Kim Seng", 360, {
       status: "placed",
     },
   ],
-  goods: [{ category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
+  goods: [{ category: "adult_diapers", category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status: "open" }],
   overdue_deliveries: 1,
 });
 const OPEN_CALL = { id: 77, reason: "mood_not_good" as const, created_at: sgt("07:47"), done_at: null, note: null, detail: null };
@@ -1127,12 +1127,12 @@ const DATA_WORDS = [
   "Nobody came to the door",
   "Phone battery was flat",
   "No answer at the door",
-  "Adult diapers (pack)", // the server writes a category's name in the reader's language: a fixture here is English
+  "Mystery box", // a category the dictionary does not know shows the server's own name
 ];
 
 test("the board in Chinese has no English left", async () => {
   inChinese();
-  const goods = (task_status: string) => ({ category_name: "成人纸尿裤（包）", qty: 2, status: "allocated", task_status });
+  const goods = (task_status: string) => ({ category: "adult_diapers", category_name: "Adult diapers (pack)", qty: 2, status: "allocated", task_status });
   const meal = (m: "lunch" | "dinner", status: "placed" | "delivered" | "failed") => ({
     meal: m,
     dish_name: "Fish porridge",
@@ -1173,7 +1173,7 @@ test("the board in Chinese has no English left", async () => {
   expect(table).toBeInTheDocument();
   expectNoEnglish(container, DATA_WORDS);
   // the strip's counts and the headline are in Chinese, with their numbers
-  expect(main().getByRole("list", { name: "今日数字" })).toHaveTextContent("需要跟进");
+  expect(main().getByRole("list", { name: "今日概况" })).toHaveTextContent("需要跟进");
   expect(main().getByRole("heading", { level: 1 })).toHaveTextContent("需要跟进");
   // a row with two actions
   expect(within(await rowOf("Lim Boon Huat")).getAllByRole("button").map((b) => b.textContent)).toEqual(["跟进", "标记已回电"]);
@@ -1236,7 +1236,7 @@ test("the follow-up panel in Chinese has no English left", async () => {
   await userEvent.click(panel.getByRole("button", { name: "发送" })); // no volunteer chosen
   expect(await panel.findByRole("alert")).toBeInTheDocument();
   expectNoEnglish(container, DATA_WORDS);
-  await userEvent.click(panel.getByRole("button", { name: "以结果结案" }));
+  await userEvent.click(panel.getByRole("button", { name: "选择结果并结案" }));
   await userEvent.click(panel.getByRole("button", { name: "结案" }));
   expect(await panel.findByRole("alert")).toBeInTheDocument();
   expectNoEnglish(container, DATA_WORDS); // the outcome form with its error
@@ -1316,4 +1316,66 @@ test("saving one of two call-backs moves focus to the other's button", async () 
   await waitFor(async () =>
     expect(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toHaveFocus(),
   );
+});
+
+test("a goods line in Chinese names the category from its code, with nothing after the full-width comma", async () => {
+  inChinese();
+  const goods = (category: string, category_name: string, task_status: string) => ({ category, category_name, qty: 2, status: "allocated", task_status });
+  board(() => [{ ...GOH, meals: [], overdue_deliveries: 0, goods: [goods("adult_diapers", "Adult diapers (pack)", "open"), goods("mystery", "Mystery box", "assigned")] }]);
+  renderAt("/staff", ZH);
+  const lines = within(await rowOf("Goh Kim Seng")).getAllByText((_, el) => el?.classList.contains("delivery") ?? false);
+  expect(lines.map((l) => l.textContent)).toEqual(["成人纸尿片（包） × 2，待安排", "Mystery box × 2，在途中"]);
+});
+
+test("a call-back saved when nothing focusable is left does not take focus on a later refresh", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // The row's other call-back is a concern waiting on an open case: no button for it after the save
+  const waiting = { ...LIM_FAMILY, follow_up: OPEN_CALL, concerns: [] as TodayRow["concerns"] };
+  let rows: TodayRow[] = [waiting];
+  board(() => rows, {
+    "POST /api/follow-ups/77/done": () => {
+      rows = [{ ...waiting, follow_up: { ...CONCERN, id: 79 }, concerns: [{ ...CONCERN_WORDS, id: 79 }] }];
+      return { ...OPEN_CALL, done_at: sgt("12:30") };
+    },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Lim Boon Huat")).getByRole("button", { name: "Mark called: Lim Boon Huat" }));
+  await userEvent.click(main().getByRole("button", { name: "Save call" }));
+  await waitFor(() => expect(concernLine()).toBeInTheDocument());
+  expect(within(await rowOf("Lim Boon Huat")).queryByRole("button", { name: /Mark called/ })).toBeNull();
+  // The case closes at a later refresh and the concern becomes callable: focus is not taken
+  rows = [{ ...rows[0], state: "CLOSED", escalation_stage: null }];
+  await act(async () => {
+    vi.advanceTimersByTime(15_000);
+  });
+  const button = await within(await rowOf("Lim Boon Huat")).findByRole("button", { name: "Mark called: Lim Boon Huat" });
+  expect(button).not.toHaveFocus();
+  vi.useRealTimers();
+});
+
+test("the history's lead follows the case's own contact while the senior's detail is absent", async () => {
+  const late = { ...CASE, family_notified_at: null };
+  const steps = () => within(screen.getByRole("list", { name: "What has happened" })).getAllByRole("listitem").map((li) => li.textContent);
+  // the detail request fails: a named contact means no lead, none means the lead
+  board(() => ELEVEN, { "GET /api/escalations/97": late, "GET /api/seniors/355": reply(500, { error: "boom", message: "Server error" }) });
+  const first = renderAt("/staff");
+  await openPanel();
+  await waitFor(() => expect(steps()).toEqual(["10:01No check-in", "11:01Centre alerted"]));
+  first.unmount();
+  // the detail has not arrived (yet): the same
+  board(() => ELEVEN, { "GET /api/escalations/97": late, "GET /api/seniors/355": () => new Promise(() => {}) });
+  renderAt("/staff");
+  await openPanel();
+  await waitFor(() => expect(steps()).toEqual(["10:01No check-in", "11:01Centre alerted"]));
+});
+
+test("a case with no contact says so while the senior's detail has not arrived, and when it fails", async () => {
+  const none = { ...CASE, family_notified_at: null, family_contact_name: null };
+  for (const detail of [() => new Promise(() => {}), reply(500, { error: "boom", message: "Server error" })]) {
+    board(() => ELEVEN, { "GET /api/escalations/97": none, "GET /api/seniors/355": detail });
+    const { unmount } = renderAt("/staff");
+    const panel = await openPanel();
+    expect(await panel.findByText("No family contact. Centre alerted", { selector: ".case-step-text" })).toBeInTheDocument();
+    unmount();
+  }
 });

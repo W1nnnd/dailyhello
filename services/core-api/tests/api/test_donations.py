@@ -411,11 +411,13 @@ def test_today_views_show_goods(w):
     w.request("canned", 1, delivery="collect")
     row = [r for r in w.client.get("/api/today", headers=w.staff_h).json()["rows"]
            if r["senior_id"] == w.senior.user_id][0]
-    assert row["goods"] == [{"category_name": "Rice (5 kg bag)", "qty": 1, "status": "allocated", "task_status": "open"}]
+    assert row["goods"] == [{"category": "rice", "category_name": "Rice (5 kg bag)", "qty": 1, "status": "allocated",
+                             "task_status": "open"}]
     mine = w.client.get("/api/me/today", headers=w.senior_h).json()
     assert sorted((g["category_name"], g["delivery"]) for g in mine["goods"]) == [
         ("Canned food (can)", "collect"), ("Rice (5 kg bag)", "deliver")]
-    assert {"category_name", "qty", "status", "delivery"} == keys(mine["goods"])
+    assert {"category", "category_name", "qty", "status", "delivery"} == keys(mine["goods"])
+    assert sorted(g["category"] for g in mine["goods"]) == ["canned", "rice"]
 
 
 def test_every_donation_write_is_audited(w):

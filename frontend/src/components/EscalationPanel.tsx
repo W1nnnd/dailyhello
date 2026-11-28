@@ -411,7 +411,9 @@ export default function EscalationPanel({
   const sendIsPrimary = !onItsWay && mode === "idle";
   const earlierDay =
     detail && today && detail.day !== today ? fmt.dayParts(detail.day).full : null;
-  const hasContact = senior ? senior.contacts.length > 0 : detail?.family_contact_name != null ? true : null;
+  // The case's own first contact decides while the senior's detail is absent (loading or failed); once it is there,
+  // a contact in either place counts
+  const hasContact = detail ? detail.family_contact_name !== null || (senior?.contacts.length ?? 0) > 0 : null;
   const steps = detail ? timeline(detail, senior?.checkin_end ?? null, t, hasContact) : [];
 
   const actions = closed ? (

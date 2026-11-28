@@ -351,15 +351,17 @@ def todays_goods(session: Session, senior_ids: list[int], today: date) -> dict[i
                            .order_by(Task.id))
     for task, request in rows:
         if sgt_day(task.window_start) <= today <= sgt_day(task.window_end):
-            out.setdefault(task.senior_id, []).append({"category_name": names[request.category], "qty": request.qty,
-                                                       "status": request.status, "task_status": task.status})
+            out.setdefault(task.senior_id, []).append({"category": request.category, "category_name": names[request.category],
+                                                       "qty": request.qty, "status": request.status,
+                                                       "task_status": task.status})
     return out
 
 
 def senior_goods(session: Session, senior_id: int) -> list[dict]:
     """The senior's own requests that are ready but not yet in their hands."""
     names = _names(session)
-    return [{"category_name": names[r.category], "qty": r.qty, "status": r.status, "delivery": r.delivery}
+    return [{"category": r.category, "category_name": names[r.category], "qty": r.qty, "status": r.status,
+             "delivery": r.delivery}
             for r in session.scalars(select(ItemRequest).where(ItemRequest.senior_id == senior_id,
                                                                ItemRequest.status == "allocated")
                                      .order_by(ItemRequest.id))]

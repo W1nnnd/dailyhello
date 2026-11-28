@@ -98,6 +98,7 @@ export interface SeniorMealOut {
 }
 
 export interface SeniorGoodsOut {
+  category: string; // the code: the page names it in the reader's language
   category_name: string;
   qty: number;
   status: string;
@@ -328,6 +329,7 @@ export interface TodayMeal {
 }
 
 export interface TodayGoods {
+  category: string;
   category_name: string;
   qty: number;
   status: string; // the request: allocated, delivered

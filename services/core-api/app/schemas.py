@@ -572,6 +572,7 @@ class SeniorMealOut(BaseModel):
 
 
 class SeniorGoodsOut(BaseModel):
+    category: str  # the code, so a page can name it in the reader's language
     category_name: str
     qty: int
     status: str

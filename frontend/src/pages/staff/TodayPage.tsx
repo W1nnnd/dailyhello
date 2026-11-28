@@ -12,7 +12,7 @@ import EscalationPanel, { usePanelBeside } from "../../components/EscalationPane
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
 import Keep from "../../components/Keep";
-import { Key, Lang, useI18n } from "../../i18n";
+import { categoryName, Key, Lang, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate } from "../../utils/time";
 import CallBackForm from "./CallBackForm";
 import { Badge, CHECKIN_LOOK, timeOn } from "./shared";
@@ -231,14 +231,14 @@ function mealLine(m: TodayMeal, { t }: I18n): DeliveryLine {
 }
 
 function goodsLine(g: TodayGoods, { t, lang }: I18n): DeliveryLine {
-  // The category's name is the server's own, in the reader's language
-  const what = `${g.category_name} × ${g.qty}${MARKS[lang].pause}`;
+  // The category is named in the reader's language by its code; a code the dictionary lacks shows the server's name
+  const what = `${categoryName(lang, g.category, g.category_name)} × ${g.qty}${MARKS[lang].pause}`;
   const word = GOODS_STATUS[g.task_status];
   return [<Keep text={what} />, word ? t(word) : g.task_status];
 }
 
 function deliveries(r: TodayRow, i: I18n): ReactNode {
-  const { t, tn } = i;
+  const { t, tn, lang } = i;
   const lines = [...r.meals.map((m) => mealLine(m, i)), ...r.goods.map((g) => goodsLine(g, i))];
   if (lines.length === 0 && r.overdue_deliveries === 0)
     return (
@@ -250,7 +250,10 @@ function deliveries(r: TodayRow, i: I18n): ReactNode {
     <div className="deliveries">
       {lines.map(([what, status], n) => (
         <span key={n} className="delivery">
-          <span>{what}</span> <span className="delivery-status">{status}</span>
+          <span>{what}</span>
+          {/* in English a space follows the comma; in Chinese nothing follows a full-width mark */}
+          {lang === "en" && " "}
+          <span className="delivery-status">{status}</span>
         </span>
       ))}
       {r.overdue_deliveries > 0 && (
@@ -345,21 +348,20 @@ export default function TodayPage() {
 
   // After "Save call" the row's button is gone: its new "Called back at" line takes focus; when another call-back is
   // still open on the row, its "Mark called" button does (the line is not there: the row now shows that call-back).
+  // The mark is spent by the first board that follows the save, whether or not something took focus: a later
+  // refresh never moves focus.
   useEffect(() => {
     const saved = focusCalled.current;
     if (saved === null) return;
+    focusCalled.current = null;
     const line = document.getElementById(`called-${saved.followUpId}`);
     if (line) {
       line.focus();
-      focusCalled.current = null;
       return;
     }
     const next = board?.rows.find((r) => r.senior_id === saved.seniorId);
     const call = next ? actionableCall(next) : null;
-    if (call !== null && call.id !== saved.followUpId) {
-      callButtons.current.get(saved.seniorId)?.focus();
-      focusCalled.current = null;
-    }
+    if (call !== null && call.id !== saved.followUpId) callButtons.current.get(saved.seniorId)?.focus();
   }, [board]);
 
   useEffect(() => {
