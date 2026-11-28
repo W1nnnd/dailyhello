@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { AuditOut, UserOut } from "../../api/types";
+import type { AuditOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { reply } from "../../test/mockApi";
 import { auditSentence } from "./AuditPage";
 
@@ -11,7 +12,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Priya Nair", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 
 let nextId = 1000;
 function entry(action: string, fields: Partial<AuditOut> = {}): AuditOut {

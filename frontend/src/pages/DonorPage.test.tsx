@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { DonorPledgeOut, ItemCategoryOut, UserOut } from "../api/types";
+import type { DonorPledgeOut, ItemCategoryOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { testUser } from "../test/users";
 import { expectNoEnglish, whole } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
@@ -17,7 +18,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-01T02:00:00Z")); // 10:00 on 1 Dec in Singapore
 });
 
-const DONOR: UserOut = { id: 14, name: "Grace Ong", role: "donor", centre_id: 1 };
+const DONOR = testUser({ id: 14, name: "Grace Ong", role: "donor", centre_id: 1 });
 
 // The server's order: by name.
 const CATEGORIES: ItemCategoryOut[] = [

@@ -10,8 +10,7 @@ export interface UserOut {
   name: string;
   role: Role;
   centre_id: number;
-  /** Always sent by the server. Optional here so a test's user may leave it out: then the screen keeps its language. */
-  language?: Language;
+  language: Language;
 }
 
 /** PATCH /api/auth/me: what a signed-in person may change about their own account. */

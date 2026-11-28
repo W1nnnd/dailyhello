@@ -5,13 +5,14 @@ import { TOKEN_KEY } from "./api/client";
 import type { DemoClockOut, Role, UserOut } from "./api/types";
 import App from "./App";
 import { mockApi, requestsTo } from "./test/mockApi";
+import { testUser } from "./test/users";
 
 const USERS: Record<Role, UserOut> = {
-  senior: { id: 11, name: "Tan Ah Lian", role: "senior", centre_id: 1 },
-  family: { id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 },
-  volunteer: { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 },
-  donor: { id: 14, name: "Grace Ong", role: "donor", centre_id: 1 },
-  staff: { id: 15, name: "Priya Nair", role: "staff", centre_id: 1 },
+  senior: testUser({ id: 11, name: "Tan Ah Lian", role: "senior", centre_id: 1 }),
+  family: testUser({ id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 }),
+  volunteer: testUser({ id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 }),
+  donor: testUser({ id: 14, name: "Grace Ong", role: "donor", centre_id: 1 }),
+  staff: testUser({ id: 15, name: "Priya Nair", role: "staff", centre_id: 1 }),
 };
 
 const HOMES: Record<Role, { path: string; title: string | RegExp }> = {

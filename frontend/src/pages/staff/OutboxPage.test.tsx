@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 
-import type { OutboxOut, UserOut } from "../../api/types";
+import type { OutboxOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { reply } from "../../test/mockApi";
 
 afterEach(() => {
@@ -9,7 +10,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Priya Nair", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 
 const SENT: OutboxOut[] = [
   {

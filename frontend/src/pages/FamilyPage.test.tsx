@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut, UserOut } from "../api/types";
+import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { testUser } from "../test/users";
 import { expectNoEnglish } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
@@ -11,7 +12,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const FAMILY: UserOut = { id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 };
+const FAMILY = testUser({ id: 12, name: "Lim Mei Ling", role: "family", centre_id: 1 });
 
 /** 14 days, 18 Nov to 1 Dec 2026, checked in at 07:42 SGT (23:42 UTC the day before); `today` sets 1 Dec. */
 function days(today: DayState, checkedInToday: string | null = null) {

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, UserOut } from "../../api/types";
+import type { StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -10,7 +11,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Priya Nair", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 const CLOCK = { now: "2026-12-06T02:00:00Z", offset_minutes: 0, is_demo: false }; // 6 Dec, 10:00 in Singapore
 
 const WIPES: StaffPledgeOut = {

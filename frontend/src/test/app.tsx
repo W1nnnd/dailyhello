@@ -7,6 +7,7 @@ import type { UserOut } from "../api/types";
 import App from "../App";
 import type { Lang } from "../i18n";
 import { mockApi } from "./mockApi";
+import { renderingIn } from "./users";
 
 /** Signs `user` in and answers the shell's call; `routes` add the page's own. */
 export function signedInAs(user: UserOut, routes: Record<string, unknown> = {}) {
@@ -18,12 +19,14 @@ export function signedInAs(user: UserOut, routes: Record<string, unknown> = {}) 
  *  wins, as in the app. */
 export function renderAt(path: string, { lang }: { lang?: Lang } = {}) {
   window.history.pushState({}, "", path);
+  renderingIn(lang ?? "en");
   return render(<App lang={lang} />);
 }
 
 /** As the app runs in development (main.tsx): StrictMode mounts each component's effects twice. */
 export function renderStrictAt(path: string, { lang }: { lang?: Lang } = {}) {
   window.history.pushState({}, "", path);
+  renderingIn(lang ?? "en");
   return render(
     <StrictMode>
       <App lang={lang} />

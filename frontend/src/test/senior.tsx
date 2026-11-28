@@ -1,11 +1,12 @@
 // Test helpers for the senior pages: a signed-in senior, the centre's clock at a Singapore time, and the day's
 // meal cut-offs. The day is 1 Dec 2026; Singapore is UTC+8, so 08:30 SGT is 00:30 UTC.
 import { TOKEN_KEY } from "../api/client";
-import type { DemoClockOut, MealOptionsOut, SeniorTodayOut, UserOut } from "../api/types";
+import type { DemoClockOut, MealOptionsOut, SeniorTodayOut } from "../api/types";
 import { mockApi } from "./mockApi";
+import { testUser } from "./users";
 
 // No `language`: the screen keeps the language a test renders in (`renderAt(path, { lang: "zh" })`).
-export const SENIOR: UserOut = { id: 114, name: "Tan Ah Mei", role: "senior", centre_id: 6 };
+export const SENIOR = testUser({ id: 114, name: "Tan Ah Mei", role: "senior", centre_id: 6 });
 
 /** "08:30" → the UTC instant of 08:30 on 1 Dec 2026 in Singapore. */
 export function sgt(hhmm: string): string {

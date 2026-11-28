@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { AbsenceOut, CheckinDayOut, SeniorDetailOut, StaffUserOut, TodayRow, UserOut } from "../../api/types";
+import type { AbsenceOut, CheckinDayOut, SeniorDetailOut, StaffUserOut, TodayRow } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
@@ -12,7 +13,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Priya Nair", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 
 function sgt(hhmm: string, day = 1): string {
   const [h, m] = hhmm.split(":").map(Number);

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { UserOut, VolunteerTaskOut } from "../api/types";
+import type { VolunteerTaskOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
+import { testUser } from "../test/users";
 import { expectNoEnglish } from "../test/chinese";
 import { reply, requestsTo } from "../test/mockApi";
 
@@ -11,7 +12,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const AHMAD: UserOut = { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 };
+const AHMAD = testUser({ id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 });
 
 /** "12:10" → the UTC instant of that Singapore time on 1 Dec 2026. */
 function sgt(hhmm: string): string {

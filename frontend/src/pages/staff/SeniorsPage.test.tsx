@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { SeniorListOut, UserOut } from "../../api/types";
+import type { SeniorListOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
@@ -11,7 +12,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Priya Nair", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 
 function senior(id: number, name: string, fields: Partial<SeniorListOut> = {}): SeniorListOut {
   return {

@@ -8,9 +8,9 @@ import type {
   SeniorDetailOut,
   StaffUserOut,
   TodayRow,
-  UserOut,
-} from "../../api/types";
+  } from "../../api/types";
 import { renderAt, renderStrictAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
@@ -20,7 +20,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Nur Aisyah", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Nur Aisyah", role: "staff", centre_id: 1 });
 
 /** "10:01" → the UTC instant of that Singapore time on 1 Dec 2026. */
 function sgt(hhmm: string, day = 1): string {

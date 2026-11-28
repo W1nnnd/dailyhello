@@ -1,8 +1,9 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { StaffTaskOut, StaffUserOut, UserOut } from "../../api/types";
+import type { StaffTaskOut, StaffUserOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { testUser } from "../../test/users";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -10,7 +11,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const STAFF: UserOut = { id: 1, name: "Nur Aisyah", role: "staff", centre_id: 1 };
+const STAFF = testUser({ id: 1, name: "Nur Aisyah", role: "staff", centre_id: 1 });
 
 function sgt(hhmm: string, day = 1): string {
   const [h, m] = hhmm.split(":").map(Number);
