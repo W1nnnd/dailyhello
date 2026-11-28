@@ -149,7 +149,7 @@ test("the sign-in page shows the day's timetable and the form in both modes", as
   title();
   let form = screen.getByRole("region", { name: "Sign in" });
   const who = within(form).getByRole("group", { name: "Who is signing in" });
-  expect(within(who).getByRole("button", { name: "Staff, volunteers, family and donors" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(who).getByRole("button", { name: "Staff and others" })).toHaveAttribute("aria-pressed", "true");
   expect(within(who).getByRole("button", { name: "Seniors" })).toHaveAttribute("aria-pressed", "false");
   expect(within(form).getByRole("heading", { level: 2, name: "Sign in with your email" })).toBeInTheDocument();
   expect(within(form).getByLabelText("Email")).toHaveAttribute("type", "email");
@@ -193,12 +193,24 @@ describe("the sign-in page draws the scene of the Singapore time of day", () => 
   });
 });
 
-test("the email tab shows a short label on narrow screens but keeps its full name", async () => {
-  mockApi({});
-  renderLogin("/login?mode=senior");
-  const tab = screen.getByRole("button", { name: "Staff, volunteers, family and donors" });
-  expect(within(tab).getByText("Staff and others")).toBeInTheDocument();
-  expect(within(tab).getByText("Staff, volunteers, family and donors")).toBeInTheDocument();
+describe("each half of the mode switch is named by the words it shows, and the email half says who it is for", () => {
+  test.each([
+    ["en", "Staff and others", "Staff, volunteers, family and donors", "Seniors"],
+    ["zh", "职员及其他", "职员、义工、家属和捐赠者", "长者"],
+  ] as const)("in %s", async (lang, email, everyone, seniors) => {
+    mockApi({});
+    renderAt("/login?mode=senior", { lang });
+    const who = screen.getByRole("group");
+    const halves = within(who).getAllByRole("button");
+    expect(halves.map((b) => b.textContent)).toEqual([email, seniors]); // what each half shows, at every width
+    // Label in name (WCAG 2.5.3): the accessible name is the visible words; the full wording is the description.
+    expect(halves[0]).toHaveAccessibleName(email);
+    expect(halves[0]).toHaveAccessibleDescription(everyone);
+    expect(halves[1]).toHaveAccessibleName(seniors);
+    expect(within(who).getByRole("button", { name: seniors })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(who).getByRole("button", { name: email }));
+    expect(within(screen.getByRole("group")).getByRole("button", { name: email })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 describe("the sign-in page in Chinese has no English left", () => {

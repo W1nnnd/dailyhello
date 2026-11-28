@@ -82,9 +82,40 @@ test("the page band renders its title as the page's h1", () => {
 });
 
 test("a page band with a title alone has no empty lead, picture or extra", () => {
-  const { container } = render(<PageBand title="My tasks" />);
+  const { container } = render(<PageBand title="My tasks" tone="visit" />);
   const band = container.querySelector("header.page-band")!;
-  expect(band).toHaveClass("page-band-morning"); // the default tone
+  expect(band).toHaveClass("page-band-visit"); // the tone the page named
   expect(band.querySelectorAll("p, svg, .page-band-picture, .page-band-extra")).toHaveLength(0);
   expect(screen.getByRole("heading", { level: 1, name: "My tasks" })).toBeInTheDocument();
+});
+
+test("a page band has no tone of its own: every page names what it is about", () => {
+  // @ts-expect-error `tone` is required, so a band never takes a service's tint (or the morning's) by accident
+  const untoned = <PageBand title="My tasks" />;
+  expect(untoned.props.tone).toBeUndefined();
+});
+
+/** Every colour a picture paints with: `none`, or a token from tokens.css. Never a colour of its own. */
+test.each(Object.entries({ ...PICTURES, "BrandMark at 32": <BrandMark size={32} /> }))(
+  "every fill and stroke in a picture is a token or none: %s",
+  (_name, picture) => {
+    const { container } = render(picture);
+    const painted = Array.from(container.querySelectorAll("svg, svg *")).flatMap((el) =>
+      ["fill", "stroke"].filter((a) => el.hasAttribute(a)).map((a) => `${el.tagName} ${a}=${el.getAttribute(a)}`),
+    );
+    expect(painted.length).toBeGreaterThan(0);
+    expect(painted.filter((p) => !/=(none|var\(--[a-z0-9-]+\))$/.test(p))).toEqual([]);
+  },
+);
+
+test("the telephone's keys sit on an even, square grid", () => {
+  const { container } = render(<Telephone />);
+  const keys = Array.from(container.querySelectorAll("circle"));
+  const steps = (axis: "cx" | "cy") => {
+    const at = [...new Set(keys.map((k) => Number(k.getAttribute(axis))))].sort((a, b) => a - b);
+    return at.slice(1).map((v, i) => v - at[i]);
+  };
+  expect(keys).toHaveLength(9);
+  expect(steps("cx")).toEqual([10, 10]);
+  expect(steps("cy")).toEqual([10, 10]);
 });

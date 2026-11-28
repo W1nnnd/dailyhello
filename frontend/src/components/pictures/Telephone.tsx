@@ -1,7 +1,8 @@
 // A call back: a telephone, its handset resting on the base.
 import { PictureProps, Spot } from "./base";
 
-const KEYS = [38, 48, 58].flatMap((x) => [57, 66, 75].map((y) => [x, y]));
+// Nine keys on a square 10px grid, centred on the base (48, 66).
+const KEYS = [38, 48, 58].flatMap((x) => [56, 66, 76].map((y) => [x, y]));
 
 export function Telephone({ className }: PictureProps) {
   return (

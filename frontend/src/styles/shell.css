@@ -1,7 +1,8 @@
 /* Shell: the ground, the top bar (wordmark, staff nav, user), the demo-clock band and the page column.
    The design system's top bar (64px, white, 1px hairline) over the editorial-greeting column (taste skill, seed
    433263913): 12 x 77 + 11 x 16 = 1100. Every bar is one row at every width and text size: when it runs out of
-   room the wordmark gives up its name and keeps its mark. Below 1024px the staff nav folds behind Menu. */
+   room the wordmark gives up its name and keeps its mark (on a senior's phone always: 640px and less). Under 64rem
+   (1024px at 100%) the staff nav folds behind Menu. */
 
 /* ---------- the ground ---------- */
 .shell {
@@ -65,6 +66,7 @@
 .topbar {
   border-bottom: 1px solid var(--color-hairline);
   background: var(--color-canvas);
+  container: topbar / inline-size; /* the staff nav folds by the bar's width in rem, so a larger text size folds it sooner */
 }
 .topbar-inner,
 .column {
@@ -152,6 +154,10 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
+.senior .topbar .sign-out:hover {
+  text-decoration-thickness: 3px; /* its own hover: the line thickens where it is, it does not jump */
+  text-underline-offset: 6px;
+}
 .topbar .menu-toggle {
   display: none;
 }
@@ -211,8 +217,10 @@
   margin-bottom: var(--space-xl);
 }
 
-@media (max-width: 1024px) {
-  /* The staff bar: the wordmark, then the language switch, Sign out and Menu, on one row; the open menu below. */
+@container topbar (max-width: 64rem) {
+  /* The staff bar under 64rem (1024px at 100%, 1280px with the text at 125%): the wordmark, then the language switch,
+     Sign out and Menu, on one row; the open menu below. A rem, not a px, width: at 1025px and 125% the six links,
+     the name, the switch and Sign out ran 18px into the gutter. */
   .staff .topbar-inner {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -254,6 +262,12 @@
 @media (max-width: 640px) {
   .whoami-name {
     display: none;
+  }
+  /* A senior's bar on a phone: the mark stands alone, so the 60px language switch and Sign out keep their row. The
+     link stays a 60px target and keeps "DailyHello" as its name for a screen reader (the name wraps out of sight). */
+  .senior .topbar .brand {
+    flex: none;
+    width: var(--target-min);
   }
   .topbar-inner {
     column-gap: var(--space-md);

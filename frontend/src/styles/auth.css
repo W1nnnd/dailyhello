@@ -62,6 +62,12 @@
   line-height: 1.5;
   text-wrap: pretty; /* no word alone on the last line */
 }
+/* Chinese: a line breaks at a punctuation mark or a space, never inside a word (捐 / 赠, 餐 / 食, 家 / 属); a run with
+   no such place still breaks anywhere, so it never leaves its column. */
+:lang(zh-Hans) :is(.auth-hello .sub, .auth .side-note, .schedule dd) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 /* The scene's box takes its size from the column, never from the text size, so the drawing is always fitted by its
    width and its blocks keep their places. The drawing keeps a fifth of its width as open sky to the left of the
    tall block: wide, the box starts that far to the left of the column (a quarter of the column, in sky on sky), so
@@ -87,6 +93,15 @@
   align-content: start;
   gap: var(--space-sm);
   padding-top: var(--space-xxl);
+  container: side-panel / inline-size; /* its entries take two columns only where each still has about 300px */
+}
+/* The panel's title is a step above the figures it heads: 24 over the 20px times (28 over 24 at the senior scale). */
+.side-panel h2 {
+  font-size: var(--font-size-heading-4);
+  line-height: 1.3;
+}
+.auth.senior .side-panel h2 {
+  font-size: var(--text-h2);
 }
 .auth.senior :is(.auth-hello, .auth-scene, .side-panel) {
   grid-column: 1 / 7;
@@ -96,53 +111,41 @@
 }
 
 /* The panel under the picture: the day's timetable, or what a donor will see. Each entry is a figure or a term at
-   heading size with its line under it; the entries read down two columns. */
+   heading size with its line under it, its first line at the top of its row, so entries side by side share their
+   first lines. One column, in reading order; down two columns where the panel is 39rem or wider, so each column
+   still has 300px at 100% (378 at 125%): wide, at the standard scale. At the senior scale, always one. */
 .schedule {
   display: grid;
-  grid-template-rows: repeat(3, auto);
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
   column-gap: var(--space-xl);
+}
+@container side-panel (min-width: 39rem) {
+  .auth:not(.senior) .schedule {
+    grid-template-rows: repeat(3, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
 }
 .schedule-row {
   display: grid;
-  align-content: center;
+  align-content: start;
   min-height: var(--row-height-standard); /* a list row: 60px or taller */
   padding: var(--space-xs) 0;
 }
 .schedule dt {
-  font-size: var(--text-h2);
+  font-size: var(--font-size-heading-5);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: var(--lh-h2);
 }
+.auth.senior .schedule dt {
+  font-size: var(--font-size-heading-4); /* 24 under the 28px title, beside 24px lines in regular weight */
+}
 .schedule dd {
   text-wrap: pretty;
-}
-/* Chinese: a line breaks at a punctuation mark or a space, not inside a quoted button's name (按“我 / 很好”); a
-   run with no such place still breaks anywhere, so it never leaves its column. */
-:lang(zh-Hans) .schedule dd {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
 .mode-switch {
   margin-bottom: var(--space-xl);
-}
-/* The two options share the card's width; when they do not fit one line, each takes a line of its own. */
-.mode-switch button {
-  flex: 1 1 auto;
-}
-.mode-switch .label-short {
-  display: none;
-}
-/* At the senior scale the email option shows its short label at every width (the long one breaks in two at a large
-   text size); its accessible name stays the full wording. */
-.auth.senior .mode-switch .label-full {
-  display: none;
-}
-.auth.senior .mode-switch .label-short {
-  display: inline;
 }
 
 .phone-input {
@@ -178,11 +181,6 @@
   justify-self: stretch;
 }
 
-@media (min-width: 1025px) {
-  .auth .pill-tabs {
-    flex-direction: column; /* beside the picture the card is 5 or 6 columns wide: one option to a line */
-  }
-}
 @media (max-width: 1024px) {
   .auth {
     grid-template-rows: auto auto auto auto;
@@ -240,6 +238,7 @@
     max-width: 27rem; /* on a wide phone the scene stops at 432 and the sky goes on beside it */
     margin: var(--space-md) 0 0;
     aspect-ratio: 12 / 5; /* 358 by 149 at 390 */
+    translate: var(--scene-centre-shift) 0; /* the blocks, not the box, on the screen's centre line */
   }
   .auth-panel,
   .auth.senior .auth-panel {
@@ -251,20 +250,12 @@
     grid-row: 5;
     padding-top: var(--space-xl);
   }
-  /* One column of entries, in reading order. */
-  .schedule {
-    grid-template-rows: none;
-    grid-auto-flow: row;
+  /* A senior's wordmark is 48px with its name at 24, so the language switch stays on its row in both languages. */
+  .auth.senior .brand-large {
+    font-size: var(--font-size-heading-4);
   }
-  /* On a phone the two options stack, full width, instead of one wrapping under the other. */
-  .pill-tabs {
-    flex-direction: column;
-  }
-  /* Narrow screens show the email option's short label; its accessible name stays the full wording. */
-  .mode-switch .label-full {
-    display: none;
-  }
-  .mode-switch .label-short {
-    display: inline;
+  .auth.senior .brand-large .brand-mark {
+    width: 48px;
+    height: 48px;
   }
 }

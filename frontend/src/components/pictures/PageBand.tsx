@@ -13,12 +13,13 @@ interface PageBandProps {
   lead?: ReactNode;
   /** A picture from components/pictures: the scene, or one spot picture. */
   picture?: ReactNode;
-  tone?: BandTone;
+  /** Required: what the page is about decides the tint, so a band never takes a service's colour by accident. */
+  tone: BandTone;
   /** A status line or one action, under the lead. */
   children?: ReactNode;
 }
 
-export function PageBand({ title, lead, picture, tone = "morning", children }: PageBandProps) {
+export function PageBand({ title, lead, picture, tone, children }: PageBandProps) {
   return (
     <header className={`page-band page-band-${tone}`}>
       <div className="page-band-words">

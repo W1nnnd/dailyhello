@@ -10,6 +10,8 @@
   height: 6rem;
 }
 .picture-scene {
+  --scene-centre-shift: -4.583%; /* the blocks stand 22 of the drawing's 480 right of its centre: where the scene
+                                    is centred, it moves left by that much of its own width (with translate) */
   width: 100%;
   aspect-ratio: 2 / 1; /* the drawing's own shape; a box between 1.3:1 and 2.6:1 crops only sides or empty sky */
 }
@@ -67,12 +69,18 @@
   color: var(--text-secondary); /* slate is 5.3:1 or more on every band tint; charcoal, at the senior scale, 9.5:1 or more */
   text-wrap: pretty;
 }
+/* Chinese: a lead breaks at a punctuation mark or a space, not inside a word, wherever a clause fits its line. */
+:lang(zh-Hans) .page-band-lead {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 /* A status line or one action: under the words, beside the picture. */
 .page-band-extra {
   grid-column: 1;
   grid-row: 3;
   min-width: 0;
   margin-top: var(--space-sm);
+  text-wrap: pretty; /* a status line never leaves its last word alone */
 }
 .page-band-picture {
   grid-column: 2;
@@ -97,25 +105,40 @@
 }
 
 @media (max-width: 640px) {
-  /* On a phone the title always comes first: a spot picture sits small beside it, the scene goes under the words
-     as a 140px strip along the band's foot. What the page adds (a status line, an action) takes the band's width. */
+  /* On a phone the title comes first and has the band's width, beside a small spot picture at most; the lead and what
+     the page adds (a status line, an action) go under them across the band's width, so no line of words runs beside
+     empty tint. The scene goes last, along the band's foot, at 5:2 of the band's width: its shape never changes with
+     the reader's text size, so it never shows an empty strip of sky above the blocks. */
   .page-band,
   .senior .page-band {
     --band-pad: var(--space-lg);
-    --band-spot: 4.5rem; /* 72 */
-    --band-scene-height: 8.75rem; /* 140 */
+    --band-spot: 3.5rem; /* 56: leaves a senior's title 250px beside it on a 390 screen */
     grid-template-rows: none;
-    align-items: start;
-    column-gap: var(--space-md);
+    align-items: center;
+    row-gap: var(--space-xs);
+    column-gap: var(--space-sm);
   }
   .page-band-words {
+    display: contents; /* its title and lead take rows of the band's own grid */
+  }
+  .page-band-words > h1 {
+    grid-column: 1;
     grid-row: 1;
   }
-  .page-band-extra {
+  .page-band:not(:has(.picture-spot)) .page-band-words > h1 {
+    grid-column: 1 / -1; /* no spot beside it: the title has the whole width */
+  }
+  .page-band-lead {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+  .page-band-extra {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: var(--space-xxs); /* 12 under the lead, as beside a picture */
+  }
   .page-band-picture {
+    grid-column: 2;
     grid-row: 1;
   }
   .page-band:has(.picture-scene) {
@@ -123,10 +146,13 @@
   }
   .page-band-picture:has(.picture-scene) {
     grid-column: 1 / -1;
-    grid-row: 3;
-    margin: var(--space-md) calc(-1 * var(--band-pad)) calc(-1 * var(--band-pad));
+    grid-row: 4;
+    margin: var(--space-xs) calc(-1 * var(--band-pad)) calc(-1 * var(--band-pad)); /* 16 under the words */
   }
   .page-band-picture .picture-scene {
     width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 2; /* 358 by 143 at 390 */
+    translate: var(--scene-centre-shift) 0; /* the blocks on the band's centre line; the band's sky fills the edge */
   }
 }

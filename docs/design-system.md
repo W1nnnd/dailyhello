@@ -113,7 +113,7 @@ Source: a design system the user supplied on 2026-11-26, an analysis of Notion's
 - Top bar: white, about 64px tall, 1px bottom hairline.
 - Left: the DailyHello wordmark, with role nav as text links in body-sm-medium.
 - Right: the user's name and "Sign out" as a ghost button.
-- Below 1024px the nav collapses.
+- Below 1024px the nav collapses (the staff bar folds under 64rem: see "The bars and the signed-out pages" under "Warmth and pictures").
 
 **Motion.** 150–200ms ease. Respect `prefers-reduced-motion`.
 
@@ -260,7 +260,7 @@ DailyHello happens in HDB flats before ten in the morning. The mark is the sun o
 | `--service-away-bg` | sky | away dates | `Suitcase` |
 | `--service-visit-bg` | lavender | visits and call-backs | `Door`, `Telephone` |
 
-The sky of the block scene, and of a band that holds it, follows the Singapore time of day: `--sky-morning-bg` (peach, before 12:00), `--sky-day-bg` (sky, until 18:00), `--sky-evening-bg` (lavender). `sgtTimeOfDay(iso)` in `utils/time.ts` gives `"morning" | "day" | "evening"`; a page with the centre's clock passes `new Date(clock.now()).toISOString()`.
+The sky of the block scene, and of a band that holds it, follows the Singapore time of day: `--sky-morning-bg` (the pale dawn yellow, `--color-tint-yellow`, before 12:00), `--sky-day-bg` (sky, until 18:00), `--sky-evening-bg` (lavender). The morning sky is no service's tint, so a senior's morning band never matches the meal tile beside it (a test in `styles/colours.test.ts` holds this). Day and evening share their tints with away and visits: accepted, because a band and a tile always carry their words and their picture. `sgtTimeOfDay(iso)` in `utils/time.ts` gives `"morning" | "day" | "evening"`; a page reads the clock once and passes the same value to the band's tone, the scene and any greeting (a page with the centre's clock passes `new Date(clock.now()).toISOString()`).
 
 Primary purple is still only the one main action of a screen. Colour is never the only signal: a state has its word and its mark.
 
@@ -277,13 +277,13 @@ import { BlockSunrise, Bowl, Door, PageBand, ProvisionBag, Suitcase, Telephone }
 
 | Picture | Shows | Use it for | Drawn on | Shown at |
 |---|---|---|---|---|
-| `BlockSunrise` | three HDB blocks on their void decks; the sun between them (morning), up in the sky (day), a moon over lit windows (evening); its own sky field | the sign-in and registration pages; a band with a `tone` of the time of day (a senior's home, the family page) | 480 × 240 | any width from 280px; the box may be 1.3:1 to 2.6:1 |
+| `BlockSunrise` | three HDB blocks on their void decks (a mint slab block, a white low block, a cream point block); the sun between them (morning), up in the sky (day), a moon over lit windows (evening); its own sky field | the sign-in and registration pages; a band with a `tone` of the time of day (a senior's home, the family page) | 480 × 240 | any width from 280px; the box may be 1.3:1 to 2.6:1 |
 | `Bowl` | a bowl of hot hawker food, steam rising | meals | 96 × 96 | 48px to 120px |
-| `ProvisionBag` | a bag with a sack of rice and a bottle of oil | donated goods (a senior's request, a donor's pledge) | 96 × 96 | 48px to 120px |
+| `ProvisionBag` | a bag with a sack of rice tied at the neck (the orange tie) and a bottle of oil | donated goods (a senior's request, a donor's pledge) | 96 × 96 | 48px to 120px |
 | `Suitcase` | a small suitcase with its tag | away dates | 96 × 96 | 48px to 120px |
-| `Door` | an HDB front door, its gate swung open, a mat | a visit | 96 × 96 | 48px to 120px |
-| `Telephone` | a telephone, handset on the base | a call-back | 96 × 96 | 48px to 120px |
-| `BrandMark({ size })` (`components/Brand.tsx`) | the sun on the horizon | the wordmark only | 32 × 32 | 32px in a top bar, 64px on the sign-in and registration pages |
+| `Door` | an HDB front door, its gate swung open flat against the wall (a slim frame with one bar, so the door reads first), a mat | a visit | 96 × 96 | 48px to 120px |
+| `Telephone` | a telephone, handset on the base, nine keys on a square 10px grid | a call-back | 96 × 96 | 48px to 120px |
+| `BrandMark({ size })` (`components/Brand.tsx`) | the sun rising behind the horizon: the horizon cuts the sun with no gap, three short rays over it | the wordmark only | 32 × 32 | 32px in a top bar; 64px on the sign-in and registration pages, 48px there on a senior's phone (640px and less) |
 
 Rules for using one:
 
@@ -293,7 +293,7 @@ Rules for using one:
 - A service's picture sits on that service's tint, on white, or on the ground. Its own fills are warm (white, peach, yellow, one orange accent), so it reads on all of them.
 - No picture on a staff page except in an empty state; never inside a table.
 
-Drawing a new one (a goods category, an empty state): start from `Spot` in `pictures/base.tsx` (the 96 × 96 frame with the shared stroke). Flat fills from `tokens.css` only: tints for large shapes, `--color-canvas` for highlights, `--color-brand-yellow` sparingly, **one** small `--color-brand-orange` accent. Every shape has a 2px `--color-charcoal` outline with round caps and joins; a colour change inside a shape has no line; the sun and the moon have no outline. Rectangles, circles and arcs on whole pixels; one corner radius per picture (2 for small shapes, 6 for large); verticals vertical; repeated things on an even grid; shapes touch exactly or leave 2px or more. Never: faces, people, hands, hearts, photographs, emoji, gradients, glows, blurs, shadows, perspective, text. Then look at it alone at 3x and at 48px, on the ground, on white and on its tint, and redraw until nothing is lopsided: a picture that looks amateur is worse than none. Add it to the picture test (`pictures.test.tsx`). Path data built in a template literal separates its numbers with commas, not spaces: the literal guard reads letters with spaces between them as a sentence.
+Drawing a new one (a goods category, an empty state): start from `Spot` in `pictures/base.tsx` (the 96 × 96 frame with the shared stroke). Flat fills from `tokens.css` only: tints for large shapes, `--color-canvas` for highlights, `--color-brand-yellow` sparingly, **one** small `--color-brand-orange` accent. Every `fill` and `stroke` is `none` or a `var(--…)` token (the picture test checks each one). Every shape has a 2px `--color-charcoal` outline with round caps and joins; a colour change inside a shape has no line; the sun and the moon have no outline. One exception, in the scene: a window's two louvre slats are 1.25px, so at large sizes they read as slats, not as rows of "="; at small sizes they become the block's texture. Rectangles, circles and arcs on whole pixels; one corner radius per picture (2 for small shapes, 6 for large); verticals vertical; repeated things on an even grid; shapes touch exactly or leave 2px or more. Never: faces, people, hands, hearts, photographs, emoji, gradients, glows, blurs, shadows, perspective, text. Then look at it alone at 3x and at 48px, on the ground, on white and on its tint, and redraw until nothing is lopsided: a picture that looks amateur is worse than none. Add it to the picture test (`pictures.test.tsx`). Path data built in a template literal separates its numbers with commas, not spaces: the literal guard reads letters with spaces between them as a sentence.
 
 ### The page band (`PageBand`)
 
@@ -303,14 +303,14 @@ The first thing on a senior's, a family member's, a volunteer's or a donor's pag
 <PageBand
   title={t("senior.meal.title")}            // rendered as the page's one h1: do not add another
   lead={t("...")}                            // optional: one line under the title
-  tone="meal"                                // "morning" | "day" | "evening" | "meal" | "goods" | "away" | "visit"; default "morning"
+  tone="meal"                                // required: "morning" | "day" | "evening" | "meal" | "goods" | "away" | "visit"
   picture={<Bowl />}                         // optional: the scene or one spot picture; the band sizes it
 >
   {/* optional children: a status line or one action, under the words */}
 </PageBand>
 ```
 
-- `tone` is the meaning, not a colour: a service page takes its service; a page about the day (a home, the family page) takes the time of day **and** the scene with the same time: `<PageBand tone={time} picture={<BlockSunrise time={time} />} … />`.
+- `tone` is the meaning, not a colour, and it is required (no default), so a band never takes a service's tint by accident: a service page takes its service; a page about the day (a home, the family page) takes the time of day **and** the scene with the same time: `<PageBand tone={time} picture={<BlockSunrise time={time} />} … />`.
 - Sizes at 100% (type and pictures are in `rem` and grow with the reader's text size; padding is a spacing token):
 
 | | Standard scale (family, volunteer, donor) | Large scale (senior) | Phone, 640px and less (both) |
@@ -318,14 +318,14 @@ The first thing on a senior's, a family member's, a volunteer's or a donor's pag
 | Padding | 24 | 32 | 20 |
 | Title | the scale's `h1`, 28 | 36 | 28 |
 | Lead | 18, slate | 24, charcoal | same |
-| Spot picture | 96, centred on the words, at the right | 120 | 72, at the right of the title |
-| Scene | 320 × 160, on the band's foot, off its right edge | 360 × 180 | the band's width × 140, under the words |
+| Spot picture | 96, centred on the words, at the right | 120 | 56, at the right of the title only |
+| Scene | 320 × 160, on the band's foot, off its right edge | 360 × 180 | the band's width at 5:2 (358 × 143 at 390), last, under the words, its blocks on the band's centre line |
 | Band height, at least | 144 with a spot, 160 with the scene | 184, 180 | by its words |
 | Corners | 12 (`--radius-lg`), no border, no shadow | | |
 
-- On a phone the title is always first: a spot picture never pushes it down, and the scene goes under the words. Children span the band's width there.
+- On a phone the title is always first: only the `h1` sits beside a spot picture (the words' wrapper is `display: contents`, so the title and lead take the band's own rows); the lead and the children go under them across the band's full width, so no line of words runs beside empty tint. At 390 a title of the length of "I will be away" (36px) or "Give to the centre" (28px), and their Chinese, stays on one line beside the 56px picture; at 390 with the text at 125% an English title of that length takes two balanced lines. The scene goes last, at 5:2 of the band's width: its shape does not change with the text size, so it never shows an empty strip of sky above the blocks.
 - The band's layout uses `:has()` to tell the scene from a spot picture; pass the picture component itself as `picture`, not a wrapper.
-- Text on a band: title `ink`, lead `--text-secondary`. Put a state's own colours on a band only as a badge with its own tint; green state text is 4.2:1 on lavender, and the senior error ink is under 7:1 on a tint.
+- Text on a band: title `ink`, lead `--text-secondary`; a Chinese lead breaks at punctuation or a space, not inside a word, wherever a clause fits its line (`word-break: keep-all`). Put a state's own colours on a band only as a badge with its own tint; green state text is 4.2:1 on lavender.
 
 ### The order of a page
 
@@ -337,25 +337,29 @@ Numbers that matter are set at heading size with a small label under or beside t
 
 ### The bars and the signed-out pages
 
-- `Wordmark` (in `Layout.tsx`): the 32px mark and the name. A bar is **one row at every width and text size**: the wordmark is the one part that gives way. When there is no room it keeps its mark and drops its name from view (the link keeps its name for a screen reader); everything else in a bar is `flex: none`.
-- Staff, under 1025px: wordmark, language switch, Sign out, Menu on one row; the menu opens under it. Family, volunteer, donor: wordmark, name (above 640px), language switch, Sign out.
-- Senior: the language switch is the bar's one outlined 60px button; Sign out beside it is underlined text with the same 60px target. Never two outlined buttons side by side.
-- `SignedOutPage` (in `Layout.tsx`) frames the sign-in and registration pages: the sky of the time of day edge to edge, holding the 64px wordmark, the page's `h1` and the scene, over the ground. From 1025px the picture and its panel (the day's timetable, what a donor will see) take 7 columns beside the form card on 5 (6 + 6 at the senior scale); from 641px to 1024px the title sits beside the scene in the sky, then the form, then the panel; on a phone the sky is a short band (the scene about 150px tall), then the form, then the panel. The scene's box takes its size from its column (5:2 wide, 7:4 on a tablet, 12:5 on a phone), not from the text size, so the drawing is always fitted the same way.
+- `Wordmark` (in `Layout.tsx`): the 32px mark and the name. A bar is **one row at every width and text size**: the wordmark is the one part that gives way, and the link's accessible name stays "DailyHello" whenever its name is out of sight (the name wraps under the mark, outside the link's height, and is clipped). Everything else in a bar is `flex: none`. Where the name gives way, exactly: **a senior's bar at 640px wide or less** (always: the mark stands alone in a 60px link beside the 60px language switch and Sign out), and **the staff bar at 390 with the text at 125%**. Everywhere else the gate shoots, the name shows.
+- Staff: the six links fold behind Menu when the bar is narrower than **64rem** (a container query on `.topbar`: 1024px at 100%, 1280px with the text at 125%), so a larger text size folds them sooner; at 1025px and 125% they no longer run into the gutter. Folded: wordmark, name (above 640px), language switch, Sign out, Menu on one row; the menu opens under it. Family, volunteer, donor: wordmark, name (above 640px), language switch, Sign out.
+- Senior: the language switch is the bar's one outlined 60px button; Sign out beside it is underlined text with the same 60px target (on hover its line thickens from 2 to 3px in place). Never two outlined buttons side by side.
+- `SignedOutPage({ time, title, lead, senior?, children })` (in `Layout.tsx`) frames the sign-in and registration pages: the sky of the time of day edge to edge, holding the 64px wordmark, the page's `h1` and the scene, over the ground. The page reads the clock once and passes `time`, so the greeting and the scene never disagree. From 1025px the picture and its panel (the day's timetable, what a donor will see) take 7 columns beside the form card on 5 (6 + 6 at the senior scale); from 641px to 1024px the title sits beside the scene in the sky, then the form, then the panel; on a phone the sky is a short band (the scene about 150px tall, its blocks on the screen's centre line), then the form, then the panel. The scene's box takes its size from its column (5:2 wide, 7:4 on a tablet, 12:5 on a phone), not from the text size, so the drawing is always fitted the same way. On a senior's phone the wordmark is 48px with its name at 24px, so the language switch keeps its row at 100% in both languages (at 125% it may take a second row).
+- The sign-in card: the mode switch is the system's segmented tab, two equal halves on one row with their short words at every width ("Staff and others" / "职员及其他", "Seniors" / "长者"); the chosen half has ink words and a 2px ink bar (4px at the senior scale), the other the scale's secondary words. Where a half is too narrow for its words ("Staff and others" at the senior scale on a 390 phone, or with the text at 125%), the words take two balanced lines and both halves keep one height. Each half's accessible name is its visible words (WCAG 2.5.3); the email half's full wording ("Staff, volunteers, family and donors") is its description. The purple Sign in is the card's one heavy shape.
+- The panel (timetable, "What you will see"): each entry's first line at the top of its row, so entries side by side share their first lines; two columns only at the standard scale and where the panel is 39rem or wider (a container query: each column then has 300px at 100%), otherwise one. Its `h2` is a step above the figures: 24 over 20 at the standard scale, 28 over 24 at the senior scale (the form card's own `h2` keeps the scale's size). Chinese lines in the tagline, the side notes and the entries break at punctuation or a space, never inside a word (`word-break: keep-all`).
 
 ### Contrast, measured (WCAG ratio; text at its real size)
 
-| Text | on `--color-ground` | on `--color-ground-staff` | on white | on a band tint (lowest: lavender) |
+| Text | on `--color-ground` | on `--color-ground-staff` | on white | on a band tint (lowest: lavender; the morning yellow) |
 |---|---|---|---|---|
-| `ink` (body, titles) | 15.93 | 15.98 | 17.40 | 13.55 |
-| `charcoal` (senior secondary) | 11.22 | 11.26 | 12.26 | 9.54 |
-| `slate` (standard secondary) | 6.22 | 6.24 | 6.80 | 5.29 |
-| `link-blue-pressed` | 6.23 | 6.25 | 6.81 | 5.30 |
-| `--state-centre-ink` | 6.13 | 6.15 | 6.69 | 5.21 |
-| `--state-ok-ink` | 4.99 | 5.01 | 5.45 | 4.24 (not on lavender) |
-| `--error-ink-senior` | 7.46 | 7.49 | 8.15 | 6.34 (not on a tint, for senior body text) |
+| `ink` (body, titles) | 15.93 | 15.98 | 17.40 | 13.55; 16.15 |
+| `charcoal` (senior secondary) | 11.22 | 11.26 | 12.26 | 9.54; 11.38 |
+| `slate` (standard secondary) | 6.22 | 6.24 | 6.80 | 5.29; 6.31 |
+| `link-blue-pressed` | 6.23 | 6.25 | 6.81 | 5.30; 6.32 |
+| `--state-centre-ink` | 6.13 | 6.15 | 6.69 | 5.21; 6.21 (5.43 on its own rose: standard scale only) |
+| `--state-ok-ink` | 4.99 | 5.01 | 5.45 | 4.24 (not on lavender); 5.06 |
+| `--error-ink-senior` #851b1b | 8.86 | 8.89 | 9.68 | 7.53; 8.98 (7.86 on the rose of an alert) |
 | `steel`, `link-blue` | 4.15, 4.18 (not allowed) | 4.17, 4.19 (not allowed) | 4.54, 4.57 | 3.53, 3.55 (not allowed) |
 
-Edges: an input's or a secondary button's edge (`--color-control-line`) is 4.15:1 on the cream ground and 4.17:1 on the staff ground (3:1 is the floor); a white card on either ground is told apart by its hairline (1.17:1) and `--shadow-1`, not by its fill (1.09:1).
+An alert at the senior scale (`.senior .alert`: every senior page and the senior sign-in) keeps the rose and takes `--error-ink-senior`, 7.86:1, over the 7:1 of senior text (the standard `--state-centre-ink` was 5.43:1 there). A senior's field error (`.away-error`) is the same ink on white, 9.68:1. Both are checked in `styles/colours.test.ts`.
+
+Edges: an input's or a secondary button's edge (`--color-control-line`) is 4.15:1 on the cream ground and 4.17:1 on the staff ground (3:1 is the floor); a white card on either ground is told apart by its hairline (1.17:1) and `--shadow-1`, not by its fill (1.09:1). The morning sky (yellow) and the cream ground are 1.01:1 apart: on the signed-out pages the horizon is the foot of the blocks and the hue step, not a contrast step; nothing that must be read depends on it.
 
 ### Motion
 

@@ -6,7 +6,7 @@ import type { CentreOut, Role, UserOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { homeFor, loginPathFor } from "../auth/RequireRole";
 import { Key, useI18n } from "../i18n";
-import { sgtTimeOfDay } from "../utils/time";
+import type { TimeOfDay } from "../utils/time";
 import { BrandMark } from "./Brand";
 import DemoClock from "./DemoClock";
 import LanguageSwitch from "./LanguageSwitch";
@@ -53,6 +53,8 @@ function Wordmark({ to, size }: { to: string; size: number }) {
 }
 
 interface SignedOutPageProps {
+  /** The Singapore time of day, read once by the page: it draws the sky and the scene, and the page's greeting. */
+  time: TimeOfDay;
   /** The page's h1, set in the sky. */
   title: string;
   lead: string;
@@ -65,8 +67,7 @@ interface SignedOutPageProps {
 /** The frame of the sign-in and registration pages: the sky of the Singapore time of day with the wordmark, the
  *  title and the block scene, over the ground that carries the rest. Wide, the picture and its panel stand beside
  *  the form card; on a phone the sky is a short band above the form (auth.css). */
-export function SignedOutPage({ title, lead, senior = false, children }: SignedOutPageProps) {
-  const time = sgtTimeOfDay(new Date().toISOString());
+export function SignedOutPage({ time, title, lead, senior = false, children }: SignedOutPageProps) {
   return (
     <div className={`auth auth-${time} ${senior ? "senior" : ""}`}>
       <div className="auth-sky" />

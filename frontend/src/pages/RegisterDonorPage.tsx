@@ -8,6 +8,7 @@ import { homeFor } from "../auth/RequireRole";
 import ErrorMessage from "../components/ErrorMessage";
 import { SignedOutPage } from "../components/Layout";
 import { Key, useI18n } from "../i18n";
+import { sgtTimeOfDay } from "../utils/time";
 
 /** What a donor's page shows, as the side panel explains it. */
 const DONOR_VIEW: [Key, Key][] = [
@@ -41,6 +42,8 @@ export default function RegisterDonorPage() {
   // Once registered and signed in, the new donor goes to /donor.
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 
+  const time = sgtTimeOfDay(new Date().toISOString()); // the scene's sky
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -56,7 +59,7 @@ export default function RegisterDonorPage() {
   }
 
   return (
-    <SignedOutPage title={t("donor.register.title")} lead={t("donor.register.sub")}>
+    <SignedOutPage time={time} title={t("donor.register.title")} lead={t("donor.register.sub")}>
       <section className="card auth-panel" aria-label={t("donor.register.panel")}>
         <form className="form" onSubmit={onSubmit}>
           <ErrorMessage error={error} />

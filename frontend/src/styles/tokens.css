@@ -59,8 +59,9 @@
   --service-goods-bg: var(--color-tint-mint); /* donated goods */
   --service-away-bg: var(--color-tint-sky); /* away dates */
   --service-visit-bg: var(--color-tint-lavender); /* visits and call-backs */
-  /* The sky of the block scene, and of a band that holds it, by the Singapore time of day */
-  --sky-morning-bg: var(--color-tint-peach);
+  /* The sky of the block scene, and of a band that holds it, by the Singapore time of day. Morning is the pale dawn
+     yellow, never a service's tint: a senior's morning band stands beside the peach meal tile. */
+  --sky-morning-bg: var(--color-tint-yellow);
   --sky-day-bg: var(--color-tint-sky);
   --sky-evening-bg: var(--color-tint-lavender);
 
@@ -73,7 +74,7 @@
   --state-family-ink: var(--color-brand-orange-deep); /* 7.70:1 */
   --state-centre-bg: var(--color-tint-rose); /* centre alerted, overdue, failed, expired */
   --state-centre-ink: #b02525; /* error darkened: 5.43:1 on rose */
-  --error-ink-senior: #9b1c1c; /* a field's error on a senior page: 8.1:1 on white, over the 7:1 senior floor */
+  --error-ink-senior: #851b1b; /* an error at the senior scale: 7.9:1 on the rose alert, 9.7:1 on white, 8.9:1 on cream */
   --state-away-bg: var(--color-tint-gray); /* away, cancelled, closed */
   --state-away-ink: var(--color-slate); /* 5.87:1 */
   --state-urgent-bg: var(--color-tint-yellow-bold); /* the one most urgent banner on a screen */

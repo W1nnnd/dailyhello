@@ -16,6 +16,8 @@ const HORIZON = 240;
 const STOREY = 24;
 const BAY = 24; // a 12px window and the 12px of wall beside it
 const DECK = 24; // the void deck: a 6px beam over 18px openings
+// A window's two louvre slats are the one line lighter than the 2px outline: at 2px they read as "=" at large sizes.
+const SLAT = 1.25;
 
 interface BlockProps {
   x: number;
@@ -60,7 +62,7 @@ function Block({ x, bays, storeys, fill, corridors = false, roofRoom, lit = [] }
       <path d={body} fill={fill} fillRule="evenodd" />
       <path d={floors} />
       {lights}
-      <path d={louvres} />
+      <path d={louvres} strokeWidth={SLAT} />
     </g>
   );
 }
@@ -83,7 +85,8 @@ export function BlockSunrise({ time, className }: PictureProps & { time: TimeOfD
       )}
       <Block x={96} bays={4} storeys={6} fill="var(--color-tint-mint)" corridors roofRoom={66} lit={evening ? LIGHTS.slab : []} />
       <Block x={220} bays={4} storeys={3} fill="var(--color-canvas)" lit={evening ? LIGHTS.low : []} />
-      <Block x={344} bays={3} storeys={4} fill="var(--color-tint-yellow)" lit={evening ? LIGHTS.point : []} />
+      {/* cream: no service's tint, no care state's, and not the morning's yellow sky behind it */}
+      <Block x={344} bays={3} storeys={4} fill="var(--color-tint-cream)" lit={evening ? LIGHTS.point : []} />
     </Frame>
   );
 }

@@ -40,11 +40,6 @@ const GREETING: Record<TimeOfDay, Key> = {
   evening: "auth.greeting.evening",
 };
 
-/** The greeting of the Singapore time of day: the same clock draws the scene behind it. */
-function greeting(): Key {
-  return GREETING[sgtTimeOfDay(new Date().toISOString())];
-}
-
 export default function LoginPage() {
   const { user, login, loginSenior } = useAuth();
   const i18n = useI18n();
@@ -60,6 +55,9 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
+
+  // One reading of the clock: the greeting and the scene behind it are always the same time of day.
+  const time = sgtTimeOfDay(new Date().toISOString());
 
   function choose(next: Mode) {
     setError(null);
@@ -101,24 +99,26 @@ export default function LoginPage() {
   );
 
   return (
-    <SignedOutPage title={t(greeting())} lead={t("auth.tagline")} senior={mode === "senior"}>
+    <SignedOutPage time={time} title={t(GREETING[time])} lead={t("auth.tagline")} senior={mode === "senior"}>
       <section className="card auth-panel" aria-label={t("auth.panel")}>
-        <div className="pill-tabs mode-switch" role="group" aria-label={t("auth.who")}>
+        {/* Two equal halves, each named by the words it shows (WCAG 2.5.3, label in name); the email half's full
+            wording, who it is for, is its description. */}
+        <div className="segmented-tabs mode-switch" role="group" aria-label={t("auth.who")}>
           <button
             type="button"
             data-mode="email"
-            aria-label={t("auth.mode.email")}
+            aria-describedby="mode-email-who"
             aria-pressed={mode === "email"}
             onClick={() => choose("email")}
           >
-            <span className="label-full">{t("auth.mode.email")}</span>
-            <span className="label-short" aria-hidden="true">
-              {t("auth.mode.email_short")}
-            </span>
+            {t("auth.mode.email_short")}
           </button>
           <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
             {t("auth.mode.senior")}
           </button>
+          <span id="mode-email-who" hidden>
+            {t("auth.mode.email")}
+          </span>
         </div>
 
         {mode === "email" ? (
