@@ -1041,3 +1041,12 @@
     height: 1lh;
   }
 }
+
+/* Chinese on the board and in the panel: a line breaks where there is a space or a punctuation mark (after the time,
+   after a comma), not between the two characters of a word ("已通知中 / 心"). A run with no such place still breaks
+   anywhere, so a long note never runs out of its cell. */
+:lang(zh-Hans) .board :is(.stage, .called-note, .concern-words),
+:lang(zh-Hans) .case-step-text {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

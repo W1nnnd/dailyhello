@@ -16,11 +16,11 @@ import {
   closedWords,
   formatPhone,
   outcomeWords,
-  plural,
   STAFF_OUTCOMES,
   timeOn,
 } from "../pages/staff/shared";
-import { dayParts, formatSgtTime, sgtDate } from "../utils/time";
+import { Translate, useI18n } from "../i18n";
+import { formatSgtTime, sgtDate } from "../utils/time";
 import { errorText } from "./ErrorMessage";
 import {
   IconAlert,
@@ -63,80 +63,87 @@ export function usePanelBeside(): boolean {
 }
 
 const VISIT_HOURS = 2; // a visit is due within 2 hours of being sent (spec §5.2)
-const CLOSED_ELSEWHERE = "This case has already been closed";
-
 interface Step {
   at: string;
   text: string;
   note?: string | null;
 }
 
-/** The case in plain words with times, oldest first. */
+/** The case in plain words with times, oldest first. `hasContact` is whether the senior has a family contact, when
+ *  that is known: "No family contact" is said only of a senior who has none. A case the tick opened a day late
+ *  (the centre alerted straight away, the family never asked) for a senior who has a contact just reads "Centre
+ *  alerted". */
 export function timeline(
   c: EscalationDetailOut,
   checkinEnd: string | null,
+  t: Translate,
+  hasContact: boolean | null,
 ): Step[] {
   const steps: Step[] = [];
-  const who = c.family_contact_name ?? "Family";
+  const who = c.family_contact_name ?? t("staff.case.family");
   // The window's end on the case's day, in Singapore time: when the check-in was missed.
   const missed = checkinEnd
     ? new Date(`${c.day}T${checkinEnd.slice(0, 5)}:00+08:00`).toISOString()
     : c.opened_at;
-  steps.push({ at: missed, text: "No check-in" });
+  steps.push({ at: missed, text: t("staff.case.step.no_checkin") });
   if (c.family_notified_at)
-    steps.push({ at: c.family_notified_at, text: `${who} asked by SMS` });
+    steps.push({ at: c.family_notified_at, text: t("staff.case.step.family_asked", { who }) });
   if (c.family_reply_at && c.family_reply) {
     steps.push({
       at: c.family_reply_at,
       text:
         c.family_reply === "reached_ok"
-          ? `${who} reached them. They are safe`
-          : `${who} could not reach them`,
+          ? t("staff.case.step.reached", { who })
+          : t("staff.case.step.not_reached", { who }),
     });
   }
   if (c.centre_alerted_at) {
-    const lead =
+    const text =
       c.family_reply === "not_reached"
-        ? ""
+        ? t("staff.state.centre_alerted")
         : !c.family_notified_at
-          ? "No family contact. "
-          : "No reply. ";
-    steps.push({ at: c.centre_alerted_at, text: `${lead}Centre alerted` });
+          ? hasContact === false
+            ? t("staff.case.step.centre_no_contact")
+            : t("staff.state.centre_alerted")
+          : t("staff.case.step.centre_no_reply");
+    steps.push({ at: c.centre_alerted_at, text });
   }
   for (const v of c.visits) {
-    const name = v.volunteer_name ?? "A volunteer";
+    const name = v.volunteer_name ?? t("staff.case.a_volunteer");
     if (v.window_end) {
       const sent = new Date(
         Date.parse(v.window_end) - VISIT_HOURS * 3600_000,
       ).toISOString();
       steps.push({
         at: sent,
-        text: `${name} sent to visit, due by ${formatSgtTime(v.window_end)}`,
+        text: t("staff.case.step.visit_sent", { name, time: formatSgtTime(v.window_end) }),
       });
     }
     if (v.status === "done" && v.completed_at) {
       steps.push({
         at: v.completed_at,
         text: v.seen_well
-          ? `${name} saw them and they are well`
-          : `${name} visited: did not see them, or they were not well`,
+          ? t("staff.case.step.visit_well", { name })
+          : t("staff.case.step.visit_not_well", { name }),
         // The volunteer's own words, quoted
         note: v.seen_well || !v.note ? v.note : `“${v.note}”`,
       });
     } else if (v.status === "failed" && v.completed_at) {
       steps.push({
         at: v.completed_at,
-        text: `${name} could not visit`,
+        text: t("staff.case.step.visit_failed", { name }),
         note: v.note,
       });
     } else if (v.status === "cancelled" && c.closed_at) {
-      steps.push({ at: c.closed_at, text: `${name}'s visit was called off` });
+      steps.push({ at: c.closed_at, text: t("staff.case.step.visit_called_off", { name }) });
     }
   }
   if (c.closed_at) {
     steps.push({
       at: c.closed_at,
-      text: c.outcome ? `Closed: ${outcomeWords(c.outcome)}` : "Closed",
+      text: c.outcome
+        ? t("staff.case.step.closed_with", { outcome: outcomeWords(c.outcome, t) })
+        : t("staff.case.closed"),
       note: c.note,
     });
   }
@@ -165,6 +172,7 @@ export default function EscalationPanel({
   onChanged: () => void; // something changed: the board reloads
   onClose: () => void;
 }) {
+  const { t, tn, fmt, lang } = useI18n();
   const [detail, setDetail] = useState<EscalationDetailOut | null>(null);
   const [senior, setSenior] = useState<SeniorDetailOut | null>(null);
   const [volunteers, setVolunteers] = useState<StaffUserOut[]>([]);
@@ -355,8 +363,8 @@ export default function EscalationPanel({
       after?.();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409)
-        setError({ text: CLOSED_ELSEWHERE, at: "case" });
-      else setError({ text: errorText(err), at });
+        setError({ text: t("staff.case.closed_elsewhere"), at: "case" });
+      else setError({ text: errorText(err, t), at });
     } finally {
       setBusy(false);
       await loadCase();
@@ -367,7 +375,7 @@ export default function EscalationPanel({
   function sendVisit(e: FormEvent) {
     e.preventDefault();
     if (!volunteerId)
-      return setError({ text: "Choose a volunteer to send", at: "send" });
+      return setError({ text: t("staff.case.choose_volunteer_error"), at: "send" });
     act(
       "send",
       () =>
@@ -385,7 +393,7 @@ export default function EscalationPanel({
   function closeCase(e: FormEvent) {
     e.preventDefault();
     if (outcome === null)
-      return setError({ text: "Choose what happened", at: "close" });
+      return setError({ text: t("staff.case.choose_outcome"), at: "close" });
     const body: CloseEscalationIn = { outcome };
     if (note.trim()) body.note = note.trim();
     act(
@@ -402,28 +410,29 @@ export default function EscalationPanel({
     ) ?? false;
   const sendIsPrimary = !onItsWay && mode === "idle";
   const earlierDay =
-    detail && today && detail.day !== today ? dayParts(detail.day).full : null;
-  const steps = detail ? timeline(detail, senior?.checkin_end ?? null) : [];
+    detail && today && detail.day !== today ? fmt.dayParts(detail.day).full : null;
+  const hasContact = senior ? senior.contacts.length > 0 : detail?.family_contact_name != null ? true : null;
+  const steps = detail ? timeline(detail, senior?.checkin_end ?? null, t, hasContact) : [];
 
   const actions = closed ? (
     <div className="case-done">
       <p className="case-outcome state-away">
         <IconSettled />
-        {closedWords(detail!.outcome)}
+        {closedWords(detail!.outcome, t)}
       </p>
       <button
         type="button"
         className="btn btn-secondary case-dismiss"
         onClick={onClose}
       >
-        Done
+        {t("volunteer.done")}
       </button>
     </div>
   ) : mode === "idle" ? (
-    <div className="case-actions" aria-label="What to do" role="group">
+    <div className="case-actions" aria-label={t("staff.case.what_to_do")} role="group">
       <form className="case-send" onSubmit={sendVisit} noValidate>
         <label htmlFor={`${titleId}-volunteer`} className="case-label">
-          Send a visit
+          {t("staff.case.send_visit")}
         </label>
         <div className="case-send-row">
           <select
@@ -431,7 +440,7 @@ export default function EscalationPanel({
             value={volunteerId}
             onChange={(e) => setVolunteerId(e.target.value)}
           >
-            <option value="">Choose a volunteer</option>
+            <option value="">{t("staff.case.choose_volunteer")}</option>
             {volunteers.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -443,12 +452,12 @@ export default function EscalationPanel({
             className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"}
             disabled={busy}
           >
-            Send
+            {t("staff.case.send")}
           </button>
         </div>
         {onItsWay && (
           <p className="hint">
-            A visit is on its way. Send another only if it cannot happen
+            {t("staff.case.on_its_way")}
           </p>
         )}
         {error?.at === "send" && (
@@ -467,7 +476,7 @@ export default function EscalationPanel({
             disabled={busy}
             onClick={recordCheckin}
           >
-            Record check-in
+            {t("staff.case.record_checkin")}
           </button>
         )}
         <button
@@ -479,7 +488,7 @@ export default function EscalationPanel({
             setMode("closing");
           }}
         >
-          Close with outcome
+          {t("staff.case.close_with_outcome")}
         </button>
       </div>
     </div>
@@ -491,9 +500,9 @@ export default function EscalationPanel({
       noValidate
     >
       <fieldset className="answer-group" aria-invalid={error?.at === "close"}>
-        <legend className="case-label">What happened?</legend>
+        <legend className="case-label">{t("volunteer.what_happened")}</legend>
         <div className="answers">
-          {STAFF_OUTCOMES.map(([value, label]) => (
+          {STAFF_OUTCOMES.map(([value, labelKey]) => (
             <label key={value} className="answer">
               <input
                 type="radio"
@@ -502,14 +511,14 @@ export default function EscalationPanel({
                 checked={outcome === value}
                 onChange={() => setOutcome(value)}
               />
-              {label}
+              {t(labelKey)}
             </label>
           ))}
         </div>
       </fieldset>
       <div className="field">
         <label htmlFor={`${titleId}-note`} className="case-label">
-          Note (optional)
+          {t("volunteer.note_optional")}
         </label>
         <textarea
           id={`${titleId}-note`}
@@ -525,7 +534,7 @@ export default function EscalationPanel({
       )}
       <div className="case-buttons">
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? "Closing…" : "Close case"}
+          {t(busy ? "staff.case.closing" : "staff.case.close_case")}
         </button>
         <button
           type="button"
@@ -536,7 +545,7 @@ export default function EscalationPanel({
             setMode("idle");
           }}
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </form>
@@ -556,7 +565,7 @@ export default function EscalationPanel({
             id={titleId}
             ref={headingRef}
             tabIndex={-1}
-            aria-label={`Follow up: ${seniorName}`}
+            aria-label={t("staff.case.aria_title", { name: seniorName })}
           >
             {seniorName}
           </h2>
@@ -567,7 +576,7 @@ export default function EscalationPanel({
           onClick={onClose}
         >
           <IconClose />
-          Close
+          {t("staff.case.close_panel")}
         </button>
       </div>
 
@@ -575,7 +584,7 @@ export default function EscalationPanel({
         <div className="case-body">
           <div className="staff-stack">
             <p className="alert" role="alert">
-              We cannot load this case. {errorText(loadError)}
+              {t("staff.case.load_failed", { error: errorText(loadError, t) })}
             </p>
             <button
               type="button"
@@ -585,14 +594,14 @@ export default function EscalationPanel({
                 loadCase();
               }}
             >
-              Try again
+              {t("common.try_again")}
             </button>
           </div>
         </div>
       ) : detail === null ? (
         <div className="case-body">
           <p className="loading" role="status">
-            Loading the case…
+            {t("staff.case.loading")}
           </p>
         </div>
       ) : (
@@ -602,7 +611,7 @@ export default function EscalationPanel({
               {closed ? (
                 <Badge
                   look={{
-                    word: "Closed",
+                    word: t("staff.case.closed"),
                     tint: "state-away",
                     icon: IconSettled,
                   }}
@@ -610,7 +619,7 @@ export default function EscalationPanel({
               ) : detail.centre_alerted_at ? (
                 <Badge
                   look={{
-                    word: "Centre alerted",
+                    word: t("staff.state.centre_alerted"),
                     tint: "state-centre",
                     icon: IconAlert,
                   }}
@@ -618,24 +627,24 @@ export default function EscalationPanel({
               ) : (
                 <Badge
                   look={{
-                    word: "Family asked",
+                    word: t("family.state.family_asked"),
                     tint: "state-family",
                     icon: IconPhone,
                   }}
                 />
               )}
               {earlierDay && (
-                <span className="case-day">Case from {earlierDay}</span>
+                <span className="case-day">{t("staff.case.from_day", { day: earlierDay })}</span>
               )}
             </div>
 
             {/* In the close step the case keeps its status line only, so the outcomes and Close case fit any laptop
                 screen without the case being squeezed; who, where and the timeline come back on Cancel */}
             {senior && mode === "idle" && (
-              <section className="case-section" aria-label="Who">
+              <section className="case-section" aria-label={t("staff.case.who")}>
                 <dl className="case-facts">
                   <div>
-                    <dt>Phone</dt>
+                    <dt>{t("staff.case.phone")}</dt>
                     <dd>
                       <a href={`tel:${senior.phone}`}>
                         {formatPhone(senior.phone)}
@@ -643,25 +652,21 @@ export default function EscalationPanel({
                     </dd>
                   </div>
                   <div>
-                    <dt>Address</dt>
+                    <dt>{t("staff.case.address")}</dt>
                     <dd>{senior.address}</dd>
                   </div>
                   <div>
-                    <dt>
-                      {plural(senior.contacts.length, "Contact", "Contacts")}
-                    </dt>
+                    <dt>{tn("staff.case.contacts", senior.contacts.length)}</dt>
                     <dd>
                       {senior.contacts.length === 0 ? (
-                        <span className="muted">No family contact</span>
+                        <span className="muted">{t("staff.case.no_contact")}</span>
                       ) : (
                         <ul className="case-contacts">
                           {senior.contacts.map((c) => (
                             <li key={c.family_id}>
                               <span>{c.family_name}</span>
                               <span className="muted">
-                                {c.priority === 1
-                                  ? "First contact"
-                                  : "Second contact"}
+                                {t(c.priority === 1 ? "staff.case.first_contact" : "staff.case.second_contact")}
                               </span>
                             </li>
                           ))}
@@ -674,7 +679,7 @@ export default function EscalationPanel({
                   <div className="care-note" role="note">
                     <IconInfo />
                     <div>
-                      <p className="case-label">Care note</p>
+                      <p className="case-label">{t("staff.case.care_note")}</p>
                       <p>{senior.care_note}</p>
                     </div>
                   </div>
@@ -688,7 +693,7 @@ export default function EscalationPanel({
                 aria-labelledby={`${titleId}-steps`}
               >
                 <h3 id={`${titleId}-steps`} className="case-label">
-                  What has happened
+                  {t("staff.case.history")}
                 </h3>
                 <ol
                   className={
@@ -700,7 +705,7 @@ export default function EscalationPanel({
                 >
                   {steps.map((st, i) => (
                     <li key={i}>
-                      <time dateTime={st.at}>{timeOn(st.at, detail.day)}</time>
+                      <time dateTime={st.at}>{timeOn(st.at, detail.day, lang)}</time>
                       <span className="case-step-text">
                         {st.text}
                         {st.note && (

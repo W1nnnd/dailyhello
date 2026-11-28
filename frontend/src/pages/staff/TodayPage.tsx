@@ -11,9 +11,21 @@ import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import EscalationPanel, { usePanelBeside } from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
-import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
+import Keep from "../../components/Keep";
+import { Key, Lang, useI18n } from "../../i18n";
+import { formatSgtTime, sgtDate } from "../../utils/time";
 import CallBackForm from "./CallBackForm";
-import { Badge, CHECKIN_LOOK, plural, timeOn } from "./shared";
+import { Badge, CHECKIN_LOOK, timeOn } from "./shared";
+
+/** The two marks a sentence is put together with in code: the line under the headline joins its parts, and a goods
+ *  line ends its item with a pause before the status. */
+const MARKS: Record<Lang, { join: string; pause: string }> = {
+  en: { join: ". ", pause: "," },
+  zh: { join: "；", pause: "，" },
+};
+
+/** What a helper outside a component needs to write a sentence: `useI18n()`'s result. */
+type I18n = ReturnType<typeof useI18n>;
 
 const REFRESH_MS = 15_000;
 
@@ -47,48 +59,47 @@ function actionableCall(r: TodayRow): FollowUpOut | null {
 /** A call-back that can be made now. A concern waiting on its case is counted through the case. */
 const toCallBack = (r: TodayRow) => actionableCall(r) !== null;
 
-/** The instruction of a call-back line, held together by a no-break space: where a phrase wraps, it breaks after
- *  its full stop ("Volunteer has a concern." / "Call them"), never between "Call" and "them". */
-const CALL_THEM = "Call\u00a0them";
-
 /** "Concern from Ahmad Ismail, 11:02: “No answer at the door”": the volunteer's words, attributed and quoted. The
  *  line says what it is, so it explains itself wherever it shows: under a wide row, beside the panel, in a card.
  *  A concern raised on an earlier day (it stays until staff have called) carries its day: "26 Nov 18:30". */
-function concernWords(c: ConcernOut, today: string | null): string {
-  return `Concern from ${c.volunteer_name ?? "a volunteer"}, ${timeOn(c.at, today)}: “${c.words ?? ""}”`;
+function concernWords(c: ConcernOut, today: string | null, { t, lang }: I18n): string {
+  return t("staff.today.concern", {
+    who: c.volunteer_name ?? t("staff.today.a_volunteer"),
+    when: timeOn(c.at, today, lang),
+    words: c.words ?? "",
+  });
 }
 
 /** The title row's answer, from the rows: the lead clause for the heading, the rest for the line under it.
  *  No full stops at the ends: each is a one-line caption. */
-export function answer(rows: TodayRow[]): { lead: string; rest: string | null } {
+export function answer(rows: TodayRow[], { t, tn, lang }: Pick<I18n, "t" | "tn" | "lang">): { lead: string; rest: string | null } {
   const follow = rows.filter(needsFollowUp).length;
   const waiting = rows.filter((r) => notYet(r) && !needsFollowUp(r)).length;
   const family = rows.filter((r) => r.state === "FAMILY_ALERTED" && !needsFollowUp(r)).length;
   const calls = rows.filter(toCallBack).length;
   if (follow === 0 && waiting === 0 && family === 0 && calls === 0) {
-    return { lead: "Everyone has checked in or is accounted for", rest: null };
+    return { lead: t("staff.today.lead_all"), rest: null };
   }
-  const lead =
-    follow > 0 ? `${follow} ${plural(follow, "senior needs", "seniors need")} follow-up now` : "No one needs follow-up now";
+  const lead = follow > 0 ? tn("staff.today.lead", follow) : t("staff.today.lead_none");
   const rest: string[] = [];
-  if (waiting > 0) rest.push(`${waiting} ${plural(waiting, "has", "have")} not checked in yet`);
-  if (family > 0) rest.push(`${family} ${plural(family, "family is", "families are")} being asked`);
-  if (calls > 0) rest.push(`${calls} ${plural(calls, "senior", "seniors")} to call back`);
-  return { lead, rest: rest.length ? rest.join(". ") : null };
+  if (waiting > 0) rest.push(tn("staff.today.waiting", waiting));
+  if (family > 0) rest.push(tn("staff.today.family", family));
+  if (calls > 0) rest.push(tn("staff.today.calls", calls));
+  return { lead, rest: rest.length ? rest.join(MARKS[lang].join) : null };
 }
 
-function counts(rows: TodayRow[]): [string, number][] {
+function counts(rows: TodayRow[]): [Key, number][] {
   const of = (test: (r: TodayRow) => boolean) => rows.filter(test).length;
-  const list: [string, number][] = [
-    ["Checked in", of((r) => r.state === "CHECKED_IN")],
-    ["Still to check in", of(notYet)],
-    ["Family asked", of((r) => r.state === "FAMILY_ALERTED")],
-    ["Centre alerted", of((r) => r.state === "CENTRE_ALERTED")],
-    ["To call back", of(toCallBack)],
-    ["Away", of((r) => r.state === "AWAY")],
+  const list: [Key, number][] = [
+    ["family.state.checked_in", of((r) => r.state === "CHECKED_IN")],
+    ["staff.today.still_to_check_in", of(notYet)],
+    ["family.state.family_asked", of((r) => r.state === "FAMILY_ALERTED")],
+    ["staff.state.centre_alerted", of((r) => r.state === "CENTRE_ALERTED")],
+    ["staff.today.to_call_back", of(toCallBack)],
+    ["family.state.away", of((r) => r.state === "AWAY")],
   ];
   const closed = of((r) => r.state === "CLOSED");
-  if (closed > 0) list.push(["Case closed", closed]);
+  if (closed > 0) list.push(["staff.state.case_closed", closed]);
   return list;
 }
 
@@ -106,39 +117,41 @@ function hasDeliveries(r: TodayRow): boolean {
 }
 
 /** The case cell: the case's stage, and under it the row's call-back when there is one. */
-function stageCell(r: TodayRow): ReactNode {
+function stageCell(r: TodayRow, i: I18n): ReactNode {
+  const { t } = i;
   const call = r.follow_up;
-  if (call === null) return stage(r);
+  if (call === null) return stage(r, i);
   const callLine =
     call.done_at === null ? (
       call.reason === "volunteer_concern" ? (
         hasOpenCase(r) ? (
           <span className="stage stage-call concern-waiting">
             <IconPhone />
-            Volunteer has a concern
+            {t("staff.today.call.concern")}
           </span>
         ) : (
           <span className="stage stage-call">
             <IconPhone />
             {/* On the folded board (beside the panel) the Case column is 130px: the short words show there, as two
-                whole lines, "Concern raised." then "Call them". The full phrase is still the one that is read out */}
-            <span className="phrase-long">{`Volunteer has a concern. ${CALL_THEM}`}</span>
+                whole lines, "Concern raised." then "Call them". The full phrase is still the one that is read out.
+                The no-break space in the words keeps "Call them" whole */}
+            <span className="phrase-long">{t("staff.today.call.concern_long")}</span>
             <span className="phrase-short" aria-hidden="true">
-              {`Concern raised. ${CALL_THEM}`}
+              {t("staff.today.call.concern_short")}
             </span>
           </span>
         )
       ) : (
         <span className="stage stage-call">
           <IconPhone />
-          {`Not feeling well. ${CALL_THEM}`}
+          {t("staff.today.call.mood")}
         </span>
       )
     ) : (
       <span className="called">
         <span className="stage stage-called" id={`called-${call.id}`} tabIndex={-1}>
           <IconCheck />
-          Called back at {formatSgtTime(call.done_at)}
+          {t("staff.today.called_at", { time: formatSgtTime(call.done_at) })}
         </span>
         {call.note && <span className="called-note">{call.note}</span>}
       </span>
@@ -146,7 +159,7 @@ function stageCell(r: TodayRow): ReactNode {
   if (isQuietCase(r)) return callLine;
   return (
     <div className="stage-lines">
-      {stage(r)}
+      {stage(r, i)}
       {callLine}
     </div>
   );
@@ -156,12 +169,14 @@ function isQuietCase(r: TodayRow): boolean {
   return isQuiet({ ...r, follow_up: null });
 }
 
-function stage(r: TodayRow): ReactNode {
+function stage(r: TodayRow, { t, tn }: I18n): ReactNode {
   if (r.state === "CENTRE_ALERTED") {
     return (
       <span className="stage stage-centre">
         <IconAlert />
-        {r.centre_alerted_at ? `Centre alerted at ${formatSgtTime(r.centre_alerted_at)}` : "Centre alerted"}
+        {r.centre_alerted_at
+          ? t("staff.today.centre_at", { time: formatSgtTime(r.centre_alerted_at) })
+          : t("staff.state.centre_alerted")}
       </span>
     );
   }
@@ -169,7 +184,7 @@ function stage(r: TodayRow): ReactNode {
     return (
       <span className="stage stage-centre">
         <IconAlert />
-        {r.unclosed_earlier === 1 ? "Open from an earlier day" : `${r.unclosed_earlier} open from earlier days`}
+        {tn("staff.today.earlier", r.unclosed_earlier)}
       </span>
     );
   }
@@ -177,50 +192,71 @@ function stage(r: TodayRow): ReactNode {
     return (
       <span className="stage stage-family">
         <IconPhone />
-        {r.family_asked_at ? `Family asked at ${formatSgtTime(r.family_asked_at)}` : "Family being asked"}
+        {r.family_asked_at
+          ? t("staff.today.family_at", { time: formatSgtTime(r.family_asked_at) })
+          : t("staff.today.family_being_asked")}
       </span>
     );
   }
   // "stage-closed": on the folded board this line gives way to a call-back line (the chip says "Case closed")
-  if (r.state === "CLOSED") return <span className="stage stage-closed">Closed today</span>;
-  return <span className="dash" aria-label="None">—</span>;
+  if (r.state === "CLOSED") return <span className="stage stage-closed">{t("staff.today.closed_today")}</span>;
+  return (
+    <span className="dash" aria-label={t("common.none")}>
+      —
+    </span>
+  );
 }
 
-const MEAL_WORD: Record<TodayMeal["status"], string> = { placed: "", delivered: "delivered", failed: "not delivered" };
-const GOODS_WORD: Record<string, string> = {
-  open: "to assign",
-  assigned: "on its way",
-  done: "delivered",
-  failed: "not delivered",
+const MEAL_STATUS: Record<TodayMeal["status"], Key | null> = {
+  placed: null,
+  delivered: "staff.delivery.delivered",
+  failed: "staff.delivery.not_delivered",
+};
+const GOODS_STATUS: Record<string, Key> = {
+  open: "staff.delivery.to_assign",
+  assigned: "staff.delivery.on_its_way",
+  done: "staff.delivery.delivered",
+  failed: "staff.delivery.not_delivered",
 };
 
 /** A delivery as [what, where it stands]: the status never breaks, and a wrapped line breaks before it. */
-type DeliveryLine = [string, string];
+type DeliveryLine = [ReactNode, string];
 
-function mealLine(m: TodayMeal): DeliveryLine {
-  const name = m.meal === "lunch" ? "Lunch" : "Dinner";
-  if (m.status === "placed") return [name, `${formatSgtTime(m.window_start)} to ${formatSgtTime(m.window_end)}`];
-  return [name, MEAL_WORD[m.status]];
+function mealLine(m: TodayMeal, { t }: I18n): DeliveryLine {
+  const name = t(m.meal === "lunch" ? "common.meal.lunch" : "common.meal.dinner");
+  if (m.status === "placed")
+    return [name, t("common.time_span", { from: formatSgtTime(m.window_start), to: formatSgtTime(m.window_end) })];
+  const word = MEAL_STATUS[m.status];
+  return [name, word ? t(word) : ""];
 }
 
-function goodsLine(g: TodayGoods): DeliveryLine {
-  return [`${g.category_name} × ${g.qty},`, GOODS_WORD[g.task_status] ?? g.task_status];
+function goodsLine(g: TodayGoods, { t, lang }: I18n): DeliveryLine {
+  // The category's name is the server's own, in the reader's language
+  const what = `${g.category_name} × ${g.qty}${MARKS[lang].pause}`;
+  const word = GOODS_STATUS[g.task_status];
+  return [<Keep text={what} />, word ? t(word) : g.task_status];
 }
 
-function deliveries(r: TodayRow): ReactNode {
-  const lines = [...r.meals.map(mealLine), ...r.goods.map(goodsLine)];
-  if (lines.length === 0 && r.overdue_deliveries === 0) return <span className="dash" aria-label="None">—</span>;
+function deliveries(r: TodayRow, i: I18n): ReactNode {
+  const { t, tn } = i;
+  const lines = [...r.meals.map((m) => mealLine(m, i)), ...r.goods.map((g) => goodsLine(g, i))];
+  if (lines.length === 0 && r.overdue_deliveries === 0)
+    return (
+      <span className="dash" aria-label={t("common.none")}>
+        —
+      </span>
+    );
   return (
     <div className="deliveries">
-      {lines.map(([what, status], i) => (
-        <span key={i} className="delivery">
+      {lines.map(([what, status], n) => (
+        <span key={n} className="delivery">
           <span>{what}</span> <span className="delivery-status">{status}</span>
         </span>
       ))}
       {r.overdue_deliveries > 0 && (
         <span className="stage stage-family">
           <IconClock />
-          {r.overdue_deliveries} {plural(r.overdue_deliveries, "delivery", "deliveries")} late
+          {tn("staff.delivery.late", r.overdue_deliveries)}
         </span>
       )}
     </div>
@@ -241,6 +277,8 @@ interface Open {
 const COLUMNS = 5;
 
 export default function TodayPage() {
+  const i18n = useI18n();
+  const { t, fmt } = i18n;
   const [board, setBoard] = useState<Board | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -253,7 +291,9 @@ export default function TodayPage() {
   const beside = usePanelBeside() && open !== null;
   const followButtons = useRef(new Map<number, HTMLButtonElement>());
   const callButtons = useRef(new Map<number, HTMLButtonElement>());
-  const focusCalled = useRef<number | null>(null); // a saved call-back's line takes focus once the board shows it
+  // A saved call-back takes focus once the board shows it: its "Called back" line, or, when the row has another open
+  // call-back left, that one's "Mark called" button
+  const focusCalled = useRef<{ followUpId: number; seniorId: number } | null>(null);
   // Cancel: the row's "Mark called" takes focus once it shows again
   const returnCallFocus = useRef<number | null>(null);
   const returnFocusTo = useRef<number | null>(null);
@@ -303,12 +343,21 @@ export default function TodayPage() {
     }
   }, [open]);
 
-  // After "Save call" the row's button is gone: its new "Called back at" line takes focus.
+  // After "Save call" the row's button is gone: its new "Called back at" line takes focus; when another call-back is
+  // still open on the row, its "Mark called" button does (the line is not there: the row now shows that call-back).
   useEffect(() => {
-    if (focusCalled.current === null) return;
-    const line = document.getElementById(`called-${focusCalled.current}`);
+    const saved = focusCalled.current;
+    if (saved === null) return;
+    const line = document.getElementById(`called-${saved.followUpId}`);
     if (line) {
       line.focus();
+      focusCalled.current = null;
+      return;
+    }
+    const next = board?.rows.find((r) => r.senior_id === saved.seniorId);
+    const call = next ? actionableCall(next) : null;
+    if (call !== null && call.id !== saved.followUpId) {
+      callButtons.current.get(saved.seniorId)?.focus();
       focusCalled.current = null;
     }
   }, [board]);
@@ -338,8 +387,8 @@ export default function TodayPage() {
     setCalling(null);
   }
 
-  async function savedCallBack(followUpId: number) {
-    focusCalled.current = followUpId;
+  async function savedCallBack(followUpId: number, seniorId: number) {
+    focusCalled.current = { followUpId, seniorId };
     setCalling(null);
     await load();
   }
@@ -356,31 +405,33 @@ export default function TodayPage() {
       await postJson(`/api/seniors/${r.senior_id}/checkins`, {});
       await load();
     } catch (err) {
-      setRowError(`We could not record the check-in for ${r.name}. ${errorText(err)}`);
+      setRowError(t("staff.today.record_failed", { name: r.name, error: errorText(err, t) }));
     } finally {
       setRecording(null);
     }
   }
 
   const today = board?.now ? sgtDate(board.now) : null;
-  const stamp = board?.now ? `${dayParts(sgtDate(board.now)).full}, updated ${formatSgtTime(board.now)}` : null;
+  const stamp = board?.now
+    ? t("staff.today.stamp", { day: fmt.dayParts(sgtDate(board.now)).full, time: formatSgtTime(board.now) })
+    : null;
 
   let content: ReactNode;
   if (board === null && loadError) {
     content = (
       <div className="staff-stack">
         <p className="alert" role="alert">
-          We cannot load today's board. {errorText(loadError)}
+          {t("staff.today.load_failed", { error: errorText(loadError, t) })}
         </p>
         <button type="button" className="btn btn-secondary staff-retry" onClick={load}>
-          Try again
+          {t("common.try_again")}
         </button>
       </div>
     );
   } else if (board === null) {
     content = (
       <p className="loading" role="status">
-        Loading today's board…
+        {t("staff.today.loading")}
       </p>
     );
   } else {
@@ -389,7 +440,9 @@ export default function TodayPage() {
         <div className="board-main">
           {loadError != null && (
             <p className="alert" role="alert">
-              Could not refresh the board{board.now ? `. Last updated ${formatSgtTime(board.now)}` : ""}
+              {board.now
+                ? t("staff.today.refresh_failed_at", { time: formatSgtTime(board.now) })
+                : t("staff.today.refresh_failed")}
             </p>
           )}
           {rowError && (
@@ -398,25 +451,25 @@ export default function TodayPage() {
             </p>
           )}
           {board.rows.length === 0 ? (
-            <p className="empty">No seniors are enrolled at this centre yet</p>
+            <p className="empty">{t("staff.today.empty")}</p>
           ) : (
-            <table className="table staff-table board" aria-label="Today's seniors">
+            <table className="table staff-table board" aria-label={t("staff.today.table")}>
               <thead>
                 <tr>
                   <th scope="col" className="col-name">
-                    Senior
+                    {t("staff.today.col.senior")}
                   </th>
                   <th scope="col" className="col-checkin">
-                    Check-in
+                    {t("staff.today.col.checkin")}
                   </th>
                   <th scope="col" className="col-stage">
-                    Case
+                    {t("staff.today.col.case")}
                   </th>
                   <th scope="col" className="col-deliveries">
-                    Meals and goods
+                    {t("staff.today.col.deliveries")}
                   </th>
                   <th scope="col" className="col-action">
-                    <span className="visually-hidden">Action</span>
+                    <span className="visually-hidden">{t("staff.today.col.action")}</span>
                   </th>
                 </tr>
               </thead>
@@ -443,13 +496,15 @@ export default function TodayPage() {
                         <td className="col-checkin">
                           <Badge look={look}>
                             {r.state === "CHECKED_IN" && r.checked_in_at
-                              ? `Checked in ${formatSgtTime(r.checked_in_at)}`
-                              : look.word}
+                              ? t("staff.today.checked_in_at", { time: formatSgtTime(r.checked_in_at) })
+                              : look.key
+                                ? t(look.key)
+                                : look.word}
                           </Badge>
                         </td>
-                        <td className={isQuiet(r) ? "col-stage is-empty" : "col-stage"}>{stageCell(r)}</td>
+                        <td className={isQuiet(r) ? "col-stage is-empty" : "col-stage"}>{stageCell(r, i18n)}</td>
                         <td className={hasDeliveries(r) ? "col-deliveries" : "col-deliveries is-empty"}>
-                          {deliveries(r)}
+                          {deliveries(r, i18n)}
                         </td>
                         <td className={hasAction ? "col-action" : "col-action is-empty"}>
                           <div className="row-actions">
@@ -470,32 +525,32 @@ export default function TodayPage() {
                                   })
                                 }
                               >
-                                Follow up
+                                {t("staff.today.follow_up")}
                               </button>
                             )}
                             {canCheckIn(r) && (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-small"
-                                aria-label={`Record check-in for ${r.name}`}
+                                aria-label={t("staff.today.record_for", { name: r.name })}
                                 disabled={recording === r.senior_id}
                                 onClick={() => recordCheckin(r)}
                               >
-                                {recording === r.senior_id ? "Checking in…" : "Check in"}
+                                {t(recording === r.senior_id ? "staff.today.checking_in" : "staff.today.check_in")}
                               </button>
                             )}
                             {call !== null && !isCalling && (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-small"
-                                aria-label={`Mark called: ${r.name}`}
+                                aria-label={t("staff.today.mark_called_for", { name: r.name })}
                                 ref={(el) => {
                                   if (el) callButtons.current.set(r.senior_id, el);
                                   else callButtons.current.delete(r.senior_id);
                                 }}
                                 onClick={() => openCallBack(r)}
                               >
-                                Mark called
+                                {t("staff.today.mark_called")}
                               </button>
                             )}
                           </div>
@@ -506,7 +561,7 @@ export default function TodayPage() {
                       {r.concerns.map((c, i) => (
                         <tr key={c.id} className={rowClass("row-concern", i < r.concerns.length - 1 ? "has-concern" : "")}>
                           <td colSpan={beside ? COLUMNS - 1 : COLUMNS /* "Meals and goods" is folded away */}>
-                            <p className="concern-words">{concernWords(c, today)}</p>
+                            <p className="concern-words">{concernWords(c, today, i18n)}</p>
                           </td>
                         </tr>
                       ))}
@@ -516,7 +571,7 @@ export default function TodayPage() {
                             <CallBackForm
                               followUpId={call.id}
                               name={r.name}
-                              onSaved={() => savedCallBack(call.id)}
+                              onSaved={() => savedCallBack(call.id, r.senior_id)}
                               onCancel={() => cancelCallBack(r.senior_id)}
                             />
                           </td>
@@ -547,14 +602,14 @@ export default function TodayPage() {
 
   const rows = board?.rows ?? [];
   const follow = rows.filter(needsFollowUp).length;
-  const said = board ? answer(rows) : null;
+  const said = board ? answer(rows, i18n) : null;
 
   return (
     <div className="staff-page today-page">
       <header className="staff-head">
         <div className="staff-answer">
           <h1 ref={headingRef} tabIndex={-1}>
-            {said ? said.lead : "Today"}
+            {said ? said.lead : t("shell.nav.today")}
           </h1>
           {/* Always there, so the strip and the board never jump when the line has nothing to say */}
           <p className="staff-answer-rest" aria-hidden={said?.rest ? undefined : true}>
@@ -564,14 +619,14 @@ export default function TodayPage() {
         {stamp && <p className="staff-stamp">{stamp}</p>}
       </header>
       {board && (
-        <ul className="strip" aria-label="Today in numbers">
+        <ul className="strip" aria-label={t("staff.today.numbers")}>
           <li className={follow > 0 ? "strip-cell strip-lead strip-alert" : "strip-cell strip-lead"}>
-            <span className="strip-label">Needs follow-up</span>
+            <span className="strip-label">{t("staff.today.needs_follow_up")}</span>
             <span className="strip-value">{follow}</span>
           </li>
           {counts(rows).map(([label, n]) => (
             <li key={label} className="strip-cell">
-              <span className="strip-label">{label}</span>
+              <span className="strip-label">{t(label)}</span>
               <span className="strip-value">{n}</span>
             </li>
           ))}

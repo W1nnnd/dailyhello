@@ -15,10 +15,8 @@
 import ts from "typescript";
 
 const PENDING = new Set<string>([
-  "components/EscalationPanel.tsx",
   "pages/staff/AuditPage.tsx",
   "pages/staff/AwayCard.tsx",
-  "pages/staff/CallBackForm.tsx",
   "pages/staff/CheckinsCard.tsx",
   "pages/staff/EnrolSenior.tsx",
   "pages/staff/OutboxPage.tsx",
@@ -27,7 +25,6 @@ const PENDING = new Set<string>([
   "pages/staff/SeniorsPage.tsx",
   "pages/staff/StockPage.tsx",
   "pages/staff/TasksPage.tsx",
-  "pages/staff/TodayPage.tsx",
   "pages/staff/forms.tsx",
   "pages/staff/seniorFields.tsx",
   "pages/staff/shared.tsx",

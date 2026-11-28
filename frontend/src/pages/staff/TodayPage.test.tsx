@@ -11,6 +11,7 @@ import type {
   UserOut,
 } from "../../api/types";
 import { renderAt, renderStrictAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
@@ -158,8 +159,17 @@ function main() {
   return within(screen.getByRole("main"));
 }
 
+let TABLE = "Today's seniors"; // the board's name: the Chinese tests change it
+afterEach(() => {
+  TABLE = "Today's seniors";
+  PANEL = "Follow up: ";
+  FOLLOW_UP = "Follow up";
+});
+let PANEL = "Follow up: ";
+let FOLLOW_UP = "Follow up";
+
 async function boardRows() {
-  const table = await main().findByRole("table", { name: "Today's seniors" });
+  const table = await main().findByRole("table", { name: TABLE });
   return within(table).getAllByRole("row").slice(1); // the first row is the header
 }
 
@@ -172,8 +182,8 @@ async function rowOf(name: string) {
 
 async function openPanel() {
   const lim = await rowOf("Lim Boon Huat");
-  await userEvent.click(within(lim).getByRole("button", { name: "Follow up" }));
-  return within(await screen.findByRole("region", { name: "Follow up: Lim Boon Huat" }));
+  await userEvent.click(within(lim).getByRole("button", { name: FOLLOW_UP }));
+  return within(await screen.findByRole("region", { name: `${PANEL}Lim Boon Huat` }));
 }
 
 // --- the board ---------------------------------------------------------------------------------------------------
@@ -1080,4 +1090,230 @@ test("a case from an earlier day offers Send and Close with outcome, and no Reco
   await lim.findByText("Centre alerted");
   const todays = within(lim.getByRole("group", { name: "What to do" }));
   expect(todays.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send", "Record check-in", "Close with outcome"]);
+});
+
+// --- Chinese -------------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+/** The helpers above find the board and the panel by their English names: point them at the Chinese ones. */
+function inChinese() {
+  TABLE = "今天的长者";
+  PANEL = "跟进：";
+  FOLLOW_UP = "跟进";
+}
+/** People, an address and what people typed are data: never translated. */
+const DATA_WORDS = [
+  "Nur Aisyah",
+  "Lim Boon Huat",
+  "Rajan Pillai",
+  "Tan Ah Mei",
+  "Wong Siew Lan",
+  "Goh Kim Seng",
+  "Chen Mei Hua",
+  "Hal Closed",
+  "Ng Soo Lian",
+  "Koh Lay Hoon",
+  "Yeo Bee Lian",
+  "Ho Kwee Eng",
+  "Ahmad Ismail",
+  "Siti Rahman",
+  "Ong Wei Jie",
+  "Lim Mei Ling",
+  "Lim Mei Fong",
+  "Blk 79 Redhill Lane, #08-03",
+  "Ring the bell and wait; he walks slowly",
+  "Has a cold, resting at home",
+  "No answer at the door. Neighbour says she has not been out since Sunday",
+  "Nobody came to the door",
+  "Phone battery was flat",
+  "No answer at the door",
+  "Adult diapers (pack)", // the server writes a category's name in the reader's language: a fixture here is English
+];
+
+test("the board in Chinese has no English left", async () => {
+  inChinese();
+  const goods = (task_status: string) => ({ category_name: "成人纸尿裤（包）", qty: 2, status: "allocated", task_status });
+  const meal = (m: "lunch" | "dinner", status: "placed" | "delivered" | "failed") => ({
+    meal: m,
+    dish_name: "Fish porridge",
+    stall_name: "Ah Lim Stall",
+    window_start: sgt("12:00"),
+    window_end: sgt("13:00"),
+    status,
+  });
+  const YESTERDAY = { id: 84, words: "Nobody came to the door", volunteer_name: "Ahmad Ismail", at: sgt("18:30", 0) };
+  const rows: TodayRow[] = [
+    // centre alerted with a mood call-back: two actions on one row
+    { ...LIM_CENTRE, follow_up: { ...OPEN_CALL, id: 80 } },
+    // centre alerted, no case yet: Check in; family asked with and without a time; a case from earlier days
+    row("Koh Lay Hoon", 365, { state: "CENTRE_ALERTED", checked_in_at: null }),
+    row("Tan Ah Mei", 354, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_id: 98, family_asked_at: sgt("10:01") }),
+    row("Yeo Bee Lian", 366, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_id: 99 }),
+    row("Ng Soo Lian", 364, { unclosed_earlier: 2, escalation_id: 95 }),
+    RAJAN,
+    // a concern with a case open, then a concern with none, with an earlier day's words
+    { ...row("Siti Rahman", 367, { state: "CENTRE_ALERTED", checked_in_at: null, escalation_id: 100 }), follow_up: { ...CONCERN, id: 90 }, concerns: [{ ...CONCERN_WORDS, id: 90 }] },
+    { ...WONG_UNWELL, follow_up: { ...CONCERN, id: 84, created_at: sgt("18:30", 0) }, concerns: [YESTERDAY, { ...CONCERN_WORDS, id: 85 }] },
+    row("Ho Kwee Eng", 368, { follow_up: { ...OPEN_CALL, id: 86, done_at: sgt("09:40"), note: "Has a cold, resting at home" } }),
+    row("Ong Wei Jie", 369, { follow_up: { ...OPEN_CALL, id: 87, done_at: sgt("09:41") } }),
+    TAN_WAITING,
+    row("Chen Mei Hua", 358, { state: "NOT_YET", checked_in_at: null }),
+    {
+      ...GOH,
+      meals: [meal("lunch", "placed"), meal("dinner", "delivered"), meal("dinner", "failed")],
+      goods: [goods("open"), goods("assigned"), goods("done"), goods("failed")],
+      overdue_deliveries: 2,
+    },
+    row("Lim Mei Ling", 370, { state: "AWAY", checked_in_at: null }),
+    HAL_CLOSED,
+  ];
+  board(() => rows);
+  const { container, unmount } = renderAt("/staff", ZH);
+  const table = await main().findByRole("table", { name: "今天的长者" });
+  expect(table).toBeInTheDocument();
+  expectNoEnglish(container, DATA_WORDS);
+  // the strip's counts and the headline are in Chinese, with their numbers
+  expect(main().getByRole("list", { name: "今日数字" })).toHaveTextContent("需要跟进");
+  expect(main().getByRole("heading", { level: 1 })).toHaveTextContent("需要跟进");
+  // a row with two actions
+  expect(within(await rowOf("Lim Boon Huat")).getAllByRole("button").map((b) => b.textContent)).toEqual(["跟进", "标记已回电"]);
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "标记已回电：Wong Siew Lan" }));
+  expectNoEnglish(container, DATA_WORDS); // the call-back form open under the row
+  unmount();
+
+  // the quiet day, the empty board and the board that cannot load
+  board(() => [GOH, CHEN_AWAY, HAL_CLOSED].map((r) => ({ ...r, meals: [], goods: [], overdue_deliveries: 0 })));
+  const quiet = renderAt("/staff", ZH);
+  await main().findByRole("table", { name: "今天的长者" });
+  expect(main().getByRole("heading", { level: 1 })).toHaveTextContent("所有长者都已报平安或已有安排");
+  expectNoEnglish(quiet.container, DATA_WORDS);
+  quiet.unmount();
+  board(() => []);
+  const empty = renderAt("/staff", ZH);
+  expect(await main().findByText("这个中心还没有登记长者")).toBeInTheDocument();
+  expectNoEnglish(empty.container, DATA_WORDS);
+  empty.unmount();
+  board(() => ELEVEN, { "GET /api/today": reply(500, { error: "boom", message: "服务器出错了" }) });
+  const failed = renderAt("/staff", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载今天的看板");
+  expectNoEnglish(failed.container, DATA_WORDS);
+});
+
+test("the board's headline counts in Chinese", async () => {
+  inChinese();
+  const rows = [LIM_CENTRE, { ...RAJAN, name: "Rajan Pillai" }, TAN_WAITING, { ...LIM_FAMILY, senior_id: 400, name: "Wong Siew Lan" }];
+  board(() => rows);
+  renderAt("/staff", ZH);
+  const heading = await main().findByRole("heading", { level: 1 });
+  expect(heading).toHaveTextContent("2 位长者需要跟进");
+  expect(heading.closest("header")).toHaveTextContent("1 位还没报平安");
+});
+
+test("the follow-up panel in Chinese has no English left", async () => {
+  inChinese();
+  const visit = (over: Partial<EscalationDetailOut["visits"][0]>) => ({ ...VISITING.visits[0], ...over });
+  const everything: EscalationDetailOut = {
+    ...CASE,
+    family_reply: "not_reached",
+    family_reply_at: sgt("10:20"),
+    visits: [
+      visit({ id: 1 }),
+      visit({ id: 2, status: "done", completed_at: sgt("11:40"), seen_well: true, note: "Phone battery was flat" }),
+      visit({ id: 3, status: "done", completed_at: sgt("11:45"), seen_well: false, note: "No answer at the door" }),
+      visit({ id: 4, status: "failed", completed_at: sgt("11:50"), note: "No answer at the door" }),
+      visit({ id: 5, status: "cancelled" }),
+    ],
+    closed_at: sgt("12:00"),
+    outcome: "volunteer_seen_well",
+    note: "Phone battery was flat",
+  };
+  const withContacts = { ...LIM, contacts: [...LIM.contacts, { family_id: 21, family_name: "Lim Mei Fong", priority: 2 }] };
+  board(() => ELEVEN, { "GET /api/escalations/97": CASE, "GET /api/seniors/355": withContacts });
+  const { container, unmount } = renderAt("/staff", ZH);
+  let panel = await openPanel();
+  await panel.findByText("Lim Mei Ling", { selector: ".case-contacts span" });
+  expectNoEnglish(container, DATA_WORDS); // family asked, then centre alerted: Who, contacts, care note, steps, actions
+  await userEvent.click(panel.getByRole("button", { name: "发送" })); // no volunteer chosen
+  expect(await panel.findByRole("alert")).toBeInTheDocument();
+  expectNoEnglish(container, DATA_WORDS);
+  await userEvent.click(panel.getByRole("button", { name: "以结果结案" }));
+  await userEvent.click(panel.getByRole("button", { name: "结案" }));
+  expect(await panel.findByRole("alert")).toBeInTheDocument();
+  expectNoEnglish(container, DATA_WORDS); // the outcome form with its error
+  await userEvent.click(panel.getByRole("button", { name: "取消" }));
+  unmount();
+
+  // Every step of a case, closed: the status line, each visit, the outcome and the Done button
+  board(() => ELEVEN, { "GET /api/escalations/97": everything, "GET /api/seniors/355": { ...LIM, contacts: [], care_note: null } });
+  const closed = renderAt("/staff", ZH);
+  panel = await openPanel();
+  expect(await panel.findByText(/个案已结案/)).toBeInTheDocument();
+  expectNoEnglish(closed.container, DATA_WORDS);
+  closed.unmount();
+
+  // The case of an earlier day, a family that reached them, an unwell volunteer visit, and a load that fails
+  const earlier = { ...CASE, id: 96, senior_id: 357, senior_name: "Rajan Pillai", day: "2026-11-30", family_reply: "reached_ok" as const, family_reply_at: sgt("10:20", 0) };
+  board(() => [LIM_CENTRE, RAJAN], { "GET /api/escalations/96": earlier, "GET /api/seniors/357": { ...LIM, id: 357, name: "Rajan Pillai" } });
+  const day = renderAt("/staff", ZH);
+  await userEvent.click(within(await rowOf("Rajan Pillai")).getByRole("button", { name: "跟进" }));
+  expect(await screen.findByText(/的个案/)).toBeInTheDocument();
+  expectNoEnglish(day.container, DATA_WORDS);
+  day.unmount();
+  board(() => ELEVEN, { "GET /api/escalations/97": reply(500, { error: "boom", message: "服务器出错了" }) });
+  const failed = renderAt("/staff", ZH);
+  await userEvent.click(within(await rowOf("Lim Boon Huat")).getByRole("button", { name: "跟进" }));
+  expect(await screen.findByText(/没能加载这个个案/)).toBeInTheDocument();
+  expectNoEnglish(failed.container, DATA_WORDS);
+});
+
+test("the call-back form in Chinese has no English left", async () => {
+  inChinese();
+  board(() => [WONG_UNWELL], { "POST /api/follow-ups/77/done": reply(500, { error: "boom", message: "服务器出错了" }) });
+  const { container } = renderAt("/staff", ZH);
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "标记已回电：Wong Siew Lan" }));
+  const form = within(main().getByRole("form", { name: "回电：Wong Siew Lan" }));
+  expectNoEnglish(container, DATA_WORDS);
+  await userEvent.type(form.getByRole("textbox", { name: "长者说了什么（可选）" }), "Has a cold, resting at home");
+  await userEvent.click(form.getByRole("button", { name: "保存回电" }));
+  expect(await form.findByRole("alert")).toHaveTextContent("没能保存这次回电");
+  expectNoEnglish(container, DATA_WORDS);
+});
+
+test("a late-opened case for a senior with a contact does not say there is no family contact", async () => {
+  // The tick opened the case a day late: the centre was alerted directly and the family was never asked
+  const late = { ...CASE, family_notified_at: null };
+  board(() => ELEVEN, { "GET /api/escalations/97": late });
+  const { unmount } = renderAt("/staff");
+  let panel = await openPanel();
+  await panel.findByText(/Centre alerted/, { selector: ".case-step-text" });
+  expect(within(panel.getByRole("list", { name: "What has happened" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "10:00No check-in",
+    "11:01Centre alerted",
+  ]);
+  unmount();
+  // A senior who really has no family contact still reads it
+  board(() => ELEVEN, {
+    "GET /api/escalations/97": { ...late, family_contact_name: null },
+    "GET /api/seniors/355": { ...LIM, contacts: [] },
+  });
+  renderAt("/staff");
+  panel = await openPanel();
+  expect(await panel.findByText("No family contact. Centre alerted", { selector: ".case-step-text" })).toBeInTheDocument();
+});
+
+test("saving one of two call-backs moves focus to the other's button", async () => {
+  const SECOND = { id: 83, words: "Still no answer", volunteer_name: "Siti Rahman", at: sgt("12:50") };
+  let rows: TodayRow[] = [{ ...WONG_UNWELL, follow_up: CONCERN, concerns: [CONCERN_WORDS, SECOND] }];
+  board(() => rows, {
+    "POST /api/follow-ups/78/done": () => {
+      rows = [{ ...WONG_UNWELL, follow_up: { ...CONCERN, id: 83, detail: "Still no answer" }, concerns: [SECOND] }];
+      return { ...CONCERN, done_at: sgt("13:00") };
+    },
+  });
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await userEvent.click(main().getByRole("button", { name: "Save call" }));
+  await waitFor(async () =>
+    expect(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" })).toHaveFocus(),
+  );
 });
