@@ -137,7 +137,7 @@ def staff_orders(session: Session, staff: User, day: date) -> list[StaffMealOut]
         out.append(StaffMealOut(
             id=order.id, senior_id=order.senior_id, senior_name=senior_user.name, day=order.day, meal=order.meal,
             dish_name=order.dish_name, dish_name_zh=order.dish_name_zh, stall_name=order.stall_name,
-            stall_name_zh=order.stall_name_zh, centre_name=order.centre_name, price_cents=order.price_cents, status=order.status, task_id=task.id if task else None,
-            task_status=task.status if task else None,
+            stall_name_zh=order.stall_name_zh, centre_name=order.centre_name, price_cents=order.price_cents,
+            status=order.status, task_id=task.id if task else None, task_status=task.status if task else None,
             volunteer_first_name=volunteer.name.split(" ")[0] if volunteer else None))
     return out

@@ -38,7 +38,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d4",
      "name": "Minced pork porridge",
-     "name_zh": "猪肉碎粥",
+     "name_zh": "肉碎粥",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -235,7 +235,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d3",
      "name": "Soft tau huay",
-     "name_zh": "软豆花",
+     "name_zh": "豆花",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -291,7 +291,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d3",
      "name": "Pork cutlet rice",
-     "name_zh": "炸猪排饭",
+     "name_zh": "猪扒饭",
      "price_cents": 560,
      "tags": [
       "pork"
@@ -440,7 +440,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s2-d1",
      "name": "Soft beancurd",
-     "name_zh": "软豆花",
+     "name_zh": "豆花",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -552,7 +552,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d3",
      "name": "Minced pork steamed egg rice",
-     "name_zh": "猪肉碎蒸蛋饭",
+     "name_zh": "肉碎蒸蛋饭",
      "price_cents": 480,
      "tags": [
       "pork",
@@ -562,7 +562,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d4",
      "name": "Stewed beef potato rice",
-     "name_zh": "炖牛肉土豆饭",
+     "name_zh": "马铃薯炖牛肉饭",
      "price_cents": 580,
      "tags": [
       "beef",
@@ -572,7 +572,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d5",
      "name": "Clear fish soup rice",
-     "name_zh": "清鱼汤饭",
+     "name_zh": "清汤鱼片饭",
      "price_cents": 520,
      "tags": [
       "less_oil_salt",
@@ -584,7 +584,7 @@
   {
    "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2",
    "name": "Kopi and Kaya Toast",
-   "name_zh": "咖啡咖椰吐司",
+   "name_zh": "咖啡与咖椰吐司",
    "dishes": [
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d1",
@@ -599,7 +599,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d2",
      "name": "French toast",
-     "name_zh": "法式吐司",
+     "name_zh": "西多士",
      "price_cents": 380,
      "tags": [
       "soft"
@@ -608,7 +608,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d3",
      "name": "Chicken sandwich",
-     "name_zh": "鸡肉三明治",
+     "name_zh": "鸡肉三文治",
      "price_cents": 420,
      "tags": [
       "soft"
@@ -689,7 +689,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d1",
      "name": "Mixed fruit salad with light sauce",
-     "name_zh": "清酱水果沙拉",
+     "name_zh": "水果沙拉（少酱）",
      "price_cents": 400,
      "tags": [
       "less_oil_salt"
@@ -698,7 +698,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d2",
      "name": "Soft chendol",
-     "name_zh": "软煎蕊",
+     "name_zh": "煎蕊",
      "price_cents": 350,
      "tags": [
       "soft"
@@ -717,7 +717,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d4",
      "name": "Steamed sweet potato soup",
-     "name_zh": "蒸番薯糖水",
+     "name_zh": "番薯糖水",
      "price_cents": 300,
      "tags": [
       "soft",

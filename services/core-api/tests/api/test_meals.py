@@ -367,7 +367,8 @@ def test_staff_lists_the_centres_orders_for_a_day(client, db, clock):
     assert rows[0] | {"id": 0} == {
         "id": 0, "senior_id": senior.user_id, "senior_name": "Mdm Tan", "day": "2026-12-01", "meal": "lunch",
         "dish_name": "Chicken rice", "dish_name_zh": "鸡饭", "stall_name": "Ah Lim Stall", "stall_name_zh": "阿林摊",
-        "centre_name": "Alpha Hawker Centre", "price_cents": 500, "status": "placed", "task_id": task.id, "task_status": "assigned",
+        "centre_name": "Alpha Hawker Centre", "price_cents": 500, "status": "placed", "task_id": task.id,
+        "task_status": "assigned",
         "volunteer_first_name": "Vera"}
     assert client.get("/api/meals?day=2026-12-02", headers=staff_h).json() == []
     assert client.get("/api/meals", headers=senior_h).status_code == 403
@@ -388,8 +389,8 @@ def test_order_keeps_both_names(client, db):
 def test_old_order_without_chinese_name_returns_null(client, db, clock):
     centre, staff, staff_h, senior, senior_h, *_ = scene(db)
     vol, vol_h = make_volunteer(db, centre)
-    old = MealOrder(senior_id=senior.user_id, day=TODAY, meal="lunch", centre_id="c1", centre_name="Alpha Hawker Centre",
-                    stall_name="Ah Lim Stall", dish_id="d-rice", dish_name="Chicken rice", price_cents=500, tags=[],
+    old = MealOrder(senior_id=senior.user_id, day=TODAY, meal="lunch", centre_id="c1",
+                    centre_name="Alpha Hawker Centre", stall_name="Ah Lim Stall", dish_id="d-rice", dish_name="Chicken rice", price_cents=500, tags=[],
                     status="placed", created_at=clock.now())
     db.add(old)
     db.flush()

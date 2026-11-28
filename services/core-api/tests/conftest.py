@@ -122,7 +122,8 @@ class FakeHawkerClient:
 
     def _dish(self, dish_id):
         centre, stall, name, price, tags = _DISHES[dish_id]
-        return {"id": dish_id, "name": name, "name_zh": _ZH[dish_id][1], "price_cents": price, "tags": tags}, stall, centre
+        dish = {"id": dish_id, "name": name, "name_zh": _ZH[dish_id][1], "price_cents": price, "tags": tags}
+        return dish, stall, centre
 
     def nearest(self, x, y, day, limit):
         self._enter(op="nearest", x=x, y=y, day=day, limit=limit)
