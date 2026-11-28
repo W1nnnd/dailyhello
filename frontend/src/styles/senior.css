@@ -271,6 +271,7 @@
   text-wrap: balance; /* "Minced pork mee pok" or "Fishball noodle soup" never leaves one word alone on the second line */
 }
 .pick-meta {
+  text-wrap: balance; /* a wrapped line never leaves one character alone */
   color: var(--text-secondary);
   font-size: var(--text-small);
   line-height: var(--lh-small);
@@ -459,6 +460,7 @@
 }
 /* A question in words: neutral, never the alert tints. White inside the grey card, grey inside the white one. */
 .away-confirm {
+  text-wrap: balance;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
   background: var(--state-away-bg);

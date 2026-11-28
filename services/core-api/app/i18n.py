@@ -6,6 +6,7 @@ A parameter that is itself a `Text` is rendered in the same language; a `date` r
 The English sentences are the ones the server wrote before there was a second language, unchanged.
 """
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal
@@ -43,11 +44,39 @@ def _param(value, lang: Lang):
     return value
 
 
+# Chinese characters, and the full-width punctuation that counts as Chinese when spaces are settled.
+_HAN = "\u3400-\u9fff"
+_CHINESE = _HAN + "\uff08\uff09\uff0c\u3002\uff1a\uff1b\uff1f\uff01\u3001\u201c\u201d\u300c\u300d"
+_BETWEEN_CHINESE = re.compile(f"([{_CHINESE}]) +(?=[{_CHINESE}])")
+_HAN_THEN_LATIN = re.compile(f"([{_HAN}]) *([A-Za-z0-9])")
+_LATIN_THEN_HAN = re.compile(f"([A-Za-z0-9]) *([{_HAN}])")
+_A_DATE = re.compile(r"\d+[年月]")
+
+
+def tidy_chinese(sentence: str) -> str:
+    """Settle the spaces of a Chinese sentence once its values are filled in: none between Chinese and Chinese, exactly
+    one between a Chinese character and an ASCII letter or digit, except inside a date (`2026年12月1日`,
+    `11月26日至12月3日`). Spaces between Latin words are never touched. The frontend's `tidyChinese` is the same rule."""
+    sentence = _BETWEEN_CHINESE.sub(r"\1", sentence)
+
+    def han_then_latin(m: re.Match) -> str:
+        han, latin = m.group(1), m.group(2)
+        in_date = latin.isdigit() and (han in "年月" or (han == "至" and _A_DATE.match(m.string, m.start(2))))
+        return han + ("" if in_date else " ") + latin
+
+    def latin_then_han(m: re.Match) -> str:
+        latin, han = m.group(1), m.group(2)
+        return latin + ("" if latin.isdigit() and han in "年月日" else " ") + han
+
+    return _LATIN_THEN_HAN.sub(latin_then_han, _HAN_THEN_LATIN.sub(han_then_latin, sentence))
+
+
 def render(value: "str | Text", lang: Lang) -> str:
     if isinstance(value, str):
         return value
     params = {name: _param(v, lang) for name, v in value.params.items()}
-    return CATALOGUE[value.key][lang].format(**params)
+    sentence = CATALOGUE[value.key][lang].format(**params)
+    return tidy_chinese(sentence) if lang == "zh" else sentence
 
 
 def request_lang(request: Request) -> Lang:

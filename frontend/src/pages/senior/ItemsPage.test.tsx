@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { ItemOut } from "../../api/types";
-import { expectNoEnglish } from "../../test/chinese";
+import { expectNoEnglish, whole } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -270,14 +270,14 @@ test("the request step and the outcome in Chinese have no English left", async (
   expect(main().getByText("要几件？")).toBeInTheDocument();
   expect(main().getByRole("button", { name: "少一件" })).toBeInTheDocument();
   expect(main().getByRole("button", { name: "多一件" })).toBeInTheDocument();
-  expect(main().getByText("您想怎么拿到？")).toBeInTheDocument();
+  expect(main().getByText("您想怎么领取？")).toBeInTheDocument();
   expect(main().getByLabelText("送到我家")).toBeChecked();
   expectNoEnglish(container, NAMES);
 
   await userEvent.click(main().getByRole("button", { name: "多一件" }));
   await userEvent.click(main().getByLabelText("我去中心自取"));
-  await userEvent.click(main().getByRole("button", { name: "申请这个" }));
-  expect(await main().findByText("您申请了 2 件成人纸尿片（包）")).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "申请这项" }));
+  expect(await main().findByText(whole("您申请了 2 件成人纸尿片（包）"))).toBeInTheDocument();
   expect(main().getByText("已备好，可到中心自取")).toBeInTheDocument();
   expect(main().getByRole("link", { name: "返回今日安排" })).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
@@ -292,8 +292,8 @@ test("a queued request and one for a single item in Chinese have no English left
   );
   const { container } = renderAt("/senior/items", ZH);
   await userEvent.click((await zhRows())[1]);
-  await userEvent.click(await main().findByRole("button", { name: "申请这个" }));
-  expect(await main().findByText("您申请了 食用油（2 升）")).toBeInTheDocument();
+  await userEvent.click(await main().findByRole("button", { name: "申请这项" }));
+  expect(await main().findByText(whole("您申请了食用油（2 升）"))).toBeInTheDocument();
   expect(main().getByText("现在没有库存。您已在排队等候")).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });
@@ -302,7 +302,7 @@ test("a request over the monthly limit, and items that cannot be loaded, are sai
   signedInAsSenior("08:40", realRoutes({ "POST /api/me/item-requests": reply(422, { error: "over_monthly_limit", message: "x" }) }));
   const first = renderAt("/senior/items", ZH);
   await userEvent.click((await zhRows())[1]);
-  await userEvent.click(await main().findByRole("button", { name: "申请这个" }));
+  await userEvent.click(await main().findByRole("button", { name: "申请这项" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("这个月您已领完这项物资的份额");
   expectNoEnglish(first.container, NAMES);
   first.unmount();
@@ -310,7 +310,7 @@ test("a request over the monthly limit, and items that cannot be loaded, are sai
   signedInAsSenior("08:40", realRoutes({ "POST /api/me/item-requests": reply(500, { error: "server_error", message: "x" }) }));
   const second = renderAt("/senior/items", ZH);
   await userEvent.click((await zhRows())[1]);
-  await userEvent.click(await main().findByRole("button", { name: "申请这个" }));
+  await userEvent.click(await main().findByRole("button", { name: "申请这项" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("没能提交您的申请。请再试一次");
   second.unmount();
 

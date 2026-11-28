@@ -293,8 +293,8 @@ def test_task_and_activity_wording_follows_accept_language(client, db, clock):
         {"item_request": "Rice (5 kg bag) × 1 for Mdm Tan", "pledge": "Rice (5 kg bag) × 3 from Dan Donor",
          "stock_lot": "Rice (5 kg bag)"})
     assert views({"Accept-Language": "zh"}) == (
-        sorted(["上门探访", "白米（5 公斤） × 1", "Ah Lim Stall的Fish porridge，Alpha Hawker Centre", "物资派送", "送餐"]),
-        ("Ah Lim Stall的Fish porridge，Alpha Hawker Centre", ["白米（5 公斤） × 1"]),
+        sorted(["上门探访", "白米（5 公斤） × 1", "Ah Lim Stall 的 Fish porridge，Alpha Hawker Centre", "物资派送", "送餐"]),
+        ("Ah Lim Stall 的 Fish porridge，Alpha Hawker Centre", ["白米（5 公斤） × 1"]),
         {"item_request": "白米（5 公斤） × 1，给 Mdm Tan", "pledge": "白米（5 公斤） × 3，来自 Dan Donor",
          "stock_lot": "白米（5 公斤）"})
 

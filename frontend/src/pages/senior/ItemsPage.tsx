@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { Delivery, ItemOut, ItemRequestIn, ItemRequestOut } from "../../api/types";
+import Keep from "../../components/Keep";
 import { categoryName, Key, Translate, useI18n } from "../../i18n";
 import { IconBack, IconCheck, IconClock, IconMinus, IconNext, IconPlus, SeniorPage, useStepFocus } from "./shared";
 
@@ -104,7 +105,7 @@ export default function ItemsPage() {
             <span className="checked-in-icon">{allocated ? <IconCheck /> : <IconClock />}</span>
             <div className="checked-in-text">
               <p className="checked-in-title">
-                {tn("senior.items.asked", outcome.qty, { name: categoryName(lang, outcome.category, outcome.name) })}
+                <Keep text={tn("senior.items.asked", outcome.qty, { name: categoryName(lang, outcome.category, outcome.name) })} />
               </p>
               <p>{outcomeText(outcome, t)}</p>
             </div>
@@ -151,8 +152,12 @@ export default function ItemsPage() {
                 <li key={item.category}>
                   <button type="button" className="pick-row" disabled={used} onClick={() => choose(item)}>
                     <span className="pick-text">
-                      <span className="pick-title">{categoryName(lang, item.category, item.name)}</span>
-                      <span className="pick-meta">{shareLine(item, t)}</span>
+                      <span className="pick-title">
+                        <Keep text={categoryName(lang, item.category, item.name)} />
+                      </span>
+                      <span className="pick-meta">
+                        <Keep text={shareLine(item, t)} />
+                      </span>
                     </span>
                     {!used && <IconNext />}
                   </button>
@@ -171,7 +176,9 @@ export default function ItemsPage() {
         </h2>
         <div className="card confirm-card confirm-request">
           <div className="step-head">
-            <p className="confirm-title">{categoryName(lang, chosen.category, chosen.name)}</p>
+            <p className="confirm-title">
+              <Keep text={categoryName(lang, chosen.category, chosen.name)} />
+            </p>
             {!chosen.in_stock && <p className="muted">{t("senior.items.none_in_stock")}</p>}
           </div>
           {max > 1 && (

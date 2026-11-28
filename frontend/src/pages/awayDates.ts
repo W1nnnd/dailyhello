@@ -2,7 +2,7 @@
 // the centre is on, and the period's words.
 import { ApiError } from "../api/client";
 import type { AbsenceOut } from "../api/types";
-import type { Key, Lang } from "../i18n";
+import { Key, Lang, translate, Translate } from "../i18n";
 import { awayDays, sgtDate } from "../utils/time";
 import type { CentreClock } from "./senior/shared";
 
@@ -13,6 +13,18 @@ export const AWAY_REASONS: readonly Key[] = [
   "common.away.reason.family",
   "common.away.reason.other",
 ];
+
+/** What is stored for a chosen reason: always its English sentence, whoever chooses it, so the data is one set of words. */
+export function reasonToSend(reason: Key): string {
+  return translate("en", reason);
+}
+
+/** A saved reason as the reader sees it: one of the four English sentences reads in the reader's language; any other
+ *  text (typed by a person, or older data) is shown as it is. */
+export function reasonLabel(saved: string, t: Translate): string {
+  const key = AWAY_REASONS.find((r) => translate("en", r) === saved);
+  return key ? t(key) : saved;
+}
 
 export type AwayField = "start_day" | "end_day";
 

@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { AbsenceOut, CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import Keep from "../../components/Keep";
 import { Key, localName, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
 import { absencesPath, todayOn } from "../awayDates";
@@ -50,7 +51,7 @@ const MEAL_STATE: Record<string, [Key, string]> = {
 type I18n = ReturnType<typeof useI18n>;
 
 /** What the senior's last action on the day did, in words under Today (kept as data so a switch of language rewrites it). */
-type TodayNote = { kind: "ordered"; meal: MealKind; dish: string } | { kind: "cancelled"; meal: MealKind };
+type TodayNote = { kind: "ordered"; meal: MealKind; dish: string; dishZh?: string | null } | { kind: "cancelled"; meal: MealKind };
 
 /** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". The category's name
  *  arrives in the reader's language. */
@@ -80,7 +81,7 @@ export default function SeniorHome() {
   // What the senior's last action on the day did, in words under Today: stays until the next action.
   const [todayNote, setTodayNote] = useState<TodayNote | null>(
     arrived?.mealOrdered
-      ? { kind: "ordered", meal: arrived.mealOrdered.meal, dish: localName(lang, arrived.mealOrdered.dish, arrived.mealOrdered.dishZh) }
+      ? { kind: "ordered", ...arrived.mealOrdered }
       : null,
   );
   const [focusTo, setFocusTo] = useState<string | null>(
@@ -314,7 +315,7 @@ export default function SeniorHome() {
           <p id={TODAY_NOTE_ID} className="done-line" role="status" tabIndex={-1}>
             <IconCheck />
             {todayNote.kind === "ordered"
-              ? t("senior.home.ordered_note", { meal: t(MEAL_WORD[todayNote.meal].title), dish: todayNote.dish })
+              ? t("senior.home.ordered_note", { meal: t(MEAL_WORD[todayNote.meal].title), dish: localName(lang, todayNote.dish, todayNote.dishZh) })
               : t("senior.home.cancelled_note", { meal: t(MEAL_WORD[todayNote.meal].lower) })}
           </p>
         )}
@@ -387,7 +388,9 @@ export default function SeniorHome() {
                   <IconBox />
                 </span>
                 <div className="today-body">
-                  <p>{goodsLine(g, i18n)}</p>
+                  <p>
+                    <Keep text={goodsLine(g, i18n)} />
+                  </p>
                 </div>
               </li>
             ))}

@@ -7,7 +7,7 @@ import type { UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
 import { mockApi, reply, requestsTo } from "../test/mockApi";
 import { en } from "./en";
-import { categoryName, LanguageProvider, localName, translate, useI18n } from "./index";
+import { categoryName, LanguageProvider, localName, tidyChinese, translate, useI18n } from "./index";
 import { zh } from "./zh";
 
 const VOLUNTEER: UserOut = { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1, language: "en" };
@@ -67,6 +67,37 @@ describe("the dictionaries", () => {
       expect(zh[key].trim(), key).not.toBe("");
       expect(zh[key], key).toMatch(/\p{Script=Han}/u);
     }
+  });
+});
+
+// The same vectors as the server's tests/unit/test_i18n_catalogue.py: one rule for spaces in a Chinese sentence.
+const TIDY_VECTORS: [string, string][] = [
+  ["义工会送来 白米（5 公斤）", "义工会送来白米（5 公斤）"],
+  ["2 件Walking frame", "2 件 Walking frame"],
+  ["在 红山鱼圆面", "在红山鱼圆面"],
+  ["来自 Ah Lim Stall，Alpha Hawker Centre", "来自 Ah Lim Stall，Alpha Hawker Centre"],
+  ["您申请了 食用油（2 升）", "您申请了食用油（2 升）"],
+  ["到 11月30日 为止", "到 11月30日为止"],
+  ["2026年12月1日 19:00", "2026年12月1日 19:00"],
+  ["11月26日至12月3日", "11月26日至12月3日"],
+  ["至少 8 个字符", "至少 8 个字符"],
+  ["本周还剩 $21.50", "本周还剩 $21.50"],
+  ["Tan Ah Mei 今天未报平安", "Tan Ah Mei 今天未报平安"],
+  ["陈美华 今天未报平安", "陈美华今天未报平安"],
+];
+
+describe("spaces in a Chinese sentence", () => {
+  test("follow the one rule", () => {
+    for (const [before, after] of TIDY_VECTORS) expect(tidyChinese(before), before).toBe(after);
+  });
+
+  test("translate settles them after the values are filled in, in Chinese only", () => {
+    expect(translate("zh", "senior.home.goods_bring", { what: "白米（5 公斤）" })).toBe("义工会送来白米（5 公斤）");
+    expect(translate("zh", "senior.home.goods_bring", { what: "Walking frame" })).toBe("义工会送来 Walking frame");
+    expect(translate("zh", "senior.items.asked.other", { count: 2, name: "Walking frame" })).toBe("您申请了 2 件 Walking frame");
+    expect(translate("zh", "senior.meal.at", { place: "红山鱼圆面" })).toBe("在红山鱼圆面");
+    expect(translate("zh", "senior.meal.at", { place: "Redhill Food Centre" })).toBe("在 Redhill Food Centre");
+    expect(translate("en", "senior.home.goods_bring", { what: "Walking frame" })).toBe("A volunteer will bring Walking frame");
   });
 });
 

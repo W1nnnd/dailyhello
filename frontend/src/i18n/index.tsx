@@ -32,11 +32,35 @@ export const LANG_KEY = "dh_lang";
 
 const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, zh };
 
-/** The words for `key` in `lang`, with each {name} filled in from `params` (one left unfilled stays as it is). */
+// Chinese characters, and the full-width punctuation that counts as Chinese when spaces are settled.
+const HAN = "\\u3400-\\u9fff";
+const CHINESE = `${HAN}\\uff08\\uff09\\uff0c\\u3002\\uff1a\\uff1b\\uff1f\\uff01\\u3001\\u201c\\u201d\\u300c\\u300d`;
+const BETWEEN_CHINESE = new RegExp(`([${CHINESE}]) +(?=[${CHINESE}])`, "g");
+const HAN_THEN_LATIN = new RegExp(`([${HAN}]) *([A-Za-z0-9])`, "g");
+const LATIN_THEN_HAN = new RegExp(`([A-Za-z0-9]) *([${HAN}])`, "g");
+
+/** Settles the spaces of a Chinese sentence once its values are filled in: none between Chinese and Chinese, exactly
+ *  one between a Chinese character and an ASCII letter or digit, except inside a date (`2026年12月1日`,
+ *  `11月26日至12月3日`). Spaces between Latin words are never touched. The server's `tidy_chinese` is the same rule. */
+export function tidyChinese(sentence: string): string {
+  return sentence
+    .replace(BETWEEN_CHINESE, "$1")
+    .replace(HAN_THEN_LATIN, (_whole, han: string, latin: string, at: number, all: string) => {
+      const digit = /\d/.test(latin);
+      const inDate = digit && (/[年月]/.test(han) || (han === "至" && /^\d+[年月]/.test(all.slice(at + han.length).trimStart())));
+      return han + (inDate ? "" : " ") + latin;
+    })
+    .replace(LATIN_THEN_HAN, (_whole, latin: string, han: string) => latin + (/\d/.test(latin) && /[年月日]/.test(han) ? "" : " ") + han);
+}
+
+/** The words for `key` in `lang`, with each {name} filled in from `params` (one left unfilled stays as it is). In
+ *  Chinese the spaces around filled-in values are settled (`tidyChinese`). */
 export function translate(lang: Lang, key: Key, params?: Params): string {
   const text = DICTIONARIES[lang][key];
-  if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
+  const filled = params
+    ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
+    : text;
+  return lang === "zh" ? tidyChinese(filled) : filled;
 }
 
 /** A name that comes from data (a dish, a stall): the Chinese name when `lang` is Chinese and there is one, else `name`. */

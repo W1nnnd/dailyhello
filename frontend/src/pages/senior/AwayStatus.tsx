@@ -7,7 +7,7 @@ import type { AbsenceOut } from "../../api/types";
 import { DaysSentence } from "../../components/AwayDates";
 import { IconAway, IconCheck } from "../../components/icons";
 import { useI18n } from "../../i18n";
-import { absencesPath, lastDayWords, periodWords } from "../awayDates";
+import { absencesPath, lastDayWords, periodWords, reasonLabel } from "../awayDates";
 
 /** The element id of a period's card, so the home can move the focus to it. */
 export const awayCardId = (id: number) => `away-${id}`;
@@ -128,7 +128,7 @@ export function AwayStatus({
               <h2 id={titleId} className="checked-in-title">
                 <DaysSentence template={t("senior.away.later")} days={periodWords(a, today, lang)} />
               </h2>
-              {a.reason && <p>{a.reason}</p>}
+              {a.reason && <p>{reasonLabel(a.reason, t)}</p>}
               {asking ? (
                 <div className="away-ask">
                   <p className="away-confirm">{t("senior.away.later_ask")}</p>

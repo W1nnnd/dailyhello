@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from app import errors
-from app.i18n import CATALOGUE, render, text
+from app.i18n import CATALOGUE, render, text, tidy_chinese
 
 APP = Path(__file__).resolve().parents[2] / "app"
 _CJK = re.compile(r"[一-鿿]")
@@ -115,3 +115,41 @@ def test_no_reader_facing_words_are_built_outside_the_catalogue():
                 if _WORDS.search(_as_written(node)):
                     found.append(f"{folder}/{path.name}:{node.lineno} {_as_written(node)!r}")
     assert found == []
+
+
+# The same vectors as the frontend's src/i18n/index.test.tsx: one rule for spaces in a Chinese sentence.
+TIDY_VECTORS = [
+    ("义工会送来 白米（5 公斤）", "义工会送来白米（5 公斤）"),
+    ("2 件Walking frame", "2 件 Walking frame"),
+    ("在 红山鱼圆面", "在红山鱼圆面"),
+    ("来自 Ah Lim Stall，Alpha Hawker Centre", "来自 Ah Lim Stall，Alpha Hawker Centre"),
+    ("您申请了 食用油（2 升）", "您申请了食用油（2 升）"),
+    ("到 11月30日 为止", "到 11月30日为止"),
+    ("2026年12月1日 19:00", "2026年12月1日 19:00"),
+    ("11月26日至12月3日", "11月26日至12月3日"),
+    ("至少 8 个字符", "至少 8 个字符"),
+    ("本周还剩 $21.50", "本周还剩 $21.50"),
+    ("Tan Ah Mei 今天未报平安", "Tan Ah Mei 今天未报平安"),
+    ("陈美华 今天未报平安", "陈美华今天未报平安"),
+]
+
+
+def test_spaces_in_a_chinese_sentence_follow_the_one_rule():
+    for before, after in TIDY_VECTORS:
+        assert tidy_chinese(before) == after, before
+
+
+def test_a_filled_in_chinese_name_sits_flush_and_a_latin_one_keeps_one_space():
+    assert render(text("meal.lunch"), "zh") == "午餐"
+    assert tidy_chinese("陈美华 今天未报平安") == "陈美华今天未报平安"
+    assert tidy_chinese("Tan Ah Mei今天未报平安") == "Tan Ah Mei 今天未报平安"
+
+
+def test_render_sets_a_filled_in_name_flush_or_spaced_by_its_script():
+    chinese = text("notice.centre_missed_no_family", name="陈美华")
+    latin = text("notice.centre_missed_no_family", name="Mdm Tan")
+    assert render(chinese, "zh").startswith("陈美华今天未报平安，")
+    assert render(latin, "zh").startswith("Mdm Tan 今天未报平安，")
+    assert render(latin, "en").startswith("Mdm Tan has not checked in today")
+    dated = text("notice.centre_missed_earlier_day", name="陈美华", day=date(2026, 11, 27))
+    assert render(dated, "zh").startswith("陈美华 11月27日（周五）未报平安")

@@ -172,13 +172,13 @@ test("the reasons' lead-in is balanced, so no word is left alone on its line", a
 const ZH = { lang: "zh" } as const;
 const NAMES = ["Tan Ah Mei"];
 
-test("the away step in Chinese has no English left, and the reason chosen is sent in Chinese", async () => {
+test("the away step in Chinese has no English left, and the reason chosen is sent as its English sentence", async () => {
   let rows: AbsenceOut[] = [];
   const fetchMock = signedInAsSenior("08:30", {
     "GET /api/me/today": CHECKED_IN_DAY,
     "GET /api/seniors/114/absences": () => rows,
     "POST /api/seniors/114/absences": () => {
-      rows = [{ ...SAVED, reason: "外出旅行" }];
+      rows = [{ ...SAVED, reason: "Travelling", start_day: "2026-12-05", end_day: "2026-12-08", in_progress: false }];
       return reply(201, rows[0]);
     },
   });
@@ -188,23 +188,25 @@ test("the away step in Chinese has no English left, and the reason chosen is sen
   expect(main().getByText("这些日子不会请您报平安")).toBeInTheDocument();
   expect(main().getByLabelText("外出第一天")).toHaveValue("2026-12-01");
   const reasons = within(main().getByRole("group", { name: /原因/ })).getAllByRole("button");
-  expect(reasons.map((b) => b.textContent)).toEqual(["住院", "外出旅行", "与家属同住", "其他原因"]);
+  expect(reasons.map((b) => b.textContent)).toEqual(["住院", "外出旅行", "到家人家里住", "其他原因"]);
   expect(main().getByRole("button", { name: "返回" })).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 
   setDate(main().getByLabelText("外出最后一天"), "2026-12-03");
   await userEvent.click(main().getByRole("button", { name: "外出旅行" }));
   await userEvent.click(main().getByRole("button", { name: "保存外出日期" }));
-  expect(await screen.findByRole("region", { name: /您已标记为外出/ })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: /^外出 12月5日/ })).toBeInTheDocument();
+  // The reason is sent as its English sentence, whoever chooses it, and read back in the reader's language.
   expect(requestsTo(fetchMock, "POST /api/seniors/114/absences")).toEqual([
-    { start_day: "2026-12-01", end_day: "2026-12-03", reason: "外出旅行" },
+    { start_day: "2026-12-01", end_day: "2026-12-03", reason: "Travelling" },
   ]);
+  expect(await screen.findByText("外出旅行")).toBeInTheDocument();
 });
 
 test.each([
   ["bad_range", 422, "外出最后一天", "最后一天不能早于第一天"],
-  ["too_long", 422, "外出最后一天", "请选择 60 天以内"],
-  ["start_in_past", 422, "外出第一天", "第一天不能是过去的日子"],
+  ["too_long", 422, "外出最后一天", "最多只能选 60 天"],
+  ["start_in_past", 422, "外出第一天", "第一天不能早于今天"],
   ["overlaps", 409, "外出最后一天", "这些日子里有几天您已标记为外出"],
   ["case_open", 409, "外出第一天", "请先报平安，然后再添加外出日期"],
 ])("the server's %s is said in Chinese beside its field, with no English left", async (code, status, field, words) => {

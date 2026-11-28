@@ -55,3 +55,10 @@ export function expectNoEnglish(container: HTMLElement, allow: string[] = []): v
   }
   expect(found, "English left on a Chinese page").toEqual([]);
 }
+
+/** A `getByText` matcher for a line whose units are kept together in their own spans (components/Keep): the element
+ *  whose whole text is `text`, however it is split. */
+export function whole(text: string) {
+  return (_content: string, el: Element | null) =>
+    !!el && el.textContent === text && !Array.from(el.children).some((c) => c.textContent === text);
+}

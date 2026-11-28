@@ -8,7 +8,7 @@ import { postJson } from "../../api/client";
 import type { AbsenceIn, AbsenceOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Key, useI18n } from "../../i18n";
-import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, todayOn, withFirstDay } from "../awayDates";
+import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, reasonToSend, todayOn, withFirstDay } from "../awayDates";
 import { IconBack, IconCheck, SeniorPage, useCentreClock, useStepFocus } from "./shared";
 
 const LABEL: Record<AwayField, Key> = { start_day: "common.away.first_day", end_day: "common.away.last_day" };
@@ -64,7 +64,7 @@ export default function AwayPage() {
     setErrors({});
     setSaving(true);
     try {
-      const body: AbsenceIn = { ...dates, reason: reason ? t(reason) : null };
+      const body: AbsenceIn = { ...dates, reason: reason ? reasonToSend(reason) : null };
       const out = await postJson<AbsenceOut>(absencesPath(user.id), body);
       navigate("/senior", { state: { awaySaved: out.id } });
     } catch (err) {

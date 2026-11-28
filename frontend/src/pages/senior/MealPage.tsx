@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { DishTag, MealIn, MealKind, MealOptionsOut, MealOrderOut, StallOut } from "../../api/types";
+import Keep from "../../components/Keep";
 import { Key, localName, Translate, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";
 import { ConfirmWarnings, DishWarnings } from "./DietWarnings";
@@ -172,7 +173,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
                 >
                   <span className="pick-text">
                     <span className="pick-title">{c.name}</span>
-                    <span className="pick-meta">{t("senior.meal.distance", { metres: c.distance_m })}</span>
+                    <span className="pick-meta">
+                      <Keep text={t("senior.meal.distance", { metres: c.distance_m })} />
+                    </span>
                   </span>
                   <IconNext />
                 </button>
@@ -212,7 +215,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
                 <button type="button" className="pick-row" onClick={() => go({ stall: s.id, dish: null })}>
                   <span className="pick-text">
                     <span className="pick-title">{localName(lang, s.name, s.name_zh)}</span>
-                    <span className="pick-meta">{tn("senior.meal.dishes", s.dishes.length)}</span>
+                    <span className="pick-meta">
+                      <Keep text={tn("senior.meal.dishes", s.dishes.length)} />
+                    </span>
                   </span>
                   <IconNext />
                 </button>

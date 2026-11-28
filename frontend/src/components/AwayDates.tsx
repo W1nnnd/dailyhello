@@ -6,7 +6,16 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, postJson } from "../api/client";
 import type { AbsenceIn, AbsenceOut } from "../api/types";
 import { Key, useI18n } from "../i18n";
-import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, periodWords, withFirstDay } from "../pages/awayDates";
+import {
+  absencesPath,
+  AWAY_REASONS,
+  awayRefusal,
+  AwayField,
+  periodWords,
+  reasonLabel,
+  reasonToSend,
+  withFirstDay,
+} from "../pages/awayDates";
 import { errorText } from "./ErrorMessage";
 import { IconAway } from "./icons";
 
@@ -118,7 +127,7 @@ export function AwayList({
                 <span className="away-days">
                   <DaysWords text={periodWords(a, today, lang)} />
                 </span>
-                {a.reason && <span className="away-reason">{a.reason}</span>}
+                {a.reason && <span className="away-reason">{reasonLabel(a.reason, t)}</span>}
               </div>
               {a.in_progress && (
                 <span className="badge state-away away-now">
@@ -219,7 +228,7 @@ export function AwayForm({
     setErrors({});
     setSaving(true);
     try {
-      const body: AbsenceIn = { ...dates, reason: reason ? t(reason) : null };
+      const body: AbsenceIn = { ...dates, reason: reason ? reasonToSend(reason) : null };
       onSaved(await postJson<AbsenceOut>(absencesPath(seniorId), body));
     } catch (err) {
       const refusal = awayRefusal(err);

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { DietWarning, DishTag, StallOut } from "../../api/types";
-import { expectNoEnglish } from "../../test/chinese";
+import { expectNoEnglish, whole } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, mealOptions, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -427,9 +427,9 @@ test("the centres step in Chinese has no English left", async () => {
   signedInAsSenior("08:40", zhRoutes());
   const { container } = renderAt("/senior/meal?meal=lunch", ZH);
   expect(await screen.findByRole("heading", { name: "订午餐" })).toBeInTheDocument();
-  expect(await main().findByText("本周餐费额度还剩 $21.50")).toBeInTheDocument();
+  expect(await main().findByText("您本周的餐费额度还剩 $21.50")).toBeInTheDocument();
   expect(main().getByRole("heading", { name: "选择小贩中心" })).toBeInTheDocument();
-  expect(main().getByText("距离 80 米")).toBeInTheDocument();
+  expect(main().getByText(whole("距离 80 米"))).toBeInTheDocument();
   expect(main().getByRole("button", { name: "返回" })).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });
@@ -442,7 +442,7 @@ test("the stalls and dishes steps in Chinese have no English left, with names, t
   expect(main().getByText("在 Redhill Food Centre")).toBeInTheDocument();
   const stalls = within(main().getByRole("list", { name: "摊位" })).getAllByRole("button");
   expect(stalls[0]).toHaveTextContent("红山鱼丸面");
-  expect(stalls[0]).toHaveTextContent("3 个餐点");
+  expect(stalls[0]).toHaveTextContent("3 道餐点");
   expect(stalls[1]).toHaveTextContent("梅姨糕点");
   expectNoEnglish(container, NAMES);
 
@@ -476,7 +476,7 @@ test("the confirm step in Chinese has no English left, with a diet warning and t
   await pick(/牛肉丸粿条汤/);
   const confirm = within(await main().findByRole("region", { name: "请核对您的订单" }));
   expect(confirm.getByText("牛肉丸粿条汤")).toBeInTheDocument();
-  expect(confirm.getByText("来自 红山鱼丸面，Redhill Food Centre")).toBeInTheDocument();
+  expect(confirm.getByText("来自红山鱼丸面，Redhill Food Centre")).toBeInTheDocument();
   expect(confirm.getByText("预计 12:00 至 13:00 送达")).toBeInTheDocument();
   expect(main().getByRole("group", { name: "关于您的饮食备注" })).toBeInTheDocument();
   expect(main().getByText("您仍可以订这道餐点")).toBeInTheDocument();
@@ -486,7 +486,7 @@ test("the confirm step in Chinese has no English left, with a diet warning and t
 });
 
 test.each([
-  ["order_closed", 409, "午餐订餐 10:30 截止"],
+  ["order_closed", 409, "午餐 10:30 截止订餐"],
   ["credit_exceeded", 409, "这超出了您本周剩余的餐费额度"],
   ["already_ordered", 409, "您今天已经订过午餐了"],
   ["centre_not_nearby", 422, "请选择您附近的小贩中心"],
@@ -505,7 +505,7 @@ test.each([
 test("a credit used up, and food stalls that cannot be reached, are said in Chinese", async () => {
   signedInAsSenior("08:40", zhRoutes({ "GET /api/me/meal-options?meal=lunch": { ...mealOptions("lunch", 0) } }));
   const first = renderAt("/senior/meal?meal=lunch", ZH);
-  expect(await main().findByText("本周餐费额度还剩 $0.00")).toBeInTheDocument();
+  expect(await main().findByText("您本周的餐费额度还剩 $0.00")).toBeInTheDocument();
   expectNoEnglish(first.container, NAMES);
   first.unmount();
 
@@ -551,5 +551,26 @@ test("ordering in Chinese tells the home the dish by its Chinese name", async ()
   await pick(/红山鱼丸面/);
   await pick(/鱼丸汤面/);
   await userEvent.click(await main().findByRole("button", { name: "订这份午餐" }));
+  expect(await screen.findByText("已订午餐：鱼丸汤面")).toBeInTheDocument();
+});
+
+test("the note after ordering follows a switch of language on the home page", async () => {
+  signedInAsSenior(
+    "08:40",
+    zhRoutes({
+      "POST /api/me/meals": reply(201, { ...ORDER, dish_name_zh: "鱼丸汤面", stall_name_zh: "红山鱼丸面" }),
+      "PATCH /api/auth/me": reply(200, { id: 114, name: "Tan Ah Mei", role: "senior", centre_id: 6, language: "en" }),
+    }),
+  );
+  renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  await pick(/红山鱼丸面/);
+  await pick(/鱼丸汤面/);
+  await userEvent.click(await main().findByRole("button", { name: "订这份午餐" }));
+  expect(await screen.findByText("已订午餐：鱼丸汤面")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Switch to English" }));
+  expect(await screen.findByText("Lunch ordered: Fishball noodle soup")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
   expect(await screen.findByText("已订午餐：鱼丸汤面")).toBeInTheDocument();
 });

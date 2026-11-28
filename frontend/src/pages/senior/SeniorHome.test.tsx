@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, CheckinOut, Mood, SeniorTodayOut } from "../../api/types";
-import { expectNoEnglish } from "../../test/chinese";
+import { expectNoEnglish, whole } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -455,10 +455,10 @@ test("the home in Chinese has no English left: checked in, with a meal, a visit 
   expect(today.getByText("午餐：鱼丸汤面，12:00 至 13:00 送达")).toBeInTheDocument();
   expect(today.getByText("Ahmad 将于 10:10 至 12:10 探访")).toBeInTheDocument();
   expect(today.getByText("Ahmad 今天会来探访")).toBeInTheDocument();
-  expect(today.getByText("食用油（2 升） 已备好，可到中心自取")).toBeInTheDocument();
-  expect(today.getByText("成人纸尿片（包） × 2 已备好，可到中心自取")).toBeInTheDocument();
-  expect(today.getByText("义工会送来 白米（5 公斤）")).toBeInTheDocument();
-  expect(screen.getByText(/您在\s*08:31\s*已报平安/)).toBeInTheDocument();
+  expect(today.getByText(whole("食用油（2 升）已备好，可到中心自取"))).toBeInTheDocument();
+  expect(today.getByText(whole("成人纸尿片（包） × 2 已备好，可到中心自取"))).toBeInTheDocument();
+  expect(today.getByText(whole("义工会送来白米（5 公斤）"))).toBeInTheDocument();
+  expect(screen.getByText(/您已在\s*08:31\s*报平安/)).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 });
 

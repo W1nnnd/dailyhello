@@ -402,9 +402,10 @@ def test_old_order_without_chinese_name_returns_null(client, db, clock):
     assert (today["dish_name_zh"], today["stall_name_zh"]) == (None, None)
     listed = client.get("/api/meals", headers=staff_h).json()[0]
     assert (listed["dish_name_zh"], listed["stall_name_zh"]) == (None, None)
-    # The volunteer reading Chinese falls back to the English names, so the line is still complete.
+    # The volunteer reading Chinese falls back to the English names, so the line is still complete (a space settles
+    # between Latin and Chinese).
     label = client.get("/api/me/tasks", headers=vol_h | {"Accept-Language": "zh"}).json()[0]["meal"]
-    assert label == "Ah Lim Stall的Chicken rice，Alpha Hawker Centre"
+    assert label == "Ah Lim Stall 的 Chicken rice，Alpha Hawker Centre"
 
 
 def test_volunteer_delivery_task_carries_both_names(client, db, clock):
