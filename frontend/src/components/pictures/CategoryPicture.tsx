@@ -23,6 +23,7 @@ const BY_CODE: Record<string, (props: PictureProps) => JSX.Element> = {
 };
 
 export function CategoryPicture({ code, className }: PictureProps & { code: string }) {
-  const Picture = Object.hasOwn(BY_CODE, code) ? BY_CODE[code] : Carton;
+  // Not Object.hasOwn: it came in Safari 15.4, and older iPhones would fail to draw the page (browserSupport.test.ts).
+  const Picture = Object.prototype.hasOwnProperty.call(BY_CODE, code) ? BY_CODE[code] : Carton;
   return <Picture className={className} />;
 }

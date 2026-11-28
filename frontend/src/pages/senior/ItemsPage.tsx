@@ -236,8 +236,8 @@ export default function ItemsPage() {
         </div>
         <div className="senior-stack">
           {error && (
-            <p className="alert" role="alert">
-              {requestText(error.err, t)}
+            <p className="alert by-words" role="alert">
+              <Words text={requestText(error.err, t)} />
             </p>
           )}
           <button type="button" className="btn btn-primary btn-block" disabled={sending} onClick={ask}>

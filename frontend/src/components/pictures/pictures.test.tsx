@@ -185,3 +185,22 @@ test("the spot pictures of the services say which they are, for the pages' tests
   );
   expect(names).toEqual(["bowl", "provision-bag", "suitcase", "door", "telephone"]);
 });
+
+test("the category lookup needs no Object.hasOwn (Safari before 15.4) and ignores names every object inherits", () => {
+  const original = Object.hasOwn;
+  const shown = (code: string) => {
+    const { container, unmount } = render(<CategoryPicture code={code} />);
+    const name = container.querySelector("svg")!.getAttribute("data-picture");
+    unmount();
+    return name;
+  };
+  let names: (string | null)[] = [];
+  // An older iPhone: the API is not there at all (put back before asserting: the test runner's own equality uses it).
+  delete (Object as { hasOwn?: unknown }).hasOwn;
+  try {
+    names = ["rice", "kettle", "walking_frame", "toString", "constructor", "__proto__"].map(shown);
+  } finally {
+    Object.hasOwn = original;
+  }
+  expect(names).toEqual(["rice", "kettle", "box", "box", "box", "box"]);
+});

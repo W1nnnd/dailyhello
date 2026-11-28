@@ -1,7 +1,8 @@
-/* Diet warnings on the senior meal page (large scale): the caution tint (peach) with its deep ink, 7.7:1, so the
-   words meet the 7:1 floor for senior text. Icon and words on one line, 8 apart; 4 between two warnings. Under a dish
-   name they take the name's column, after the tags; on the confirm step they sit in a tinted card above the order
-   button, with "You can still order it" under them. */
+/* Diet warnings on the senior meal page (large scale): on white with a caution bar at the left and the deep orange ink,
+   9.1:1, so the words meet the 7:1 floor for senior text. Not on peach: on this page peach is the meal's own tint
+   (its band). Icon and words on one line, 8 apart; 4 between two warnings. Under a dish name they take the name's
+   column, after the tags; on the confirm step they sit in a white card with the bar, above the order button, with
+   "You can still order it" under them. */
 
 .diet-warnings {
   display: grid;
@@ -16,9 +17,9 @@
   align-items: flex-start;
   gap: var(--space-xs);
   padding: calc((var(--chip-height-senior) - 1.4em) / 2) var(--space-sm); /* one line is a tag's 40px height */
-  border-radius: var(--radius-sm);
-  background: var(--state-family-bg);
-  color: var(--state-family-ink);
+  border-left: 3px solid var(--color-warning); /* the caution bar, 3.77:1 on white: peach is the meal's own tint here */
+  background: var(--color-canvas);
+  color: var(--state-family-ink); /* 9.1:1 on white */
   font-size: var(--text-small);
   font-weight: 500;
   line-height: 1.4;
@@ -44,13 +45,15 @@
   display: grid;
   gap: var(--space-xs);
   padding: var(--space-xxl); /* the order card's inset above it, so the two share one text edge */
-  border: 1px solid var(--state-family-bg);
+  border: 1px solid var(--color-hairline);
+  border-left: 4px solid var(--color-warning); /* the caution bar; the card is white, as peach is the meal's tint */
   border-radius: var(--radius-lg);
-  background: var(--state-family-bg);
+  background: var(--color-canvas);
   color: var(--state-family-ink);
 }
 .diet-note .diet-warning {
-  padding: 0; /* the card carries the tint */
+  padding: 0; /* the card carries the bar */
+  border-left: 0;
   font-size: var(--text-body);
 }
 .diet-note-ok {

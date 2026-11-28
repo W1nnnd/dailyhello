@@ -66,3 +66,11 @@ test("a unit stays whole among the words: '2 件' is never cut from its number",
   expect(share.length).toBeGreaterThan(2);
   expect(share[share.length - 1]).toContain('<span class="nobreak">2 件</span>');
 });
+
+test("a particle that cannot start a line stays with the word before it: 的, 了, 地, 得, 吗, 呢", () => {
+  const items = pieces("zh", "这些是大家捐给中心的物资，您可以申请");
+  expect(items.some((p) => /^[的了地得吗呢]/.test(p))).toBe(false);
+  expect(items.some((p) => p.endsWith("中心的"))).toBe(true);
+  expect(pieces("zh", "这个月您的份额已领完").some((p) => /^[的了地得吗呢]/.test(p))).toBe(false);
+  expect(pieces("zh", "含牛肉。您的备注写了不吃牛肉").some((p) => /^[的了地得吗呢]/.test(p))).toBe(false);
+});

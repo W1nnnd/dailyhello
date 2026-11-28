@@ -45,11 +45,14 @@ export default function Keep({ text }: { text: string }) {
 
 const HAN = /[\u3400-\u9fff]/;
 const CLOSING = /[，。、；：？！）」』》]/; // a line may break after one of these, never before it
+const PARTICLE = /[的了地得吗呢]/; // never starts a line: it stays with the word before it ("中心的 / 物资")
+// One segmenter for the whole app (made once); none in a browser without it (Words then keeps the text whole).
+const SEGMENTER = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh-Hans", { granularity: "word" }) : null;
 
 /** Where a Chinese line may break: between two words the browser's word segmenter finds (and after a closing mark),
- *  never inside a glossary word or a unit (Keep), never next to a number, a Latin word or a space (those keep their
- *  own rules). */
-function wordBreaks(text: string): number[] {
+ *  never inside a glossary word or a unit (Keep), never before a particle, never next to a number, a Latin word or a
+ *  space (those keep their own rules). */
+function wordBreaks(segmenter: Intl.Segmenter, text: string): number[] {
   const inside = new Set<number>();
   const hold = (at: number, length: number) => {
     for (let k = at + 1; k < at + length; k++) inside.add(k);
@@ -58,10 +61,9 @@ function wordBreaks(text: string): number[] {
     for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) hold(at, word.length);
   }
   for (const m of text.matchAll(UNIT)) hold(m.index!, m[0].length);
-  const segments = [...new Intl.Segmenter("zh-Hans", { granularity: "word" }).segment(text)];
-  return segments
+  return [...segmenter.segment(text)]
     .map((s) => s.index)
-    .filter((at) => at > 0 && !inside.has(at))
+    .filter((at) => at > 0 && !inside.has(at) && !PARTICLE.test(text[at]))
     .filter((at) => HAN.test(text[at]) && (HAN.test(text[at - 1]) || CLOSING.test(text[at - 1])));
 }
 
@@ -75,8 +77,8 @@ function wordBreaks(text: string): number[] {
 export function Words({ text }: { text: string }) {
   const { lang } = useI18n();
   if (lang !== "zh") return <>{text}</>;
-  if (typeof Intl.Segmenter !== "function") return <Units text={text} />;
-  const cuts = [0, ...wordBreaks(text), text.length];
+  if (!SEGMENTER) return <Units text={text} />;
+  const cuts = [0, ...wordBreaks(SEGMENTER, text), text.length];
   return (
     <>
       {cuts.slice(1).map((end, i) => (

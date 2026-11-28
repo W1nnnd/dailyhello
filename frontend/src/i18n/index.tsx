@@ -65,9 +65,9 @@ export function translate(lang: Lang, key: Key, params?: Params): string {
   return lang === "zh" ? tidyChinese(filled) : filled;
 }
 
-/** The glossary's Chinese words (and four in our sentences that the word segmenter cuts: 平安, 拨打, 还剩, 捐给), longest
- *  first. A line never breaks inside one of them (`Words` in components/Keep.tsx): "报平安" and "餐费额度" stay whole on
- *  a band's lead. */
+/** The glossary's Chinese words (and four in our sentences that the word segmenter cuts: 平安, 拨打, 还剩, 捐给). A line
+ *  never breaks inside one of them (`Words` in components/Keep.tsx): "报平安" and "餐费额度" stay whole on a band's lead.
+ *  The order does not matter: every occurrence of every word is kept whole, the longer ones over the shorter. */
 export const ZH_WHOLE_WORDS: readonly string[] = [
   "报平安时段", "每周餐费额度", "活跃乐龄中心", "已询问家属", "家属联系人", "已通知中心", "少油少盐", "不吃牛肉",
   "不吃猪肉", "联系上了", "联系不上", "小贩中心", "餐费额度", "送交日期", "操作记录", "演示时间", "实际时间",

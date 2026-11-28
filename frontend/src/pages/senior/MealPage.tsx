@@ -282,8 +282,8 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
         <div className="senior-stack">
           <ConfirmWarnings codes={dish.diet_warnings} />
           {orderError && (
-            <p className="alert" role="alert">
-              {orderText(orderError.err, meal, options, t)}
+            <p className="alert by-words" role="alert">
+              <Words text={orderText(orderError.err, meal, options, t)} />
             </p>
           )}
           <button type="button" className="btn btn-primary btn-block" disabled={ordering} onClick={order}>

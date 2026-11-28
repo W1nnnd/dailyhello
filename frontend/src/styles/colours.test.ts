@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { BlockSunrise } from "../components/pictures";
 import type { TimeOfDay } from "../utils/time";
 import base from "./base.css?raw";
+import senior from "./senior.css?raw";
 import tokens from "./tokens.css?raw";
 
 const root = tokens.slice(tokens.indexOf(":root {"), tokens.indexOf("\n}", tokens.indexOf(":root {")));
@@ -68,4 +69,15 @@ test("an alert at the senior scale reaches the 7:1 of senior text on its own gro
 test("a senior's field error reaches 7:1 on white and on the page's ground", () => {
   expect(contrast("var(--error-ink-senior)", "var(--color-canvas)")).toBeGreaterThanOrEqual(7);
   expect(contrast("var(--error-ink-senior)", "var(--color-ground)")).toBeGreaterThanOrEqual(7);
+});
+
+// Task 9, fix round 1: a senior's done or waiting line ("You asked for Rice (5 kg bag)") is senior text on its tint.
+test.each(["ok", "waiting", "away"])("the title of a %s state at the senior scale reaches 7:1 on its tint", (state) => {
+  const css = senior.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocks = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({ selectors: m[1].split(",").map((x) => x.trim()), body: m[2] }));
+  const colourOf = (selector: string) =>
+    blocks.filter((b) => b.selectors.includes(selector)).map((b) => b.body.match(/(?:^|;|\s)color:\s*([^;]+);/)?.[1].trim()).filter(Boolean).pop();
+  const title = colourOf(`.state-${state} .checked-in-title`) ?? colourOf(".checked-in-title");
+  expect(title).toBeDefined();
+  expect(contrast(title!, `var(--state-${state}-bg)`)).toBeGreaterThanOrEqual(7);
 });

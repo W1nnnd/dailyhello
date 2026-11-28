@@ -9,6 +9,9 @@
 }
 
 .senior-page {
+  /* A tile's picture and so its height, shared by the safety answer, which has a tile's weight */
+  --tile-picture: 4.5rem; /* 72 */
+  --tile-height: max(var(--row-min-height), calc(var(--tile-picture) + 2 * var(--space-sm) + 4px)); /* 100 */
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* a long label never widens the column past the screen */
   gap: var(--space-xxl);
@@ -29,8 +32,16 @@
 .senior-page .alert {
   padding: var(--space-md) var(--space-lg);
 }
+/* A refusal said in Chinese through Words: it breaks between words, with balanced lines ("这个月您已领完 / 这项物资的份额",
+   never "…的份 / 额") */
+:lang(zh-Hans) .senior-page .by-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 .senior-page .empty {
   padding: var(--space-lg) var(--space-xl);
+  text-wrap: pretty; /* "Nothing is planned for today" never leaves "today" alone */
 }
 .senior-page .icon {
   flex: none;
@@ -58,6 +69,12 @@
 .btn-hero .icon {
   width: 2.5rem; /* 40: the sunrise mark beside the words, a little taller than their capitals */
   height: 2.5rem;
+}
+/* "I don't feel well", the safety answer: the weight of a tile (its height, a 2px ink edge, 24px words at 600) in
+   white, so it reads second after "I'm OK" and before the tinted tiles under it */
+.btn-answer {
+  min-height: var(--tile-height);
+  border-width: 2px;
 }
 .btn-back {
   justify-self: start;
@@ -88,16 +105,15 @@
   color: var(--color-charcoal);
 }
 .checked-in-title {
-  color: inherit;
+  color: var(--color-ink); /* senior text: 14.8:1 on mint, 14.4 on sky (the state inks were 4.6 and 5.7) */
   font-size: var(--font-size-heading-3);
   line-height: 1.3;
   font-weight: 600;
 }
-.state-ok .checked-in-title,
+/* The state's ink on the mark only (a mark needs 3:1: 4.6 on mint, 5.7 on sky); the words beside it are ink */
 .state-ok .checked-in-icon {
   color: var(--state-ok-ink);
 }
-.state-waiting .checked-in-title,
 .state-waiting .checked-in-icon {
   color: var(--state-waiting-ink);
 }
@@ -144,19 +160,30 @@
 /* The home's band holds the most words of any band (the check-in, and when the senior is unwell, what happens next).
    Where it is narrow for its words (a tablet; a desktop with the text at 125%, where the scene's rem grow and the
    800px column does not) the scene takes at most half of the band, so the words keep a column of 300px or more. */
-.senior .home-band {
-  container-type: inline-size;
-  --band-scene-width: min(22.5rem, 49cqw); /* 49% of the band's content box: 360 at 1440, 313 at 768 */
-  --band-scene-height: calc(var(--band-scene-width) / 2);
+@supports (width: 1cqw) {
+  /* (a browser without container units, Safari before 16, keeps the band's own 360 by 180) */
+  .senior .home-band {
+    container-type: inline-size;
+    --band-scene-width: min(22.5rem, 49cqw); /* 49% of the band's content box: 360 at 1440, 313 at 768 */
+    --band-scene-height: calc(var(--band-scene-width) / 2);
+  }
 }
 .home-band:has(.picture-scene) {
   min-height: 0; /* the scene's own height makes the band's: it stands on the foot, with no sky cut under it */
 }
 /* Before the check-in the sun (or the moon) waits low on the horizon; the senior's hello raises it. Measured in the
-   scene's own units, so it moves the same at every size. */
+   scene's own units, so it moves the same at every size. In the morning the large sun sinks 28 behind the low
+   block; by day and in the evening the small sun or the moon sinks 52, half behind the low block's roof, never
+   resting on it. */
+.home-band .picture-scene {
+  --wait: 28px;
+}
+.home-band .picture-scene:is([data-time="day"], [data-time="evening"]) {
+  --wait: 52px;
+}
 .home-band.is-waiting [data-part="sun"],
 .home-band.is-waiting [data-part="moon"] {
-  transform: translateY(28px);
+  transform: translateY(var(--wait));
 }
 /* The answer, once, 400ms in all, only after a check-in made here (never on a reload; SeniorHome decides): the sun
    rises from where it waited, then the tick is drawn. */
@@ -169,7 +196,7 @@
 }
 @keyframes sun-rise {
   from {
-    transform: translateY(28px);
+    transform: translateY(var(--wait));
   }
   to {
     transform: none;
@@ -194,16 +221,20 @@
   }
 }
 /* "You checked in at 08:31" on the band: the tick (its disc is the state's green, 4.2:1 or more on every sky) and
-   the words in ink; when the senior is unwell, what happens next under it. No tinted box: the band is the answer. */
+   the words in ink, at the greeting's own size (the band's news is never smaller than what it answers); when the
+   senior is unwell, what happens next under it. No tinted box: the band is the answer. */
 .checked-in.checked-in-band {
   padding: 0; /* at every width: the band has the padding */
   gap: var(--space-sm);
 }
+.checked-in-band .checked-in-title {
+  font-size: var(--font-size-heading-2); /* 36, as the h1 above it, on a phone too */
+}
 .checked-in-band .check-mark {
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-top: calc((var(--font-size-heading-3) * 1.3 - 2.5rem) / 2); /* on the title's first line */
+  width: 2.75rem; /* 44 */
+  height: 2.75rem;
+  margin-top: calc((var(--font-size-heading-2) * 1.3 - 2.75rem) / 2); /* on the title's first line */
 }
 .checked-in-band .checked-in-title,
 .checked-in-band .checked-in-help {
@@ -223,7 +254,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-xl);
-  min-height: var(--row-min-height);
+  min-height: var(--tile-height);
   padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-lg);
   border: 2px solid transparent; /* the hover edge, so it changes colour, not size */
   border-radius: var(--radius-lg);
@@ -254,8 +285,8 @@
   --tile: var(--service-away-bg);
 }
 .service-tile .picture-spot {
-  width: 4.5rem; /* 72 */
-  height: 4.5rem;
+  width: var(--tile-picture);
+  height: var(--tile-picture);
 }
 .service-tile-words {
   text-wrap: balance;
@@ -463,7 +494,8 @@
 }
 .dish-row > .icon {
   grid-area: 1 / 3;
-  align-self: center;
+  margin-top: calc((var(--text-body) * var(--lh-body) - 24px) / 2); /* on the name's first line, with the price,
+                                                                     however many lines the name takes */
 }
 .dish-row .tags {
   grid-area: 2 / 1;
@@ -761,22 +793,34 @@
     width: 2.25rem;
     height: 2.25rem;
   }
+  .senior-page {
+    --tile-picture: 3rem; /* 48 */
+  }
   .service-tile {
-    column-gap: var(--space-md);
-    padding: var(--space-sm) var(--space-md);
+    column-gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
     font-size: var(--font-size-senior-body); /* 24: "I will be away" stays on one line beside the picture */
   }
-  .service-tile .picture-spot {
-    width: 3.5rem; /* 56 */
-    height: 3.5rem;
-  }
   .service-tile > .icon {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .checked-in,
   .away-later {
     padding: var(--space-lg);
+  }
+  /* On the band, a phone gives the unwell lines the band's whole width under the tick and the time, so they keep
+     their measure at a large text size */
+  .checked-in-band {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-xxs);
+  }
+  .checked-in-band .checked-in-text {
+    display: contents;
+  }
+  .checked-in-band .checked-in-text > :not(.checked-in-title) {
+    grid-column: 1 / -1;
   }
   /* On a phone a card's buttons stack full width, as on the other senior steps */
   .away-actions {

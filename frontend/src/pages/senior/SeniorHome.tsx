@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
@@ -55,6 +55,42 @@ const MEAL_STATE: Record<string, [Key, string]> = {
 };
 
 type I18n = ReturnType<typeof useI18n>;
+
+/** The greeting with the senior's name kept whole on its line ("Good morning, / Tan Ah Mei", never "Hello, Tan /
+ *  Ah Mei"): the name is an inline span that does not wrap, as long as the whole name fits the title's width; a name
+ *  wider than that (a long name on a phone with large text) wraps as before rather than being cut off by the band.
+ *  The span's `display: inline` is the browser's own value, written out because the tests' jsdom has no stylesheet
+ *  and would otherwise read a space before the name into the heading's accessible name (an inline-block would do the
+ *  same in Chrome, in Chinese). */
+function Greeting({ text, name }: { text: string; name: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const span = ref.current;
+    const title = span?.closest("h1");
+    if (!span || !title || typeof ResizeObserver === "undefined") return; // jsdom and very old browsers: keep it whole
+    const measure = document.createElement("canvas").getContext("2d");
+    if (!measure) return;
+    const check = () => {
+      measure.font = getComputedStyle(title).font;
+      setFits(measure.measureText(name).width <= title.clientWidth);
+    };
+    const watch = new ResizeObserver(check); // the title's width follows the screen and the reader's text size
+    watch.observe(title);
+    return () => watch.disconnect();
+  }, [name]);
+  const at = name ? text.indexOf(name) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span ref={ref} className={fits ? "nobreak" : undefined} style={{ display: "inline" }}>
+        {name}
+      </span>
+      {text.slice(at + name.length)}
+    </>
+  );
+}
 
 /** What the home's band says under the greeting: the question (lead) or the check-in (status); whether the sun waits. */
 type BandWords = { lead?: ReactNode; status?: ReactNode; waiting?: boolean };
@@ -185,7 +221,7 @@ export default function SeniorHome() {
     return (
       <PageBand
         tone={time}
-        title={title}
+        title={<Greeting text={title} name={name} />}
         lead={lead}
         picture={<BlockSunrise time={time} />}
         className={hooks.filter(Boolean).join(" ")}
@@ -278,7 +314,7 @@ export default function SeniorHome() {
           </button>
           <button
             type="button"
-            className="btn btn-secondary btn-block"
+            className="btn btn-secondary btn-block btn-answer"
             disabled={sending !== null}
             onClick={() => checkIn("not_good")}
           >

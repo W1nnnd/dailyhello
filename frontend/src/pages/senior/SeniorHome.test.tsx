@@ -707,3 +707,26 @@ test("while away today the sun does not wait for a check-in", async () => {
   await screen.findByRole("region", { name: "You are marked away until 3 Dec" });
   expect(await homeBand()).not.toHaveClass("is-waiting");
 });
+
+// --- Task 9, fix round 1 ------------------------------------------------------------------------------------------
+
+test("'I don't feel well' has the weight of a tile and stays secondary to 'I'm OK'", async () => {
+  signedInAsSenior("08:30", { "GET /api/me/today": EMPTY_DAY });
+  renderAt("/senior");
+  const unwell = await main().findByRole("button", { name: "I don't feel well" });
+  expect(unwell).toHaveClass("btn-secondary", "btn-answer"); // a tile's height, a 2px ink edge, 24px words at 600
+  expect(unwell).not.toHaveClass("btn-primary");
+  expect(main().getByRole("button", { name: "I'm OK" })).toHaveClass("btn-primary");
+});
+
+test.each([
+  ["en", "Hello, Tan Ah Mei", "08:30", { "GET /api/me/today": reply(500, { error: "server_error", message: "boom" }) }],
+  ["zh", "早上好，Tan Ah Mei", "08:30", { "GET /api/me/today": EMPTY_DAY }],
+  ["en", "Good evening, Tan Ah Mei", "19:10", { "GET /api/me/today": CHECKED_IN }],
+] as const)("the greeting keeps the senior's name whole on its line, and its heading keeps its name (%s: %s)", async (lang, greeting, time, routes) => {
+  signedInAsSenior(time, routes);
+  renderAt("/senior", lang === "zh" ? ZH : undefined);
+  const heading = await screen.findByRole("heading", { level: 1, name: greeting });
+  expect(heading).toHaveTextContent(greeting);
+  expect(heading.querySelector(".nobreak")).toHaveTextContent(/^Tan Ah Mei$/);
+});
