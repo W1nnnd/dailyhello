@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 
 import { LanguageProvider } from "../i18n";
 import type { Lang } from "../i18n";
-import Keep, { Words } from "./Keep";
+import Keep, { ItemName, Words } from "./Keep";
 
 function units(lang: Lang, text: string): string[] {
   const { container } = render(
@@ -73,4 +73,26 @@ test("a particle that cannot start a line stays with the word before it: 的, �
   expect(items.some((p) => p.endsWith("中心的"))).toBe(true);
   expect(pieces("zh", "这个月您的份额已领完").some((p) => /^[的了地得吗呢]/.test(p))).toBe(false);
   expect(pieces("zh", "含牛肉。您的备注写了不吃牛肉").some((p) => /^[的了地得吗呢]/.test(p))).toBe(false);
+});
+
+// --- Task 10: an item's name keeps its unit with the word before it ----------------------------------------------
+
+function glued(lang: Lang, text: string): { text: string; whole: string[] } {
+  const { container } = render(
+    <LanguageProvider initial={lang}>
+      <p>
+        <ItemName text={text} />
+      </p>
+    </LanguageProvider>,
+  );
+  const p = container.querySelector("p")!;
+  return { text: p.textContent ?? "", whole: Array.from(p.querySelectorAll(":scope > .nobreak")).map((e) => e.textContent ?? "") };
+}
+
+test("an item's name keeps its unit (and a '× 2') with the word before it, in both languages", () => {
+  expect(glued("en", "Wet wipes (pack)")).toEqual({ text: "Wet wipes (pack)", whole: ["wipes (pack)"] });
+  expect(glued("en", "Adult diapers (pack) × 2")).toEqual({ text: "Adult diapers (pack) × 2", whole: ["diapers (pack) × 2"] });
+  expect(glued("zh", "成人纸尿片（包）")).toEqual({ text: "成人纸尿片（包）", whole: ["成人纸尿片（包）"] });
+  expect(glued("zh", "白米（5 公斤） × 1")).toEqual({ text: "白米（5 公斤） × 1", whole: ["白米（5 公斤） × 1"] });
+  expect(glued("en", "Electric kettle")).toEqual({ text: "Electric kettle", whole: [] });
 });

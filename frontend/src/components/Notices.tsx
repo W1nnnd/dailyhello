@@ -6,6 +6,7 @@ import { apiFetch } from "../api/client";
 import type { MessageOut } from "../api/types";
 import { useI18n } from "../i18n";
 import { IconBell } from "./icons";
+import { Words } from "./Keep";
 
 const SHOWN = 5;
 
@@ -51,7 +52,7 @@ export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
           {t("common.notices.loading")}
         </p>
       ) : messages.length === 0 ? (
-        <p className="empty">{t("common.notices.empty")}</p>
+        <p className="notice-empty">{t("common.notices.empty")}</p>
       ) : (
         <ul className="notice-list" aria-labelledby="notices-title">
           {messages.map((m) => (
@@ -60,7 +61,9 @@ export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
                 <IconBell />
               </span>
               <div className="notice-text">
-                <p className="notice-body">{m.body}</p>
+                <p className="notice-body">
+                  <Words text={m.body} />
+                </p>
                 <time className="notice-time" dateTime={m.created_at}>
                   {fmt.formatSgt(m.created_at)}
                 </time>

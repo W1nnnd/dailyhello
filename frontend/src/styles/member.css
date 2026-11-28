@@ -1,6 +1,8 @@
 /* Family, volunteer and donor pages, on the standard scale (18px body, 15px captions at the least, 48px
    controls, 44px targets, 60px rows, 8px control corners, 12px cards). Family and volunteers read a phone-first single column of 640px that the top bar shares, so the
-   wordmark, title and cards start and end on the same two edges; the donor page uses the full 1100px grid. */
+   wordmark, band and cards start and end on the same two edges; the donor page uses the full 1100px grid. Each page
+   opens with its band (pictures.css); a service's tint and picture mark that service wherever it appears
+   (docs/design-system.md, "Warmth and pictures"). */
 
 .shell.member:has(.member-narrow) {
   --column: 640px;
@@ -17,16 +19,24 @@
 
 /* ---------- the page frame ---------- */
 .member-page {
+  --card-pad: var(--space-xl); /* a card's padding: a head on a tint runs out to the card's edges by this much */
   display: grid;
   gap: var(--space-xxl);
 }
-.member-head {
-  display: grid;
-  gap: var(--space-xs);
+.member-page .card {
+  padding: var(--card-pad);
 }
-.member-head .sub {
-  margin-top: 0;
-  text-wrap: balance; /* no word alone on the last line: the lines come out even */
+/* The family's and the volunteer's band holds the scene in a 640px column. With the reader's text at 125% the scene's
+   rem grow and the column does not, so the scene gives way first: the words keep 14rem beside it (the title on one
+   line). 320 by 160 at 100% as everywhere, 288 by 144 at 125%. (Safari before 16, without container units, keeps the
+   band's own 320 by 160.) */
+@supports (width: 1cqw) {
+  .member-narrow .page-band:has(.picture-scene) {
+    container-type: inline-size;
+    --band-scene-width: min(20rem, 100cqw - 14rem - var(--space-xl));
+    --band-scene-height: calc(var(--band-scene-width) / 2);
+    min-height: 0; /* the scene's own height makes the band's */
+  }
 }
 /* A status badge's icon is the badge's size, and the badge sits on its row's text baseline */
 .member-page .badge {
@@ -85,38 +95,42 @@
   height: 1lh;
 }
 
-/* A designed empty panel: icon, line, what happens next, centred in the panel */
+/* A designed empty panel: a picture from the set beside a line and what will appear here, on the panel's left edge;
+   as tall as its words, never a large empty band */
 .empty-state {
   display: grid;
-  justify-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xxl) var(--space-xl);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-lg);
+  padding: var(--space-xl);
   border: 1px solid var(--color-hairline); /* on the page's ground it is a white panel, like a card */
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
-  text-align: center;
 }
 .card .empty-state {
   border-color: transparent; /* inside a white card it is the grey step it always was */
   border-radius: var(--radius-md); /* inside a 12px card: never rounder than its outer corner */
   background: var(--color-surface);
 }
-.empty-state-icon {
-  display: flex;
-  margin-bottom: var(--space-xxs);
-  color: var(--color-slate);
+.empty-state-picture {
+  width: 4rem; /* 64 */
+  height: 4rem;
 }
-.empty-state-icon .icon {
-  width: 32px;
-  height: 32px;
+.empty-state-words {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
 }
 .empty-state-title {
   font-weight: 600;
 }
 .empty-state-text {
-  max-width: 40ch;
-  text-wrap: balance;
   color: var(--color-slate);
+  text-wrap: pretty;
+}
+:lang(zh-Hans) .empty-state-words {
+  word-break: keep-all; /* the lines break between words (Words), never inside one */
+  overflow-wrap: anywhere;
 }
 
 /* ---------- notices ---------- */
@@ -155,52 +169,101 @@
   font-size: var(--font-size-caption);
   line-height: 1.4;
 }
+/* No notice yet: one line in the list's own white panel, where the notices will appear (no dashed box) */
+.notice-empty {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  color: var(--color-slate);
+}
 
 /* ---------- family ---------- */
-/* The one question, on the most urgent surface of the screen */
+/* The one question, first after the band, on the most urgent surface of the screen (the bold yellow), its words a
+   step above the cards' at 24px, the telephone beside them: the loudest block while the family is asked */
 .ask-banner {
   display: grid;
-  gap: var(--space-md);
+  gap: var(--space-lg);
   padding: var(--space-xl);
   border-radius: var(--radius-lg);
 }
+.ask-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-md);
+}
 .ask-title {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  font-size: var(--font-size-heading-5);
-  line-height: 1.4;
+  font-size: var(--font-size-heading-4);
+  line-height: 1.3;
+  text-wrap: balance;
 }
-.ask-title .icon {
-  height: calc(var(--font-size-heading-5) * 1.4); /* the first line's box: the 24px glyph sits on its centre line */
+:lang(zh-Hans) .ask-title {
+  word-break: keep-all; /* breaks at the full stop and the spaces, never inside a word; each clause fits a line */
+  overflow-wrap: anywhere;
 }
+.ask-picture {
+  width: 4.5rem; /* 72 */
+  height: 4.5rem;
+}
+/* Two answers side by side where each has 15rem, else one under the other; a single answer takes the whole row.
+   An answer's words may take two balanced lines inside a taller button (a 390 phone with the text at 125%) rather
+   than run out of it. */
 .ask-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-sm);
+}
+.ask-actions .btn {
+  padding-top: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  white-space: normal;
+  text-wrap: balance;
 }
 .ask-banner .btn-secondary {
   border-color: var(--state-urgent-ink);
   background: var(--color-canvas);
 }
 
+/* A senior's card opens on today's state: the state's tint across the card's head (to its edges), the mark in the
+   state's ink on the first line, the words in ink at 24px; whose state it is under them; then the 14 days */
 .family-card {
   display: grid;
   gap: var(--space-lg);
 }
-.family-name {
-  font-size: var(--font-size-heading-5);
-}
 .today-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--row-min-height);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-heading-5);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-sm);
+  margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 0;
+  padding: var(--space-lg) var(--card-pad);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; /* inside the card's 1px edge */
+}
+.today-state > .icon {
+  width: 1.75rem; /* 28 */
+  height: calc(var(--font-size-heading-4) * 1.3); /* the first line's box: the mark sits on its centre line */
+}
+.today-words {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+.today-state-words {
+  color: var(--color-ink);
+  font-size: var(--font-size-heading-4);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+:lang(zh-Hans) .today-state-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.family-name {
+  color: var(--color-charcoal);
+  font-size: var(--font-size-body-md);
+  font-weight: 600;
+  line-height: var(--lh-body);
 }
 .days {
   display: grid;
@@ -283,31 +346,49 @@
   display: grid;
   gap: var(--space-md);
 }
-.task-top {
-  display: flex;
-  flex-wrap: wrap;
+/* What and by when: the card's head in the service's tint, to the card's edges; the kind in words, the window at
+   heading size (24; 20 on a phone), the service's picture at the right, as on the page's band */
+.task-visit {
+  --task-tint: var(--service-visit-bg);
+}
+.task-meal {
+  --task-tint: var(--service-meal-bg);
+}
+.task-goods {
+  --task-tint: var(--service-goods-bg);
+}
+.task-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-xs) var(--space-sm);
-  font-size: var(--font-size-body-sm);
-  line-height: 1.5;
+  column-gap: var(--space-md);
+  margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 0;
+  padding: var(--space-md) var(--card-pad);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; /* inside the card's 1px edge */
+  background: var(--task-tint);
+}
+.task-head-words {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
 }
 .task-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
   color: var(--color-charcoal);
+  font-size: var(--font-size-body-sm);
   font-weight: 600;
-}
-.task-kind .icon {
-  width: 20px;
-  height: 20px;
-  color: var(--color-slate);
+  line-height: 1.5;
 }
 .task-when {
   color: var(--color-ink);
+  font-size: var(--font-size-heading-4);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.task-picture {
+  width: 4rem; /* 64 */
+  height: 4rem;
 }
 .task-who {
   display: grid;
@@ -315,6 +396,10 @@
 }
 .task-name {
   font-size: var(--font-size-heading-5);
+}
+:lang(zh-Hans) .task-items {
+  word-break: keep-all; /* an item's name breaks between words; its unit stays with it (ItemName) */
+  overflow-wrap: anywhere;
 }
 .task-address {
   color: var(--color-charcoal);
@@ -466,6 +551,7 @@
 .pledge-form {
   display: grid;
   gap: var(--space-sm);
+  container: pledge / inline-size; /* the row folds by its own width in rem: a larger text size folds it sooner */
 }
 .pledge-row {
   display: grid;
@@ -475,6 +561,27 @@
 }
 .pledge-row.has-extra {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) auto;
+}
+/* The item's field: its label over the select, the chosen item's picture beside the select (the carton until one is
+   chosen); the picture stands on the controls' bottom edge, so the row keeps one bottom edge at any text size */
+.pledge-item-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-sm);
+}
+.pledge-item-field label {
+  grid-column: 2;
+  grid-row: 1;
+}
+.pledge-choice-picture {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: end;
+  width: 3rem; /* 48: the control's height at 100% */
+  height: 3rem;
+}
+.pledge-item-field select {
+  grid-column: 2;
+  grid-row: 2;
 }
 .pledge-notes {
   display: grid;
@@ -501,28 +608,54 @@
   padding-right: var(--space-md);
 }
 .pledge-table .n {
+  font-variant-numeric: tabular-nums; /* the counts line up digit for digit */
   text-align: right;
   white-space: nowrap;
 }
 .pledge-item {
   font-weight: 500;
 }
-/* Why a pledge is void: under its name, icon and words, in the dense size; the icon on the first line's centre */
+.pledge-table th:first-child {
+  width: 40%; /* the item's name, its picture and why it is void take the widest column (the counts are short) */
+}
+/* A pledge leads with its item's picture (48); the name sits on the picture's centre line and gives the row its
+   baseline, so the status and the counts stand on the name's line */
+.pledge-thing {
+  position: relative;
+  min-height: 3rem;
+  padding: calc((3rem - 1.5em) / 2) 0 0 calc(3rem + var(--space-sm));
+}
+.pledge-picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3rem;
+  height: 3rem;
+}
+:lang(zh-Hans) :is(.pledge-words, .notice-body, .care-note-text, .away-empty, .card-head .side-note) {
+  word-break: keep-all; /* Chinese breaks between words (Words), never inside one */
+  overflow-wrap: anywhere;
+}
+/* Why a pledge is void: under its name, icon and words, in the dense size; the icon on the first line's centre. The
+   words are one inline run (a block, not a flex row), so the pieces Chinese is kept in (a unit, a word) flow as one
+   sentence instead of standing side by side as columns. */
 .pledge-why {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-xs);
+  position: relative;
+  display: block;
   margin-top: var(--space-xxs);
+  padding-left: calc(1em + var(--space-xs));
   color: var(--color-slate);
   font-size: var(--font-size-body-sm);
   font-weight: 400;
   line-height: 1.5;
+  text-wrap: pretty; /* no word alone on its last line */
 }
 .pledge-why .icon {
-  flex: none;
+  position: absolute;
+  top: 0.25em; /* (1.5em - 1em) / 2: on the first line's centre */
+  left: 0;
   width: 1em;
   height: 1em;
-  margin-top: 0.25em; /* (1.5em - 1em) / 2 */
 }
 .cell-label {
   display: none;
@@ -540,15 +673,49 @@
     grid-column: span 2;
   }
 }
+/* The same two rows wherever the form is narrower than its controls need at the reader's text size: four controls
+   need 50rem in one row, five (with the expiry date or the condition) 60rem. At 1440 with the text at 125% the five
+   fold and the four keep their row. (Safari before 16, without container queries, keeps the rule above.) */
+@container pledge (max-width: 50rem) {
+  .pledge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container pledge (max-width: 60rem) {
+  .pledge-row.has-extra {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra > :nth-child(4) {
+    grid-column: span 2;
+  }
+}
 
 @media (max-width: 640px) {
   .member-page {
+    --card-pad: var(--space-lg);
     gap: var(--space-xl);
   }
   .ask-banner {
     padding: var(--space-lg);
   }
-  .ask-actions,
+  .ask-title {
+    font-size: var(--font-size-heading-5); /* 20: a Chinese clause ("您说联系不上长者。") keeps one line at 125% */
+  }
+  .ask-picture {
+    width: 3.5rem; /* 56, beside the question's first lines */
+    height: 3.5rem;
+  }
+  .task-when {
+    font-size: var(--font-size-heading-5); /* 20: "between 12:00 and 13:00" keeps one line beside the picture */
+  }
+  .task-picture {
+    width: 3rem; /* 48 */
+    height: 3rem;
+  }
+  .empty-state-picture {
+    width: 3rem;
+    height: 3rem;
+  }
   .task-actions {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -565,16 +732,42 @@
   .pledge-row > .btn {
     order: 1;
   }
+  /* On a phone the select keeps the field's whole width (a long name with the text at 125% would be cut beside the
+     picture): the chosen item's picture stands at the form card's top right, beside its title, over the field */
+  .donor-form {
+    position: relative;
+  }
+  .pledge-form {
+    container-type: normal; /* not a container here, so the card, not the form, frames the picture */
+  }
+  .donor-form .card-head {
+    min-height: 3rem;
+    padding-right: calc(3rem + var(--space-md));
+  }
+  .pledge-item-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pledge-item-field label,
+  .pledge-item-field select {
+    grid-column: 1;
+  }
+  .pledge-choice-picture {
+    position: absolute;
+    top: var(--card-pad);
+    right: var(--card-pad);
+  }
   .notice-row {
     padding: var(--space-md);
   }
   .empty-state {
-    padding: var(--space-xl) var(--space-lg);
+    column-gap: var(--space-md);
+    padding: var(--space-lg);
   }
 }
 
-/* My donations as stacked rows below 860px: at tablet width seven columns leave the item name three lines
-   tall, so each pledge becomes its name and status, then each count with its label. */
+/* My donations as stacked rows below 860px: at tablet width seven columns leave the item name three lines tall, so
+   each pledge becomes its picture with its name, its status and why it is void (if it is) on one text edge beside it,
+   then each count with its label across the row's whole width, two to a line. */
 @media (max-width: 860px) {
   .pledge-table thead {
     position: absolute;
@@ -588,6 +781,7 @@
     display: block;
   }
   .pledge-table tr {
+    position: relative; /* the picture's frame */
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-xs) var(--space-lg);
@@ -608,34 +802,46 @@
     padding: 0;
     border: 0;
   }
-  .pledge-table .pledge-item {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  /* A void pledge: its name and status, then why it is void across the row, then the counts */
-  .pledge-table .pledge-item:has(.pledge-why) {
+  /* The item's cell gives its name and its reason to the row's grid; its picture stands at the row's top left, with the
+     name, the status and the reason beside it */
+  .pledge-table td.pledge-item,
+  .pledge-table .pledge-thing,
+  .pledge-table .pledge-words {
     display: contents;
   }
-  .pledge-table .pledge-item:has(.pledge-why) > .cell-value {
-    grid-row: 1;
-    grid-column: 1;
+  .pledge-table .pledge-picture {
+    top: var(--space-md);
+    left: var(--space-md);
   }
+  .pledge-table .pledge-words > .cell-value,
+  .pledge-table .pledge-status,
   .pledge-table .pledge-why {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    margin-top: 0;
+    padding-left: calc(3rem + var(--space-sm)); /* beside the picture: one text edge for the pledge's head */
   }
-  .pledge-table tr:has(.pledge-why) td:nth-child(2) {
-    grid-row: 3;
+  .pledge-table .pledge-words > .cell-value {
+    order: 1;
+    grid-column: 1 / -1;
   }
   .pledge-table .pledge-status {
-    grid-row: 1;
-    grid-column: 2;
-    justify-content: flex-end;
+    order: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .pledge-table .pledge-why {
+    order: 3;
+    grid-column: 1 / -1;
+    margin-top: 0;
+    padding-left: calc(3rem + var(--space-sm) + 1em + var(--space-xs)); /* its icon on the head's text edge */
+  }
+  .pledge-table .pledge-why .icon {
+    left: calc(3rem + var(--space-sm));
   }
   .pledge-table td:nth-child(2) {
-    grid-row: 2;
+    order: 4;
     grid-column: 1 / -1;
+  }
+  .pledge-table td:nth-child(n + 4) {
+    order: 5;
   }
   .pledge-table .cell-label {
     display: inline; /* scoped: staff-records.css, loaded later, hides .cell-label outside its own stacked tables */
@@ -648,8 +854,19 @@
   display: grid;
   gap: var(--space-md);
 }
+/* The family card's head: its title, and the suitcase of away dates (the service's picture, as on the senior's page) */
+.away-dates-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-md);
+}
 .away-dates-title {
   font-size: var(--font-size-heading-5);
+}
+.away-dates-picture {
+  width: 3rem; /* 48 */
+  height: 3rem;
 }
 /* Periods as hairline rows, the list style of the record's family contacts: each row its dates and reason, then
    the state and its one action */
@@ -700,6 +917,11 @@
 }
 .away-row-action {
   margin-left: auto;
+}
+/* On a member's page a row's End today and Remove are the standard 48px controls; the staff record keeps its compact
+   44px row buttons */
+.member .away-row-action {
+  min-height: var(--button-height);
 }
 .away-row-ask {
   display: grid;

@@ -590,3 +590,58 @@ test("the family page in Chinese says 尚未报平安 on the pending day and its
   const legend = card.getByRole("list", { name: "各日的含义" });
   expect(legend).toHaveTextContent("尚未报平安");
 });
+
+// --- Task 10: the band, a card led by today's state, the question first ------------------------------------------
+
+/** `a` comes before `b` in the page. */
+function before(a: Element, b: Element): boolean {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+test("each page's title is in its band: the family page's, under the sky of the centre's hour with its scene", async () => {
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  renderAt("/family");
+  const h1 = await main().findByRole("heading", { level: 1, name: "Family updates" });
+  expect(main().getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  const band = h1.closest(".page-band");
+  expect(band).not.toBeNull();
+  expect(band).toHaveTextContent("Their check-ins, day by day");
+  // The centre's clock reads 09:15 in Singapore: the morning sky, and the scene of the same hour.
+  await waitFor(() => expect(band).toHaveClass("page-band-morning"));
+  expect(band!.querySelector("svg.picture-scene")).toHaveAttribute("data-time", "morning");
+});
+
+test("a senior's card is led by today's state, in words with its mark and its tint; the name, then the 14 days", async () => {
+  familyApi({ "GET /api/family/seniors": [senior("CENTRE_ALERTED")], "GET /api/me/messages": [] });
+  renderAt("/family");
+  const region = await main().findByRole("region", { name: "Lim Boon Huat" });
+  const lead = region.firstElementChild!;
+  expect(lead).toHaveClass("state-centre");
+  expect(lead).toHaveTextContent("The centre is following up");
+  expect(lead.querySelector("svg")).not.toBeNull();
+  const name = within(region).getByRole("heading", { level: 2, name: "Lim Boon Huat" });
+  expect(before(lead.querySelector("svg")!, name)).toBe(true);
+  expect(before(name, within(region).getByRole("list", { name: "Last 14 days" }))).toBe(true);
+});
+
+test("asked to confirm: the question and its two answers come first after the band, with the telephone", async () => {
+  familyApi({ "GET /api/family/seniors": [ALERTED], "GET /api/me/messages": [] });
+  const { container } = renderAt("/family");
+  const banner = await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" });
+  const band = container.querySelector(".page-band")!;
+  const card = main().getByRole("region", { name: "Lim Boon Huat" });
+  expect(before(band, banner)).toBe(true);
+  expect(before(banner, card)).toBe(true);
+  // Nothing that can be read or pressed stands between the band and the question.
+  const between = Array.from(container.querySelectorAll("main *")).filter((el) => before(band, el) && before(el, banner) && !band.contains(el));
+  expect(between.filter((el) => el.matches("button, a, h1, h2, h3, p, li"))).toEqual([]);
+  expect(banner.querySelector('svg[data-picture="telephone"]')).toHaveAttribute("aria-hidden", "true");
+});
+
+test("no one linked yet: the empty state carries a picture, not an icon in a box", async () => {
+  familyApi({ "GET /api/family/seniors": [], "GET /api/me/messages": [] });
+  renderAt("/family");
+  const title = await main().findByText("No one is linked to your account yet");
+  const panel = title.closest(".empty-state")!;
+  expect(panel.querySelector("svg.picture-spot")).toHaveAttribute("aria-hidden", "true");
+});

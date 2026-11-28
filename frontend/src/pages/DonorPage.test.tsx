@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { DonorPledgeOut, ItemCategoryOut } from "../api/types";
@@ -272,8 +272,11 @@ test("a date the donor chose is kept when the centre's clock arrives", async () 
   renderAt("/donor");
   const f = await form();
   setDate(f, "Drop-off date", "2026-12-09");
-  release(null);
-  await new Promise((r) => setTimeout(r, 20));
+  // The clock arrives inside act, so the page's update to it is part of the test (no act warning on a slow machine).
+  await act(async () => {
+    release(null);
+    await new Promise((r) => setTimeout(r, 20));
+  });
   expect(f.getByLabelText("Drop-off date")).toHaveValue("2026-12-09");
 });
 
@@ -421,4 +424,47 @@ test("the donor page in Chinese has no English left: no pledge yet, and loads th
   expect(await main().findByText("现在无法加载物资清单")).toBeInTheDocument();
   expect(await main().findByText("现在无法加载您的捐赠记录。请稍后再试")).toBeInTheDocument();
   expectNoEnglish(second.container, NAMES);
+});
+
+// --- Task 10: the band, the pictures of the items -----------------------------------------------------------------
+
+test("each page's title is in its band: the donor's, in the goods tint with the bag", async () => {
+  donorRoutes();
+  renderAt("/donor");
+  const h1 = await main().findByRole("heading", { level: 1, name: "Give to the centre" });
+  expect(main().getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  const band = h1.closest(".page-band");
+  expect(band).toHaveClass("page-band-goods");
+  expect(band).toHaveTextContent("Pledge goods, bring them in, and see what became of them");
+  expect(band!.querySelector('svg[data-picture="provision-bag"]')).toHaveAttribute("aria-hidden", "true");
+  await main().findByRole("table", { name: "My donations" });
+});
+
+test("a pledge row shows its category picture", async () => {
+  donorRoutes();
+  renderAt("/donor");
+  const table = await main().findByRole("table", { name: "My donations" });
+  const rows = within(table).getAllByRole("row").slice(1);
+  const pictures = rows.map((r) => within(r).getAllByRole("cell")[0].querySelector("svg.picture-spot"));
+  expect(pictures.map((p) => p?.getAttribute("data-picture"))).toEqual(["kettle", "adult_diapers", "oil", "rice"]);
+  for (const p of pictures) expect(p).toHaveAttribute("aria-hidden", "true");
+});
+
+test("the pledge form shows the chosen item's picture: a plain carton until one is chosen", async () => {
+  donorRoutes();
+  renderAt("/donor");
+  const f = await form();
+  const field = (await f.findByLabelText("Item")).closest(".field")!;
+  expect(field.querySelector("svg.picture-spot")).toHaveAttribute("data-picture", "box");
+  await choose("Cooking oil (2 L)");
+  expect(field.querySelector("svg.picture-spot")).toHaveAttribute("data-picture", "oil");
+  await choose("Electric kettle");
+  expect(field.querySelector("svg.picture-spot")).toHaveAttribute("data-picture", "kettle");
+});
+
+test("no donations yet: the empty state carries a picture, not an icon in a box", async () => {
+  donorRoutes({ "GET /api/me/pledges": [] });
+  renderAt("/donor");
+  const title = await main().findByText("No donations yet");
+  expect(title.closest(".empty-state")!.querySelector("svg.picture-spot")).toHaveAttribute("aria-hidden", "true");
 });

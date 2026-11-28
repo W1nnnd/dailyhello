@@ -1,17 +1,19 @@
 // My tasks: the volunteer's assigned visits and deliveries, earliest first, read on a phone at the door.
-// Each card says what, who, where, when and what to bring, with the care note set apart; one card at a time
-// opens a step to record the result.
+// "What do I have to do next, where and by when?" Each card opens on its service (its tint and picture), the kind in
+// words and the window at heading size; then who and where, what to bring, the care note set apart; one card at a
+// time opens a step to record the result.
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { TaskDoneIn, VolunteerTaskOut } from "../api/types";
-import { IconCheck, IconInbox, IconInfo } from "../components/icons";
-import Keep from "../components/Keep";
+import { IconCheck, IconInfo } from "../components/icons";
+import Keep, { ItemName, Words } from "../components/Keep";
 import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
+import { BlockSunrise, Door, PageBand } from "../components/pictures";
 import { TASK_KIND } from "../components/taskKinds";
 import { Key, Translate, useI18n } from "../i18n";
-import { formatSgtTime, sgtDate } from "../utils/time";
+import { formatSgtTime, sgtDate, sgtTimeOfDay } from "../utils/time";
 
 function when(task: VolunteerTaskOut, t: Translate, shortDay: (day: string) => string): string {
   if (task.kind === "visit") {
@@ -84,7 +86,7 @@ export default function VolunteerPage() {
     );
   } else if (tasks.length === 0) {
     body = (
-      <EmptyState icon={<IconInbox />} title={t("volunteer.empty")}>
+      <EmptyState picture={<Door className="empty-state-picture" />} title={t("volunteer.empty")}>
         {t("volunteer.empty_text")}
       </EmptyState>
     );
@@ -108,12 +110,18 @@ export default function VolunteerPage() {
     );
   }
 
+  // The sky of the hour in Singapore, and the scene of the same hour. The page reads no clock of the centre's (its
+  // windows come from the server as they are), so the device's, as on the sign-in page.
+  const time = sgtTimeOfDay(new Date().toISOString());
   return (
     <MemberPage narrow>
-      <header className="member-head">
-        <h1 id="tasks-title">{t("volunteer.title")}</h1>
-        <p className="sub">{t("volunteer.sub")}</p>
-      </header>
+      <PageBand
+        tone={time}
+        title={t("volunteer.title")}
+        titleId="tasks-title"
+        lead={<Words text={t("volunteer.sub")} />}
+        picture={<BlockSunrise time={time} />}
+      />
       {flash === "saved" && (
         <p ref={flashRef} tabIndex={-1} className="member-done state-ok" role="status">
           <IconCheck />
@@ -156,13 +164,14 @@ function TaskCard({
   const bring = task.kind === "meal" ? (task.meal ? [task.meal] : []) : task.items;
 
   return (
-    <article className="card task-card" aria-labelledby={titleId}>
-      <div className="task-top">
-        <span className="task-kind">
-          <kind.icon />
-          {t(kind.word)}
-        </span>
-        <span className="task-when">{when(task, t, (day) => fmt.dayParts(day).short)}</span>
+    <article className={`card task-card task-${task.kind}`} aria-labelledby={titleId}>
+      {/* What and by when, on the service's tint with its picture; then who and where */}
+      <div className="task-head">
+        <div className="task-head-words">
+          <p className="task-kind">{t(kind.word)}</p>
+          <p className="task-when">{when(task, t, (day) => fmt.dayParts(day).short)}</p>
+        </div>
+        <kind.picture className="task-picture" />
       </div>
       <div className="task-who">
         <h2 id={titleId} className="task-name">
@@ -182,7 +191,7 @@ function TaskCard({
             <ul className="task-items">
               {bring.map((item) => (
                 <li key={item}>
-                  <Keep text={item} />
+                  <ItemName text={item} />
                 </li>
               ))}
             </ul>
@@ -195,7 +204,9 @@ function TaskCard({
           <IconInfo />
           <div>
             <p className="task-label">{t("volunteer.knock")}</p>
-            <p>{task.care_note}</p>
+            <p className="care-note-text">
+              <Words text={task.care_note} />
+            </p>
           </div>
         </div>
       )}

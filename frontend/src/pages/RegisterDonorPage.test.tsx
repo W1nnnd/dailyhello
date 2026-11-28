@@ -92,6 +92,8 @@ test("the registration page keeps its title, its form and what a donor will see,
   const scenes = container.querySelectorAll("svg.picture-scene");
   expect(scenes).toHaveLength(1);
   expect(scenes[0]).toHaveAttribute("aria-hidden", "true");
+  // The centres arrive before the test ends, so the page's update is part of it (no act warning on a slow machine).
+  await screen.findByRole("option", { name: "Kampung Admiralty AAC" });
 });
 
 describe("the donor registration page in Chinese has no English left", () => {

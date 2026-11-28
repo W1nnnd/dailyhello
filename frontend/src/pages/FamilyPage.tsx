@@ -1,17 +1,20 @@
-// Family updates: for each linked senior, "Are they all right today?" in words, the last 14 days, and, while the
-// family is being asked, the one question with its two answers. Phone first.
+// Family updates: "Is my relative all right today, and does anyone need me?" Under the band (the sky of the centre's
+// hour, with the block scene), while the family is being asked, the one question with its two answers, first and
+// loudest; then each senior's card, led by today's state (words, mark and tint), the last 14 days under it. Phone first.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DayState, FamilyDayOut, FamilyEscalationOut, FamilyReply, FamilySeniorOut } from "../api/types";
-import { IconAlert, IconAway, IconCheck, IconClock, IconPerson, IconPhone, IconPlus, IconSettled } from "../components/icons";
+import { IconAlert, IconAway, IconCheck, IconClock, IconPhone, IconPlus, IconSettled } from "../components/icons";
 import { AwayForm, AwayList, useAbsences } from "../components/AwayDates";
-import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
+import { Words } from "../components/Keep";
+import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
+import { BlockSunrise, PageBand, Suitcase, Telephone } from "../components/pictures";
 import { Key, Translate, useI18n } from "../i18n";
 import { formatSgtTime } from "../utils/time";
 import { todayOn } from "./awayDates";
-import { useCentreClock } from "./senior/shared";
+import { timeOfDayFor, useCentreClock } from "./senior/shared";
 
 interface StateLook {
   word: Key; // the short word on a day cell and in the legend
@@ -107,7 +110,7 @@ export default function FamilyPage() {
     );
   } else if (seniors.length === 0) {
     body = (
-      <EmptyState icon={<IconPerson />} title={t("family.none_title")}>
+      <EmptyState picture={<Telephone className="empty-state-picture" />} title={t("family.none_title")}>
         {t("family.none_text")}
       </EmptyState>
     );
@@ -125,9 +128,16 @@ export default function FamilyPage() {
     ));
   }
 
+  // The sky of the centre's hour (the device's until the centre's clock answers), the scene of the same hour.
+  const time = timeOfDayFor(clock ?? null);
   return (
     <MemberPage narrow>
-      <MemberHead title={t("family.title")} sub={t("family.sub")} />
+      <PageBand
+        tone={time}
+        title={t("family.title")}
+        lead={<Words text={t("family.sub")} />}
+        picture={<BlockSunrise time={time} />}
+      />
       {body}
       <Notices reloadKey={noticesKey} />
     </MemberPage>
@@ -162,12 +172,12 @@ function SeniorCard({
     <div className="member-stack">
       {asking && openId !== null && (
         <section className="ask-banner state-urgent" aria-label={t("family.ask.label", { name: senior.name })}>
-          <h2 className="ask-title">
-            <IconPhone />
-            <span>
-              {toldCentre ? t("family.ask.told") : t("family.ask.title", { name: senior.name })}
-            </span>
-          </h2>
+          <div className="ask-head">
+            {/* Plain words: a <wbr> in a heading would change its name in the tests' DOM. In Chinese each clause fits a
+                line, so the title breaks at its full stop and its spaces (keep-all), never inside a word. */}
+            <h2 className="ask-title">{toldCentre ? t("family.ask.told") : t("family.ask.title", { name: senior.name })}</h2>
+            <Telephone className="ask-picture" />
+          </div>
           <div className="ask-actions">
             <button
               type="button"
@@ -213,13 +223,20 @@ function SeniorCard({
       )}
 
       <section className="card family-card" aria-labelledby={titleId}>
-        <h2 id={titleId} className="family-name">
-          {senior.name}
-        </h2>
-        <p className={`today-state ${look.tint}`}>
+        {/* The card opens on today's state: its tint across the card's head, its mark, its words; then whose it is */}
+        <div className={`today-state ${look.tint}`}>
           <look.icon />
-          <span>{today ? todayWords(today, t) : t("family.state.none")}</span>
-        </p>
+          <div className="today-words">
+            <p className="today-state-words">
+              <span>
+                <Words text={today ? todayWords(today, t) : t("family.state.none")} />
+              </span>
+            </p>
+            <h2 id={titleId} className="family-name">
+              {senior.name}
+            </h2>
+          </div>
+        </div>
 
         {senior.days.length > 0 && (
           <div className="days">
@@ -358,7 +375,10 @@ function FamilyAway({
 
   return (
     <section className="card away-dates-card" aria-label={t("family.away.title", { name })}>
-      <h2 className="away-dates-title">{named ? t("family.away.title", { name }) : t("common.away.title")}</h2>
+      <div className="away-dates-head">
+        <h2 className="away-dates-title">{named ? t("family.away.title", { name }) : t("common.away.title")}</h2>
+        <Suitcase className="away-dates-picture" />
+      </div>
       {body}
     </section>
   );

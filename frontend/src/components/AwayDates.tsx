@@ -18,6 +18,7 @@ import {
 } from "../pages/awayDates";
 import { errorText } from "./ErrorMessage";
 import { IconAway } from "./icons";
+import { Words } from "./Keep";
 
 /** "30 Nov to 3 Dec" (in Chinese "11月30日至12月3日") with each date kept whole: a line may break around the "to",
  *  never inside "30 Nov". */
@@ -95,7 +96,9 @@ export function AwayList({
     return (
       <div className="away-empty">
         <p className="away-empty-title">{t("common.away.empty")}</p>
-        <p className="card-text">{t("common.away.empty_text")}</p>
+        <p className="card-text">
+          <Words text={t("common.away.empty_text")} />
+        </p>
       </div>
     );
   }

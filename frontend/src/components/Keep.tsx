@@ -90,3 +90,23 @@ export function Words({ text }: { text: string }) {
     </>
   );
 }
+
+// The last word of an item's name with its unit, and any "× 2" after it: "diapers (pack) × 2", "白米（5 公斤）".
+const NAME_UNIT = /\S+\s?[（(][^）)]*[）)](?:\s?× ?\d+)?$/;
+
+/**
+ * An item's name, in either language, with its unit kept on one line with the word before it, so a unit never starts
+ * a line on its own ("Wet wipes / (pack)", "湿纸巾 / （包）"): "Wet / wipes (pack)" at worst. A name with no unit is
+ * shown as Keep shows it. The words are unchanged (a test reads them whole).
+ */
+export function ItemName({ text }: { text: string }) {
+  const found = NAME_UNIT.exec(text);
+  if (!found) return <Keep text={text} />;
+  const head = text.slice(0, found.index);
+  return (
+    <>
+      {head && <Keep text={head} />}
+      <span className="nobreak">{found[0]}</span>
+    </>
+  );
+}

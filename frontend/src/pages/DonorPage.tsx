@@ -1,12 +1,15 @@
-// Donations: pledge goods with the centre's rules beside the fields, and see what became of each pledge in
-// counts only. Who received anything is never sent to a donor, and this page shows only the fields it names.
+// Donations: "What should I bring, and what became of what I gave?" Under the band (the goods tint, the provision
+// bag), pledge goods with the centre's rules beside the fields and the chosen item's picture beside its choice; then
+// what became of each pledge, a row each led by its item's picture, in counts only. Who received anything is never
+// sent to a donor, and this page shows only the fields it names.
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
-import { IconCheck, IconClock, IconInbox, IconInfo, IconMinus } from "../components/icons";
-import Keep from "../components/Keep";
-import { EmptyState, LoadFailed, MemberHead, MemberPage } from "../components/MemberPage";
+import { IconCheck, IconClock, IconInfo, IconMinus } from "../components/icons";
+import Keep, { ItemName, Words } from "../components/Keep";
+import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
+import { Carton, CategoryPicture, PageBand, ProvisionBag } from "../components/pictures";
 import { categoryName, Key, useI18n } from "../i18n";
 import { todayOn } from "./awayDates";
 import { useCentreClock } from "./senior/shared";
@@ -60,7 +63,12 @@ export default function DonorPage() {
 
   return (
     <MemberPage>
-      <MemberHead title={t("donor.title")} sub={t("donor.sub")} />
+      <PageBand
+        tone="goods"
+        title={t("donor.title")}
+        lead={<Words text={t("donor.sub")} />}
+        picture={<ProvisionBag />}
+      />
       <div className="donor-grid">
         <PledgeForm
           categories={categories}
@@ -71,7 +79,9 @@ export default function DonorPage() {
         <section className="card donor-list" aria-labelledby="donations-title">
           <header className="card-head">
             <h2 id="donations-title">{t("donor.list_title")}</h2>
-            <p className="side-note">{t("donor.never_show")}</p>
+            <p className="side-note">
+              <Words text={t("donor.never_show")} />
+            </p>
           </header>
           {pledgesFailed && pledges === null ? (
             <LoadFailed text={t("donor.list_failed")} onRetry={loadPledges} />
@@ -80,7 +90,7 @@ export default function DonorPage() {
               {t("donor.list_loading")}
             </p>
           ) : pledges.length === 0 ? (
-            <EmptyState icon={<IconInbox />} title={t("donor.empty")}>
+            <EmptyState picture={<Carton className="empty-state-picture" />} title={t("donor.empty")}>
               {t("donor.empty_text")}
             </EmptyState>
           ) : (
@@ -123,15 +133,20 @@ function PledgeTable({ pledges, nameOf }: { pledges: DonorPledgeOut[]; nameOf: (
           return (
             <tr key={p.id}>
               <td className="pledge-item">
-                <span className="cell-value">
-                  <Keep text={nameOf(p.category)} />
-                </span>
-                {p.status === "void" && (
-                  <span className="pledge-why">
-                    <IconInfo />
-                    <Keep text={t("donor.void_why")} />
-                  </span>
-                )}
+                <div className="pledge-thing">
+                  <CategoryPicture code={p.category} className="pledge-picture" />
+                  <div className="pledge-words">
+                    <span className="cell-value">
+                      <ItemName text={nameOf(p.category)} />
+                    </span>
+                    {p.status === "void" && (
+                      <span className="pledge-why">
+                        <IconInfo />
+                        <Words text={t("donor.void_why")} />
+                      </span>
+                    )}
+                  </div>
+                </div>
               </td>
               <td className="n">
                 <span className="cell-label" aria-hidden="true">
@@ -242,15 +257,19 @@ function PledgeForm({
     <section className="card donor-form" aria-labelledby="give-title">
       <header className="card-head">
         <h2 id="give-title">{t("donor.give_title")}</h2>
-        <p className="side-note">{t("donor.give_sub")}</p>
+        <p className="side-note">
+          <Words text={t("donor.give_sub")} />
+        </p>
       </header>
       {failed && categories === null ? (
         <LoadFailed text={t("donor.items_failed")} onRetry={onRetry} />
       ) : (
         <form className="pledge-form" aria-labelledby="give-title" onSubmit={submit} noValidate>
           <div className={extra ? "pledge-row has-extra" : "pledge-row"}>
-            <div className="field">
+            {/* The chosen item's picture beside its choice (the plain carton until one is chosen) */}
+            <div className="field pledge-item-field">
               <label htmlFor="pledge-item">{t("donor.col.item")}</label>
+              <CategoryPicture code={draft.category} className="pledge-choice-picture" />
               <select
                 id="pledge-item"
                 value={draft.category}

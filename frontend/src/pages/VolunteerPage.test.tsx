@@ -479,3 +479,58 @@ test("the volunteer page in Chinese has no English left: saved, no task, and a l
   expect(await main().findByRole("alert")).toHaveTextContent("现在无法加载您的任务。请稍后再试");
   expectNoEnglish(second.container, NAMES);
 });
+
+// --- Task 10: the band, a task card with its service's picture and tint, the window first ----------------------
+
+test("each page's title is in its band: the volunteer's, under the sky of the hour", async () => {
+  // 14:00 in Singapore: the day sky, and the scene of the same hour.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T06:00:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  withTasks(() => [VISIT]);
+  renderAt("/volunteer");
+  const h1 = await main().findByRole("heading", { level: 1, name: "My tasks" });
+  expect(main().getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  const band = h1.closest(".page-band");
+  expect(band).not.toBeNull();
+  expect(band).toHaveTextContent("Your visits and deliveries, the earliest first");
+  await waitFor(() => expect(band).toHaveClass("page-band-day"));
+  expect(band!.querySelector("svg.picture-scene")).toHaveAttribute("data-time", "day");
+  expect(await cards()).toHaveLength(1); // the list is still named by the band's title
+});
+
+test("a volunteer's task card names its kind and window", async () => {
+  withTasks(() => [MEAL, GOODS, VISIT]);
+  renderAt("/volunteer");
+  const [visit, meal, goods] = await cards();
+  const expected: [HTMLElement, string, string, string, string][] = [
+    [visit, "visit", "door", "Home visit", "by 12:10 today"],
+    [meal, "meal", "bowl", "Meal delivery", "between 12:00 and 13:00"],
+    [goods, "goods", "provision-bag", "Goods delivery", "between 14:00 and 17:00"],
+  ];
+  for (const [card, service, picture, kind, window] of expected) {
+    // The card opens on its service: the service's tint and picture, the kind in words, the window at heading size.
+    expect(card).toHaveClass(`task-${service}`);
+    const head = card.querySelector(".task-head")!;
+    expect(head).toHaveTextContent(kind);
+    expect(head.querySelector(`svg[data-picture="${picture}"]`)).toHaveAttribute("aria-hidden", "true");
+    const when = within(card).getByText(window);
+    expect(when).toHaveClass("task-when");
+    expect(head.contains(when)).toBe(true);
+    // Then who and where: the name, and the address under it.
+    const name = within(card).getByRole("heading", { level: 2 });
+    const address = card.querySelector(".task-address")!;
+    expect(when.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(name.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
+
+test("no tasks: the empty state carries a picture from the set, and the notices' empty line is no dashed box", async () => {
+  withTasks(() => []);
+  renderAt("/volunteer");
+  const title = await main().findByText("No tasks right now");
+  expect(title.closest(".empty-state")!.querySelector('svg[data-picture="door"]')).toHaveAttribute("aria-hidden", "true");
+  expect(await main().findByText("No notices yet")).not.toHaveClass("empty");
+});
