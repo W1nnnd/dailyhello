@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain import meals as rules
 from app.errors import Conflict, Invalid, NotFound
-from app.i18n import text
 from app.hawker_client import HawkerClient
+from app.i18n import Lang, render, text
 from app.models import MealOrder, Senior, Task, User
 from app.schemas import MealOptionsOut, MealOrderOut, StaffMealOut
 from app.services.notify import send_message
@@ -18,9 +18,10 @@ from app.sgt import sgt_day
 NEARBY_CENTRES = 3
 
 
-def meal_label(order: MealOrder) -> str:
+def meal_label(order: MealOrder, lang: Lang) -> str:
     """The one line a volunteer reads: what to collect and where from."""
-    return f"{order.dish_name} from {order.stall_name}, {order.centre_name}"
+    return render(text("meal.label", dish_name=order.dish_name, stall_name=order.stall_name,
+                       centre_name=order.centre_name), lang)
 
 
 def order_out(order: MealOrder) -> MealOrderOut:

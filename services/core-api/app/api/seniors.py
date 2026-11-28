@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.centre_clock import get_now
 from app.db import get_session
+from app.i18n import Lang, request_lang
 from app.models import User
 from app.schemas import (AbsenceIn, AbsenceOut, AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn,
                          ResetPinIn, SeniorDetailOut, SeniorListOut, SeniorOut, StaffUserOut, UpdateSeniorIn, UserOut)
@@ -75,8 +76,8 @@ def add_contact(senior_id: int, data: ContactIn, staff: User = Depends(require_s
 
 @router.get("/audit", response_model=list[AuditOut])
 def list_audit(limit: int = Query(50, ge=1, le=200), staff: User = Depends(require_staff),
-               session: Session = Depends(get_session)):
-    return service.list_audit(session, staff, limit)
+               session: Session = Depends(get_session), lang: Lang = Depends(request_lang)):
+    return service.list_audit(session, staff, limit, lang)
 
 
 @absences_router.post("", status_code=201, response_model=AbsenceOut)

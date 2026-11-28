@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain.donations import PLEDGE_VOID_DAYS, LotView, allocate_fefo, allowance_left, validate_pledge
 from app.errors import Conflict, Invalid, NotFound
-from app.i18n import text
+from app.i18n import CATALOGUE, Lang, render, text
 from app.models import Allocation, ItemCategory, ItemRequest, Pledge, Senior, StockLot, Task, User
 from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestOut, PledgeIn, PledgeOut,
                          StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, StockTotalOut)
@@ -28,6 +28,14 @@ def _category(session: Session, code: str) -> ItemCategory:
 
 def category_name(session: Session, code: str) -> str:
     return session.get(ItemCategory, code).name
+
+
+def category_label(session: Session, code: str, lang: Lang) -> str:
+    """A category as its reader names it: the catalogue's `category.<code>`, else the database's name, else the code."""
+    if f"category.{code}" in CATALOGUE:
+        return render(text(f"category.{code}"), lang)
+    category = session.get(ItemCategory, code)
+    return category.name if category else code
 
 
 def _names(session: Session) -> dict[str, str]:
@@ -327,11 +335,11 @@ def donor_pledges(session: Session, donor: User) -> list[DonorPledgeOut]:
 
 # ---- goods in the task and today views ----
 
-def goods_items(session: Session, task: Task) -> list[str]:
+def goods_items(session: Session, task: Task, lang: Lang) -> list[str]:
     request = session.get(ItemRequest, task.item_request_id) if task.item_request_id else None
     if request is None:
         return []
-    return [f"{session.get(ItemCategory, request.category).name} × {request.qty}"]
+    return [f"{category_label(session, request.category, lang)} × {request.qty}"]
 
 
 def todays_goods(session: Session, senior_ids: list[int], today: date) -> dict[int, list[dict]]:

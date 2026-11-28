@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.i18n import text
+from app.i18n import Lang, render, text
 from app.models import Escalation, ItemRequest, MealOrder, Senior, SeniorContact, Task, User
 from app.schemas import EscalationDetailOut, EscalationVisitOut, StaffTaskOut, VolunteerTaskOut
 from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, lock_senior, record_checkin
@@ -20,7 +20,7 @@ from app.sgt import SGT, sgt_day
 VISIT_WINDOW = timedelta(hours=2)
 
 
-def task_out(session: Session, task: Task) -> VolunteerTaskOut:
+def task_out(session: Session, task: Task, lang: Lang) -> VolunteerTaskOut:
     senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
     # The address is only for the volunteer who holds the task, and only while there is something to do.
     show = senior is not None and task.status == "assigned"
@@ -28,14 +28,15 @@ def task_out(session: Session, task: Task) -> VolunteerTaskOut:
     return VolunteerTaskOut(
         id=task.id, kind=task.kind, senior_name=senior.user.name if senior else "",
         address=senior.address if show else None, window_start=task.window_start, window_end=task.window_end,
-        items=goods_items(session, task) if task.kind == "goods" else [], meal=meal_label(order) if order else None,
+        items=goods_items(session, task, lang) if task.kind == "goods" else [],
+        meal=meal_label(order, lang) if order else None,
         care_note=senior.care_note if show else None, status=task.status)
 
 
-def my_tasks(session: Session, volunteer: User) -> list[VolunteerTaskOut]:
+def my_tasks(session: Session, volunteer: User, lang: Lang) -> list[VolunteerTaskOut]:
     tasks = session.scalars(select(Task).where(Task.volunteer_id == volunteer.id, Task.status == "assigned")
                             .order_by(Task.window_end, Task.id))
-    return [task_out(session, t) for t in tasks]
+    return [task_out(session, t, lang) for t in tasks]
 
 
 # --- staff views ----------------------------------------------------------------------------------------------
@@ -43,16 +44,16 @@ def my_tasks(session: Session, volunteer: User) -> list[VolunteerTaskOut]:
 FINISHED = ("done", "failed", "cancelled")
 
 
-def _what(session: Session, task: Task) -> str:
+def _what(session: Session, task: Task, lang: Lang) -> str:
     if task.kind == "visit":
-        return "Home visit"
+        return render(text("task_what.visit"), lang)
     if task.kind == "goods":
-        return ", ".join(goods_items(session, task)) or "Goods delivery"
+        return ", ".join(goods_items(session, task, lang)) or render(text("task_what.goods"), lang)
     order = session.get(MealOrder, task.meal_order_id) if task.meal_order_id else None
-    return meal_label(order) if order else "Meal delivery"
+    return meal_label(order, lang) if order else render(text("task_what.meal"), lang)
 
 
-def staff_task_out(session: Session, task: Task, now: datetime) -> StaffTaskOut:
+def staff_task_out(session: Session, task: Task, now: datetime, lang: Lang) -> StaffTaskOut:
     senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
     volunteer = session.get(User, task.volunteer_id) if task.volunteer_id is not None else None
     overdue = task.window_end is not None and task.window_end < now and task.status not in FINISHED
@@ -60,11 +61,11 @@ def staff_task_out(session: Session, task: Task, now: datetime) -> StaffTaskOut:
         id=task.id, kind=task.kind, senior_id=task.senior_id, senior_name=senior.user.name if senior else "",
         address=senior.address if senior else None, window_start=task.window_start, window_end=task.window_end,
         status=task.status, volunteer_id=task.volunteer_id, volunteer_name=volunteer.name if volunteer else None,
-        what=_what(session, task), escalation_id=task.escalation_id, seen_well=task.seen_well, note=task.note,
+        what=_what(session, task, lang), escalation_id=task.escalation_id, seen_well=task.seen_well, note=task.note,
         completed_at=task.completed_at, overdue=overdue)
 
 
-def staff_tasks(session: Session, staff: User, scope: str, now: datetime) -> list[StaffTaskOut]:
+def staff_tasks(session: Session, staff: User, scope: str, now: datetime, lang: Lang) -> list[StaffTaskOut]:
     """`todo`: open and assigned tasks of any day. `today`: every task whose window touches today's Singapore day."""
     query = select(Task).where(Task.centre_id == staff.centre_id)
     if scope == "todo":
@@ -75,7 +76,7 @@ def staff_tasks(session: Session, staff: User, scope: str, now: datetime) -> lis
     if scope == "today":
         today = sgt_day(now)
         tasks = [t for t in tasks if sgt_day(t.window_start) <= today <= sgt_day(t.window_end)]
-    return [staff_task_out(session, t, now) for t in tasks]
+    return [staff_task_out(session, t, now, lang) for t in tasks]
 
 
 def escalation_detail(session: Session, staff: User, escalation_id: int) -> EscalationDetailOut:

@@ -69,3 +69,49 @@ def test_no_sentence_is_written_outside_the_catalogue():
                 if body is not None and _is_sentence(body):
                     found.append(f"{rel}:{node.lineno} send_message")
     assert found == []
+
+
+_WORDS = re.compile(r"[A-Za-z]+ [A-Za-z]+")
+_LOGGERS = {"log", "logger", "logging"}
+MARKER = "# i18n-ok"  # on a line whose words no person reads (an SQL fragment, a machine value), with the reason
+
+
+def _as_written(node: ast.AST) -> str:
+    """A string literal as it reads, with each f-string placeholder standing in as one word."""
+    if isinstance(node, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) else "x" for v in node.values)
+    return node.value
+
+
+def _exempt_nodes(tree: ast.AST) -> set[int]:
+    """Strings that are not words for a reader: catalogue calls, docstrings, log lines, audit records, and the
+    pieces of an f-string (the f-string itself is checked whole)."""
+    exempt: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            exempt |= {id(n) for v in node.values for n in ast.walk(v)}
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            exempt.add(id(node.value))  # a docstring
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+            owner = func.value.id if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) else ""
+            if name in ("text", "record_audit") or owner in _LOGGERS:
+                exempt |= {id(n) for n in ast.walk(node) if n is not node}
+    return exempt
+
+
+def test_no_reader_facing_words_are_built_outside_the_catalogue():
+    found = []
+    for folder in ("services", "api"):
+        for path in sorted((APP / folder).rglob("*.py")):
+            source = path.read_text()
+            lines = source.splitlines()
+            tree = ast.parse(source, str(path))
+            exempt = _exempt_nodes(tree)
+            for node in ast.walk(tree):
+                if id(node) in exempt or not _is_sentence(node) or MARKER in lines[node.lineno - 1]:
+                    continue
+                if _WORDS.search(_as_written(node)):
+                    found.append(f"{folder}/{path.name}:{node.lineno} {_as_written(node)!r}")
+    assert found == []

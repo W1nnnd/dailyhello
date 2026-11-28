@@ -6,14 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
-from app.i18n import Text, text
-from app.models import (AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemCategory, ItemRequest, MealOrder,
+from app.i18n import Lang, Text, render, text
+from app.models import (AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
                         Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, SeniorDetailOut, SeniorListOut,
                          SeniorOut, UpdateSeniorIn)
 from app.security.access import get_senior_for_staff
 from app.security.passwords import hash_password
 from app.security.lockout import register_success
+from app.services.donations import category_label
 
 
 def senior_out(senior: Senior) -> SeniorOut:
@@ -150,12 +151,7 @@ def _name(session: Session, user_id: int | None) -> str | None:
     return user.name if user else None
 
 
-def _category(session: Session, code: str) -> str:
-    category = session.get(ItemCategory, code)
-    return category.name if category else code
-
-
-def _subject(session: Session, entry: AuditEntry) -> str | None:
+def _subject(session: Session, entry: AuditEntry, lang: Lang) -> str | None:
     """Whom or what an entry is about, in words staff read: a person's name, goods and their count, the centre."""
     try:
         key = int(entry.entity_id)
@@ -175,25 +171,27 @@ def _subject(session: Session, entry: AuditEntry) -> str | None:
         request = session.get(ItemRequest, key)
         if request is None:
             return None
-        return f"{_category(session, request.category)} × {request.qty} for {_name(session, request.senior_id)}"
+        return render(text("subject.item_request", category=category_label(session, request.category, lang),
+                           qty=request.qty, name=_name(session, request.senior_id)), lang)
     if kind == "pledge":
         pledge = session.get(Pledge, key)
         if pledge is None:
             return None
-        return f"{_category(session, pledge.category)} × {pledge.qty} from {_name(session, pledge.donor_id)}"
+        return render(text("subject.pledge", category=category_label(session, pledge.category, lang), qty=pledge.qty,
+                           name=_name(session, pledge.donor_id)), lang)
     if kind == "stock_lot":
         lot = session.get(StockLot, key)
-        return _category(session, lot.category) if lot else None
+        return category_label(session, lot.category, lang) if lot else None
     if kind == "centre":
         centre = session.get(Centre, key)
         return centre.name if centre else None
     return None
 
 
-def list_audit(session: Session, staff: User, limit: int) -> list[AuditOut]:
+def list_audit(session: Session, staff: User, limit: int, lang: Lang) -> list[AuditOut]:
     """This centre's entries, newest first. Every name looked up here belongs to a record of the same centre."""
     entries = session.scalars(select(AuditEntry).where(AuditEntry.centre_id == staff.centre_id)
                               .order_by(AuditEntry.id.desc()).limit(limit))
     return [AuditOut(id=e.id, actor_id=e.actor_id, actor_name=_name(session, e.actor_id), action=e.action,
-                     entity_type=e.entity_type, entity_id=e.entity_id, subject=_subject(session, e), detail=e.detail,
-                     at=e.at) for e in entries]
+                     entity_type=e.entity_type, entity_id=e.entity_id, subject=_subject(session, e, lang),
+                     detail=e.detail, at=e.at) for e in entries]

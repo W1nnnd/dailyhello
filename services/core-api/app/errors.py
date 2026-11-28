@@ -80,8 +80,11 @@ def _validation_message(error: dict, lang: Lang) -> str:
     key = f"validation.type.{kind}"
     if key not in CATALOGUE:
         return english
+    params = {k: v for k, v in ctx.items() if isinstance(v, (str, int, float))}
+    if kind == "literal_error" and lang == "zh" and isinstance(params.get("expected"), str):
+        params["expected"] = params["expected"].replace(" or ", " 或 ")  # pydantic joins the choices in English
     try:
-        return render(Text(key, {k: v for k, v in ctx.items() if isinstance(v, (str, int, float))}), lang)
+        return render(Text(key, params), lang)
     except KeyError:  # a phrase that names something this error does not carry
         return english
 

@@ -1,15 +1,16 @@
 """Every account has a language, and every sentence the server writes is in its reader's language: an error follows
 the request's Accept-Language, a message follows the recipient's own language at the moment it is sent."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 
-from app.models import AuditEntry, Message, Task, User
+from app.i18n import CATALOGUE
+from app.models import AuditEntry, ItemCategory, MealOrder, Message, StockLot, Task, User
 from app.seed.demo import build_demo
 from app.services.checkins import run_tick
-from tests.factories import (TEST_PASSWORD, link, make_centre, make_family, make_senior, make_staff, make_volunteer,
-                             messages, open_escalation, scene)
+from tests.factories import (TEST_PASSWORD, link, make_centre, make_donor, make_family, make_senior, make_staff,
+                             make_volunteer, messages, open_escalation, scene)
 
 ZH = {"Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"}
 NOTICE = "DailyHello: Mdm Tan has not checked in today. Please reply in the app once you have reached them."
@@ -197,12 +198,21 @@ def test_validation_error_in_chinese_says_what_is_wrong(client, db):
                                                             "centre_id": 1}, headers=ZH).json()["detail"]
     assert missing[0]["type"] == "missing" and missing[0]["msg"] == "此项必填"
     phone = client.post("/api/auth/senior-login", json={"phone": "123", "pin": "123456"}, headers=ZH)
-    assert phone.json()["detail"][0]["msg"] == "手机号码须为 +65 加 8 位数字"
+    assert phone.json()["detail"][0]["msg"] == "手机号码必须是 +65 加 8 位数字"
     centre = make_centre(db)
     _, staff_h = make_staff(db, centre)
     senior, _ = make_senior(db, centre)
     language = client.patch("/api/auth/me", json={"language": "fr"}, headers=staff_h | ZH).json()["detail"]
-    assert language[0]["type"] == "literal_error" and "'en'" in language[0]["msg"] and "选择" in language[0]["msg"]
+    assert language[0]["type"] == "literal_error"
+    assert language[0]["msg"] == "请选择以下其中一项：'en' 或 'zh'"
+    blank = client.post("/api/auth/register-donor", json={"name": "   ", "email": "dora@example.com",
+                                                          "password": "longenough", "centre_id": 1}, headers=ZH)
+    assert blank.json()["detail"][0]["msg"] == "请填写姓名"
+    window = client.post("/api/seniors", json={"name": "Mdm Lee", "phone": "+6591234567", "pin": "135790",
+                                               "address": "Blk 1 Bedok #02-03", "x": 38000.5, "y": 33000.25,
+                                               "consent": True, "checkin_start": "10:00", "checkin_end": "07:00"},
+                         headers=staff_h | ZH)
+    assert window.json()["detail"][0]["msg"] == "报平安时段的结束时间必须晚于开始时间"
     null = client.patch(f"/api/seniors/{senior.user_id}", json={"checkin_start": None}, headers=staff_h | ZH)
     assert null.json()["detail"][0]["msg"] == "checkin_start 不能为空"
     # A kind of mistake the catalogue has no phrase for keeps pydantic's English.
@@ -235,3 +245,62 @@ def test_donor_and_staff_made_accounts_may_read_chinese(client, db):
     assert client.post("/api/users", json={"role": "family", "name": "Fen", "email": "fen@example.com",
                                            "password": "long-enough-1", "language": "fr"},
                        headers=staff_h).status_code == 422
+
+
+def test_task_and_activity_wording_follows_accept_language(client, db, clock):
+    centre = make_centre(db)
+    _, staff_h = make_staff(db, centre)
+    _, donor_h = make_donor(db, centre)
+    vol, vol_h = make_volunteer(db, centre)
+    senior, senior_h = make_senior(db, centre, name="Mdm Tan")
+    pledge = client.post("/api/pledges", json={"category": "rice", "qty": 3, "expiry_date": "2027-06-01",
+                                               "condition": "new", "drop_off_date": "2026-12-01"}, headers=donor_h)
+    receive = client.post(f"/api/pledges/{pledge.json()['id']}/receive", json={"qty": 3}, headers=staff_h)
+    assert receive.status_code == 200
+    lot = db.scalars(select(StockLot)).one()
+    assert client.post(f"/api/lots/{lot.id}/write-off", json={"qty": 1, "reason": "Torn bag"},
+                       headers=staff_h).status_code == 200
+    assert client.post("/api/me/item-requests", json={"category": "rice", "qty": 1, "delivery": "deliver"},
+                       headers=senior_h).status_code == 201
+    goods = db.scalars(select(Task).where(Task.kind == "goods")).one()
+    order = MealOrder(senior_id=senior.user_id, day=date(2026, 12, 1), meal="lunch", centre_id="c1",
+                      centre_name="Alpha Hawker Centre", stall_name="Ah Lim Stall", dish_id="d-porridge",
+                      dish_name="Fish porridge", price_cents=450, tags=["soft"], status="placed",
+                      created_at=clock.now())
+    db.add(order)
+    db.flush()
+    goods.status, goods.volunteer_id = "assigned", vol.id
+    db.add_all([
+        Task(centre_id=centre.id, kind="visit", senior_id=senior.user_id, status="assigned", volunteer_id=vol.id),
+        Task(centre_id=centre.id, kind="meal", senior_id=senior.user_id, meal_order_id=order.id, status="assigned",
+             volunteer_id=vol.id),
+        Task(centre_id=centre.id, kind="goods", senior_id=senior.user_id, status="open"),
+        Task(centre_id=centre.id, kind="meal", senior_id=senior.user_id, status="open"),
+    ])
+    db.commit()
+
+    def views(extra):
+        staff = sorted(t["what"] for t in client.get("/api/tasks", headers=staff_h | extra).json())
+        mine = {t["kind"]: t for t in client.get("/api/me/tasks", headers=vol_h | extra).json()}
+        audit = {e["entity_type"]: e["subject"] for e in client.get("/api/audit", headers=staff_h | extra).json()
+                 if e["entity_type"] in ("item_request", "pledge", "stock_lot")}
+        return staff, (mine["meal"]["meal"], mine["goods"]["items"]), audit
+
+    assert views({}) == (
+        sorted(["Home visit", "Rice (5 kg bag) × 1", "Fish porridge from Ah Lim Stall, Alpha Hawker Centre",
+                "Goods delivery", "Meal delivery"]),
+        ("Fish porridge from Ah Lim Stall, Alpha Hawker Centre", ["Rice (5 kg bag) × 1"]),
+        {"item_request": "Rice (5 kg bag) × 1 for Mdm Tan", "pledge": "Rice (5 kg bag) × 3 from Dan Donor",
+         "stock_lot": "Rice (5 kg bag)"})
+    assert views({"Accept-Language": "zh"}) == (
+        sorted(["上门探访", "白米（5 公斤） × 1", "Ah Lim Stall的Fish porridge，Alpha Hawker Centre", "物资派送", "送餐"]),
+        ("Ah Lim Stall的Fish porridge，Alpha Hawker Centre", ["白米（5 公斤） × 1"]),
+        {"item_request": "白米（5 公斤） × 1，给 Mdm Tan", "pledge": "白米（5 公斤） × 3，来自 Dan Donor",
+         "stock_lot": "白米（5 公斤）"})
+
+
+def test_category_names_in_english_match_the_database(db):
+    rows = db.scalars(select(ItemCategory)).all()
+    assert rows
+    for row in rows:
+        assert CATALOGUE[f"category.{row.code}"]["en"] == row.name, row.code
