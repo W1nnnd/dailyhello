@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { AbsenceOut, CheckinOut, MealKind, MealOptionsOut, Mood, SeniorGoodsOut, SeniorMealOut, SeniorTodayOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { Key, localName, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate, sgtLocalToIso } from "../../utils/time";
 import { absencesPath, todayOn } from "../awayDates";
 import { AWAY_DONE_ID, awayCardId, AwayStatus } from "./AwayStatus";
@@ -40,24 +41,28 @@ async function loadCutoffs(clock: CentreClock | null): Promise<Cutoffs> {
   return { lunch: entries[0], dinner: entries[1] };
 }
 
-function between(start: string | null, end: string | null): string {
-  return start && end ? `between ${formatSgtTime(start)} and ${formatSgtTime(end)}` : "today";
-}
-
-const MEAL_STATE: Record<string, [string, string]> = {
-  placed: ["Ordered", "state-waiting"],
-  delivered: ["Delivered", "state-ok"],
-  failed: ["Not delivered", "state-centre"],
+const MEAL_STATE: Record<string, [Key, string]> = {
+  placed: ["senior.home.state_placed", "state-waiting"],
+  delivered: ["senior.home.state_delivered", "state-ok"],
+  failed: ["senior.home.state_failed", "state-centre"],
 };
 
-/** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". */
-function goodsLine(g: SeniorGoodsOut): string {
+type I18n = ReturnType<typeof useI18n>;
+
+/** What the senior's last action on the day did, in words under Today (kept as data so a switch of language rewrites it). */
+type TodayNote = { kind: "ordered"; meal: MealKind; dish: string } | { kind: "cancelled"; meal: MealKind };
+
+/** "Cooking oil (2 L) is ready to collect at the centre"; "A volunteer will bring Rice (5 kg bag)". The category's name
+ *  arrives in the reader's language. */
+function goodsLine(g: SeniorGoodsOut, { t, tn }: I18n): string {
   const what = g.qty === 1 ? g.category_name : `${g.category_name} × ${g.qty}`;
-  if (g.delivery === "collect") return `${what} ${g.qty === 1 ? "is" : "are"} ready to collect at the centre`;
-  return `A volunteer will bring ${what}`;
+  if (g.delivery === "collect") return tn("senior.home.goods_collect", g.qty, { what });
+  return t("senior.home.goods_bring", { what });
 }
 
 export default function SeniorHome() {
+  const i18n = useI18n();
+  const { t, lang } = i18n;
   const { user } = useAuth();
   const location = useLocation();
   const clock = useCentreClock();
@@ -67,11 +72,16 @@ export default function SeniorHome() {
   const [removed, setRemoved] = useState(false);
   // Where the focus goes once the page has drawn: the period just saved on the away step, the line saying a meal
   // was just ordered, or the card or line that an action here has just changed.
-  const arrived = location.state as { awaySaved?: number; mealOrdered?: { meal: MealKind; dish: string } } | null;
+  const arrived = location.state as {
+    awaySaved?: number;
+    mealOrdered?: { meal: MealKind; dish: string; dishZh?: string | null };
+  } | null;
   const saved = arrived?.awaySaved;
   // What the senior's last action on the day did, in words under Today: stays until the next action.
-  const [todayNote, setTodayNote] = useState<string | null>(
-    arrived?.mealOrdered ? `${MEAL_WORD[arrived.mealOrdered.meal].title} ordered: ${arrived.mealOrdered.dish}` : null,
+  const [todayNote, setTodayNote] = useState<TodayNote | null>(
+    arrived?.mealOrdered
+      ? { kind: "ordered", meal: arrived.mealOrdered.meal, dish: localName(lang, arrived.mealOrdered.dish, arrived.mealOrdered.dishZh) }
+      : null,
   );
   const [focusTo, setFocusTo] = useState<string | null>(
     saved ? awayCardId(saved) : arrived?.mealOrdered ? TODAY_NOTE_ID : null,
@@ -81,7 +91,7 @@ export default function SeniorHome() {
   const [sending, setSending] = useState<Mood | null>(null);
   const [checkinFailed, setCheckinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<number | null>(null);
-  const [cancelError, setCancelError] = useState<{ id: number; text: string } | null>(null);
+  const [cancelError, setCancelError] = useState<{ id: number; late: boolean } | null>(null);
 
   const loadDay = useCallback(async () => {
     setDay(await apiFetch<SeniorTodayOut>("/api/me/today"));
@@ -141,14 +151,10 @@ export default function SeniorHome() {
     try {
       await postJson(`/api/meals/${order.id}/cancel`, {});
       await loadDay();
-      setTodayNote(`Your ${MEAL_WORD[order.meal].lower} order is cancelled`);
+      setTodayNote({ kind: "cancelled", meal: order.meal });
       setFocusTo(TODAY_NOTE_ID); // the row and its button are gone
     } catch (err) {
-      const text =
-        err instanceof ApiError && err.error === "order_closed"
-          ? "It is too late to cancel this order"
-          : "We could not cancel this order. Please try again";
-      setCancelError({ id: order.id, text });
+      setCancelError({ id: order.id, late: err instanceof ApiError && err.error === "order_closed" });
     } finally {
       setCancelling(null);
     }
@@ -160,14 +166,14 @@ export default function SeniorHome() {
     return (
       <SeniorPage>
         <header className="senior-head">
-          <h1 className="hello">Hello, {name}</h1>
+          <h1 className="hello">{t("senior.greeting.hello", { name })}</h1>
         </header>
         <div className="senior-stack">
           <p className="alert" role="alert">
-            We cannot load your day right now. Please try again in a minute
+            {t("senior.home.load_failed")}
           </p>
           <button type="button" className="btn btn-secondary btn-block" onClick={loadAll}>
-            Try again
+            {t("common.try_again")}
           </button>
         </div>
       </SeniorPage>
@@ -178,13 +184,13 @@ export default function SeniorHome() {
     return (
       <SeniorPage>
         <p className="loading" role="status">
-          Loading your day…
+          {t("senior.home.loading")}
         </p>
       </SeniorPage>
     );
   }
 
-  const greeting = `${greetingFor(clock)}, ${name}`;
+  const greeting = greetingFor(clock, name, t);
   const today = todayOn(clock);
   const awayToday = absences.some((a) => a.in_progress);
   // While a removal or "I am back" is being asked about, its "Yes" is the screen's one primary button.
@@ -204,10 +210,10 @@ export default function SeniorHome() {
   // "I will be away" is not an answer to the question above it: it sits apart, a block down, under its own lead-in,
   // with the periods still to come. It stays while the senior is away, so a later trip can be added.
   const awayOffer = (
-    <section className="away-offer" aria-label="Away dates">
-      <p className="away-lead">Going away for a day or more?</p>
+    <section className="away-offer" aria-label={t("common.away.title")}>
+      <p className="away-lead">{t("senior.home.away_lead")}</p>
       <Link to="/senior/away" className="btn btn-secondary btn-block">
-        I will be away
+        {t("senior.away.title")}
       </Link>
       {awayCards(false)}
     </section>
@@ -219,13 +225,13 @@ export default function SeniorHome() {
         <header className="senior-head">
           <h1 className="hello">{greeting}</h1>
           <p id="checkin-question" className="sub">
-            How are you today?
+            {t("senior.home.question")}
           </p>
         </header>
         <div className="senior-stack" role="group" aria-labelledby="checkin-question">
           {checkinFailed && (
             <p className="alert" role="alert">
-              We could not check you in. Please try again
+              {t("senior.home.checkin_failed")}
             </p>
           )}
           <button
@@ -234,7 +240,7 @@ export default function SeniorHome() {
             disabled={sending !== null}
             onClick={() => checkIn("good")}
           >
-            {sending === "good" ? "Checking you in…" : "I'm OK"}
+            {t(sending === "good" ? "senior.home.checking_in" : "senior.home.im_ok")}
           </button>
           <button
             type="button"
@@ -242,7 +248,7 @@ export default function SeniorHome() {
             disabled={sending !== null}
             onClick={() => checkIn("not_good")}
           >
-            {sending === "not_good" ? "Checking you in…" : "I don't feel well"}
+            {t(sending === "not_good" ? "senior.home.checking_in" : "senior.home.not_well")}
           </button>
         </div>
         {awayOffer}
@@ -271,14 +277,13 @@ export default function SeniorHome() {
           </span>
           <div className="checked-in-text">
             <p className="checked-in-title">
-              {/* a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
-              You checked in at{"\u00A0"}
-              {formatSgtTime(day.checked_in_at)}
+              {/* the English has a no-break space: "at 08:03" wraps as one, so the time never sits alone on a line */}
+              {t("senior.home.checked_in_at", { time: formatSgtTime(day.checked_in_at) })}
             </p>
             {day.mood === "not_good" && (
               <>
-                <p>We have told the centre. Someone will call you today</p>
-                <p>If you need help now, call 995</p>
+                <p>{t("senior.home.told_centre")}</p>
+                <p>{t("senior.home.call_995")}</p>
               </>
             )}
           </div>
@@ -289,34 +294,38 @@ export default function SeniorHome() {
       <div className="senior-stack">
         {nextMeal ? (
           <Link to={`/senior/meal?meal=${nextMeal}`} className={`btn ${primary} btn-block`}>
-            Order {MEAL_WORD[nextMeal].lower}
+            {t("senior.order_meal", { meal: t(MEAL_WORD[nextMeal].lower) })}
           </Link>
         ) : (
           <p className="senior-note">
             <IconClock />
-            {anyOpen ? "Your meals for today are ordered" : "Meal orders are closed for today"}
+            {t(anyOpen ? "senior.home.meals_ordered" : "senior.home.orders_closed")}
           </p>
         )}
         <Link to="/senior/items" className="btn btn-secondary btn-block">
-          Ask for items
+          {t("senior.items.title")}
         </Link>
       </div>
       {awayOffer}
 
       <section className="today" aria-labelledby="today-title">
-        <h2 id="today-title">Today</h2>
+        <h2 id="today-title">{t("senior.home.today")}</h2>
         {todayNote && (
           <p id={TODAY_NOTE_ID} className="done-line" role="status" tabIndex={-1}>
             <IconCheck />
-            {todayNote}
+            {todayNote.kind === "ordered"
+              ? t("senior.home.ordered_note", { meal: t(MEAL_WORD[todayNote.meal].title), dish: todayNote.dish })
+              : t("senior.home.cancelled_note", { meal: t(MEAL_WORD[todayNote.meal].lower) })}
           </p>
         )}
         {nothingPlanned ? (
-          <p className="empty">Nothing is planned for today</p>
+          <p className="empty">{t("senior.home.nothing_planned")}</p>
         ) : (
           <ul className="today-list">
             {day.meals.map((m) => {
-              const [label, tint] = MEAL_STATE[m.status] ?? [m.status, "state-away"];
+              const [label, tint] = MEAL_STATE[m.status] ?? [null, "state-away"];
+              const dish = localName(lang, m.dish_name, m.dish_name_zh);
+              const meal = t(MEAL_WORD[m.meal].title);
               const canCancel = m.status === "placed" && isOpen(m.meal);
               return (
                 <li key={`meal-${m.id}`} className="today-row">
@@ -325,12 +334,19 @@ export default function SeniorHome() {
                   </span>
                   <div className="today-body">
                     <p>
-                      {MEAL_WORD[m.meal].title}: {m.dish_name}, {between(m.window_start, m.window_end)}
+                      {m.window_start && m.window_end
+                        ? t("senior.home.meal_window", {
+                            meal,
+                            dish,
+                            start: formatSgtTime(m.window_start),
+                            end: formatSgtTime(m.window_end),
+                          })
+                        : t("senior.home.meal_today", { meal, dish })}
                     </p>
-                    <span className={`badge ${tint}`}>{label}</span>
+                    <span className={`badge ${tint}`}>{label ? t(label) : m.status}</span>
                     {cancelError?.id === m.id && (
                       <p className="alert" role="alert">
-                        {cancelError.text}
+                        {t(cancelError.late ? "senior.home.cancel_late" : "senior.home.cancel_failed")}
                       </p>
                     )}
                   </div>
@@ -341,7 +357,7 @@ export default function SeniorHome() {
                       disabled={cancelling === m.id}
                       onClick={() => cancel(m)}
                     >
-                      {cancelling === m.id ? "Cancelling…" : "Cancel order"}
+                      {t(cancelling === m.id ? "senior.home.cancelling" : "senior.home.cancel")}
                     </button>
                   )}
                 </li>
@@ -354,7 +370,13 @@ export default function SeniorHome() {
                 </span>
                 <div className="today-body">
                   <p>
-                    {v.volunteer_first_name} will visit {between(v.window_start, v.window_end)}
+                    {v.window_start && v.window_end
+                      ? t("senior.home.visit_window", {
+                          name: v.volunteer_first_name,
+                          start: formatSgtTime(v.window_start),
+                          end: formatSgtTime(v.window_end),
+                        })
+                      : t("senior.home.visit_today", { name: v.volunteer_first_name })}
                   </p>
                 </div>
               </li>
@@ -365,9 +387,7 @@ export default function SeniorHome() {
                   <IconBox />
                 </span>
                 <div className="today-body">
-                  <p>
-                    {goodsLine(g)}
-                  </p>
+                  <p>{goodsLine(g, i18n)}</p>
                 </div>
               </li>
             ))}

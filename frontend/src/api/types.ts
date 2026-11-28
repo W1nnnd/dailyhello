@@ -89,7 +89,9 @@ export interface SeniorMealOut {
   id: number;
   meal: MealKind;
   dish_name: string;
+  dish_name_zh?: string | null; // null: an order made before names were translated
   stall_name: string;
+  stall_name_zh?: string | null;
   window_start: string;
   window_end: string;
   status: string; // placed, delivered, failed (cancelled orders are left out)
@@ -146,6 +148,7 @@ export type DietWarning = "has_beef" | "has_pork" | "not_soft" | "not_less_oil_s
 export interface DishOut {
   id: string;
   name: string;
+  name_zh?: string | null;
   price_cents: number;
   tags: DishTag[];
   diet_warnings: DietWarning[]; // in a fixed order; empty when nothing clashes
@@ -154,6 +157,7 @@ export interface DishOut {
 export interface StallOut {
   id: string;
   name: string;
+  name_zh?: string | null;
   dishes: DishOut[];
 }
 
@@ -169,8 +173,10 @@ export interface MealOrderOut {
   centre_id: string;
   centre_name: string;
   stall_name: string;
+  stall_name_zh?: string | null;
   dish_id: string;
   dish_name: string;
+  dish_name_zh?: string | null;
   price_cents: number;
   tags: DishTag[];
   status: "placed" | "cancelled" | "delivered" | "failed";

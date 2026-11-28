@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut } from "../../api/types";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 import { CHECKED_IN_DAY, renderAt, signedInAsSenior } from "../../test/senior";
 
@@ -164,4 +165,67 @@ test("the reasons' lead-in is balanced, so no word is left alone on its line", a
   signedInAsSenior("08:30");
   renderAt("/senior/away");
   expect(await main().findByText("Why? You can leave this out")).toHaveClass("away-why");
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+const NAMES = ["Tan Ah Mei"];
+
+test("the away step in Chinese has no English left, and the reason chosen is sent in Chinese", async () => {
+  let rows: AbsenceOut[] = [];
+  const fetchMock = signedInAsSenior("08:30", {
+    "GET /api/me/today": CHECKED_IN_DAY,
+    "GET /api/seniors/114/absences": () => rows,
+    "POST /api/seniors/114/absences": () => {
+      rows = [{ ...SAVED, reason: "外出旅行" }];
+      return reply(201, rows[0]);
+    },
+  });
+  const { container } = renderAt("/senior/away", ZH);
+  expect(await main().findByRole("heading", { name: "您什么时候外出？" })).toBeInTheDocument();
+  expect(main().getByRole("heading", { level: 1, name: "我要外出" })).toBeInTheDocument();
+  expect(main().getByText("这些日子不会请您报平安")).toBeInTheDocument();
+  expect(main().getByLabelText("外出第一天")).toHaveValue("2026-12-01");
+  const reasons = within(main().getByRole("group", { name: /原因/ })).getAllByRole("button");
+  expect(reasons.map((b) => b.textContent)).toEqual(["住院", "外出旅行", "与家属同住", "其他原因"]);
+  expect(main().getByRole("button", { name: "返回" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  setDate(main().getByLabelText("外出最后一天"), "2026-12-03");
+  await userEvent.click(main().getByRole("button", { name: "外出旅行" }));
+  await userEvent.click(main().getByRole("button", { name: "保存外出日期" }));
+  expect(await screen.findByRole("region", { name: /您已标记为外出/ })).toBeInTheDocument();
+  expect(requestsTo(fetchMock, "POST /api/seniors/114/absences")).toEqual([
+    { start_day: "2026-12-01", end_day: "2026-12-03", reason: "外出旅行" },
+  ]);
+});
+
+test.each([
+  ["bad_range", 422, "外出最后一天", "最后一天不能早于第一天"],
+  ["too_long", 422, "外出最后一天", "请选择 60 天以内"],
+  ["start_in_past", 422, "外出第一天", "第一天不能是过去的日子"],
+  ["overlaps", 409, "外出最后一天", "这些日子里有几天您已标记为外出"],
+  ["case_open", 409, "外出第一天", "请先报平安，然后再添加外出日期"],
+])("the server's %s is said in Chinese beside its field, with no English left", async (code, status, field, words) => {
+  signedInAsSenior("08:30", { "POST /api/seniors/114/absences": reply(status, { error: code, message: "refused" }) });
+  const { container } = renderAt("/senior/away", ZH);
+  setDate(await main().findByLabelText("外出最后一天"), "2026-12-03");
+  await userEvent.click(main().getByRole("button", { name: "保存外出日期" }));
+  await waitFor(() => expect(main().getByLabelText(field)).toHaveAccessibleDescription(words));
+  expectNoEnglish(container, NAMES);
+});
+
+test("a cleared day, and a save that fails, are said in Chinese", async () => {
+  signedInAsSenior("08:30", { "POST /api/seniors/114/absences": reply(500, { error: "server_error", message: "boom" }) });
+  const { container } = renderAt("/senior/away", ZH);
+  setDate(await main().findByLabelText("外出最后一天"), "");
+  await userEvent.click(main().getByRole("button", { name: "保存外出日期" }));
+  expect(main().getByLabelText("外出最后一天")).toHaveAccessibleDescription("请选择您外出的最后一天");
+  expectNoEnglish(container, NAMES);
+
+  setDate(main().getByLabelText("外出最后一天"), "2026-12-03");
+  await userEvent.click(main().getByRole("button", { name: "保存外出日期" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("没能保存您的外出日期。请再试一次");
+  expectNoEnglish(container, NAMES);
 });

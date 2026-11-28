@@ -5,21 +5,32 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../api/client";
 import type { AbsenceIn, AbsenceOut } from "../api/types";
+import { Key, useI18n } from "../i18n";
 import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, periodWords, withFirstDay } from "../pages/awayDates";
 import { errorText } from "./ErrorMessage";
 import { IconAway } from "./icons";
 
-/** "30 Nov to 3 Dec" with each date kept whole: a line may break around "to", never inside "30 Nov". */
+/** "30 Nov to 3 Dec" (in Chinese "11月30日至12月3日") with each date kept whole: a line may break around the "to",
+ *  never inside "30 Nov". */
 export function DaysWords({ text }: { text: string }) {
-  const parts = text.split(" to ");
+  const parts = text.split(/( to |至)/); // the odd ones are the joiners
   return (
     <>
       {parts.map((p, i) => (
-        <span key={i}>
-          {i > 0 && " to "}
-          <span className="nobreak">{p}</span>
-        </span>
+        <span key={i}>{i % 2 === 1 ? p : <span className="nobreak">{p}</span>}</span>
       ))}
+    </>
+  );
+}
+
+/** A sentence with `{days}` in it, the days set in `DaysWords`: "You are marked away until {days}". */
+export function DaysSentence({ template, days }: { template: string; days: string }) {
+  const [before, after] = template.split("{days}");
+  return (
+    <>
+      {before}
+      <DaysWords text={days} />
+      {after}
     </>
   );
 }
@@ -60,6 +71,7 @@ export function AwayList({
   onChanged: () => Promise<void>;
   quiet?: boolean; // another action on the screen is the one primary: "Yes" takes the secondary style
 }) {
+  const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ id: number; text: string } | null>(null);
   const [refocus, setRefocus] = useState<number | null>(null);
@@ -73,8 +85,8 @@ export function AwayList({
   if (absences.length === 0) {
     return (
       <div className="away-empty">
-        <p className="away-empty-title">No away dates</p>
-        <p className="card-text">While they are away, they are not asked to check in and no one is alerted</p>
+        <p className="away-empty-title">{t("common.away.empty")}</p>
+        <p className="card-text">{t("common.away.empty_text")}</p>
       </div>
     );
   }
@@ -87,7 +99,7 @@ export function AwayList({
       await onChanged();
       onAsk(null);
     } catch (err) {
-      setError({ id: a.id, text: `We could not change these away dates. ${errorText(err)}` });
+      setError({ id: a.id, text: t("common.away.change_failed", { error: errorText(err, t) }) });
     } finally {
       setBusy(false);
     }
@@ -98,20 +110,20 @@ export function AwayList({
       {absences.map((a) => {
         const ending = a.in_progress;
         const endsToday = a.in_progress && a.end_day === today;
-        const word = ending ? "End today" : "Remove";
+        const word = t(ending ? "common.away.end_today" : "common.away.remove");
         return (
           <li key={a.id} className="away-row">
             <div className="away-row-main">
               <div className="away-row-text">
                 <span className="away-days">
-                  <DaysWords text={periodWords(a, today)} />
+                  <DaysWords text={periodWords(a, today, lang)} />
                 </span>
                 {a.reason && <span className="away-reason">{a.reason}</span>}
               </div>
               {a.in_progress && (
                 <span className="badge state-away away-now">
                   <IconAway />
-                  {endsToday ? "Away, ends today" : "Away now"}
+                  {t(endsToday ? "common.away.ends_today" : "common.away.now")}
                 </span>
               )}
               {!endsToday && asking !== a.id && (
@@ -119,7 +131,7 @@ export function AwayList({
                   id={`away-action-${a.id}`}
                   type="button"
                   className="btn btn-secondary btn-small away-row-action"
-                  aria-label={`${word}: ${periodWords(a, today)}`}
+                  aria-label={t(ending ? "common.away.end_today_for" : "common.away.remove_for", { period: periodWords(a, today, lang) })}
                   onClick={() => onAsk(a.id)}
                 >
                   {word}
@@ -129,7 +141,7 @@ export function AwayList({
             {asking === a.id && (
               <div className="away-row-ask">
                 <p className="away-confirm-std">
-                  {ending ? "Check-ins start again tomorrow" : "Check-ins will be asked for on these days"}
+                  {t(ending ? "common.away.resumes_tomorrow" : "common.away.will_ask")}
                 </p>
                 {error?.id === a.id && (
                   <p className="alert" role="alert">
@@ -143,7 +155,7 @@ export function AwayList({
                     disabled={busy}
                     onClick={() => change(a)}
                   >
-                    {busy ? "Saving…" : ending ? "Yes, end today" : "Yes, remove"}
+                    {busy ? t("common.saving") : t(ending ? "common.away.yes_end_today" : "common.away.yes_remove")}
                   </button>
                   <button
                     type="button"
@@ -154,7 +166,7 @@ export function AwayList({
                       setRefocus(a.id);
                     }}
                   >
-                    Keep
+                    {t("common.away.keep")}
                   </button>
                 </div>
               </div>
@@ -166,8 +178,8 @@ export function AwayList({
   );
 }
 
-const LABEL: Record<AwayField, string> = { start_day: "First day away", end_day: "Last day away" };
-const MISSING: Record<AwayField, string> = { start_day: "Choose the first day away", end_day: "Choose the last day away" };
+const LABEL: Record<AwayField, Key> = { start_day: "common.away.first_day", end_day: "common.away.last_day" };
+const MISSING: Record<AwayField, Key> = { start_day: "common.away.missing_first", end_day: "common.away.missing_last" };
 
 /** Adding a period: two dates (the first starts as today) and an optional reason. */
 export function AwayForm({
@@ -185,8 +197,9 @@ export function AwayForm({
   quiet?: boolean; // another action on the screen is the one primary: Save takes the secondary style
   refusalWords?: Record<string, string>; // a refusal said in this page's own words, by its code
 }) {
+  const { t } = useI18n();
   const [dates, setDates] = useState<Record<AwayField, string>>({ start_day: today, end_day: today });
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState<Key | "">("");
   const [errors, setErrors] = useState<Partial<Record<AwayField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -200,34 +213,34 @@ export function AwayForm({
     setFormError(null);
     const missing = (["start_day", "end_day"] as AwayField[]).filter((f) => !dates[f]);
     if (missing.length) {
-      setErrors(Object.fromEntries(missing.map((f) => [f, MISSING[f]])));
+      setErrors(Object.fromEntries(missing.map((f) => [f, t(MISSING[f])])));
       return focus(missing[0]);
     }
     setErrors({});
     setSaving(true);
     try {
-      const body: AbsenceIn = { ...dates, reason: reason || null };
+      const body: AbsenceIn = { ...dates, reason: reason ? t(reason) : null };
       onSaved(await postJson<AbsenceOut>(absencesPath(seniorId), body));
     } catch (err) {
-      const refusal = awayRefusal(err, refusalWords);
+      const refusal = awayRefusal(err);
       if (refusal) {
-        setErrors({ [refusal[0]]: refusal[1] });
-        focus(refusal[0]);
+        setErrors({ [refusal.field]: refusalWords[refusal.code] ?? t(refusal.key) });
+        focus(refusal.field);
       } else {
-        setFormError(`We could not save these away dates. ${errorText(err)}`);
+        setFormError(t("common.away.save_failed", { error: errorText(err, t) }));
       }
       setSaving(false);
     }
   }
 
   return (
-    <form ref={formRef} className="away-form-std" onSubmit={submit} noValidate aria-label="Add away dates">
+    <form ref={formRef} className="away-form-std" onSubmit={submit} noValidate aria-label={t("common.away.add")}>
       <div className="away-dates">
         {(["start_day", "end_day"] as AwayField[]).map((field) => {
           const id = `away-${seniorId}-${field}`;
           return (
             <div key={field} className="field">
-              <label htmlFor={id}>{LABEL[field]}</label>
+              <label htmlFor={id}>{t(LABEL[field])}</label>
               <input
                 id={id}
                 name={field}
@@ -252,12 +265,12 @@ export function AwayForm({
         })}
       </div>
       <div className="field">
-        <label htmlFor={`away-${seniorId}-reason`}>Reason (optional)</label>
-        <select id={`away-${seniorId}-reason`} value={reason} onChange={(e) => setReason(e.target.value)}>
-          <option value="">No reason given</option>
+        <label htmlFor={`away-${seniorId}-reason`}>{t("common.away.reason_label")}</label>
+        <select id={`away-${seniorId}-reason`} value={reason} onChange={(e) => setReason(e.target.value as Key | "")}>
+          <option value="">{t("common.away.no_reason")}</option>
           {AWAY_REASONS.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {t(r)}
             </option>
           ))}
         </select>
@@ -269,10 +282,10 @@ export function AwayForm({
       )}
       <div className="form-buttons">
         <button type="submit" className={quiet ? "btn btn-secondary" : "btn btn-primary"} disabled={saving}>
-          {saving ? "Saving…" : "Save away dates"}
+          {t(saving ? "common.saving" : "common.away.save")}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
     </form>

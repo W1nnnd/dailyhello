@@ -329,6 +329,7 @@
 }
 .confirm-when {
   font-weight: 500;
+  text-wrap: balance; /* the Chinese line is longer: a wrapped line never leaves one character alone */
 }
 
 /* Quantity and delivery on the item confirm */
@@ -529,6 +530,7 @@
   font-size: var(--font-size-senior-input);
 }
 .away-error {
+  text-wrap: balance;
   color: var(--error-ink-senior);
   font-size: var(--text-small);
   font-weight: 500;

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, CheckinOut, Mood, SeniorTodayOut } from "../../api/types";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
 import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
@@ -395,4 +396,175 @@ test("cancelling an order says so in a status line under Today, which takes the 
   expect(line).toHaveTextContent("Your lunch order is cancelled");
   expect(line).toHaveAttribute("tabindex", "-1");
   await waitFor(() => expect(line).toHaveFocus());
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+// The period's dates are spans; jsdom may put a space between them in the accessible name.
+const LATER_ZH = /^外出 12月5日\s*至\s*12月8日$/;
+const NAMES = ["Tan Ah Mei", "Ahmad"];
+// Server-written wording (a goods line's category) arrives in the reader's language: the fixtures say it in Chinese.
+const LUNCH_ORDER_ZH = { ...LUNCH_ORDER, dish_name_zh: "鱼丸汤面", stall_name_zh: "红山鱼丸面" };
+
+test("the home in Chinese has no English left: before check-in, with the two answers and the away offer", async () => {
+  signedInAsSenior("06:30", { "GET /api/me/today": EMPTY_DAY });
+  const { container } = renderAt("/senior", ZH);
+  expect(await screen.findByRole("heading", { name: "早上好，Tan Ah Mei" })).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "我很好" })).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "我不舒服" })).toBeInTheDocument();
+  expect(main().getByRole("link", { name: "我要外出" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the home in Chinese has no English left: a check-in that fails, and the day that cannot be loaded", async () => {
+  signedInAsSenior("08:30", {
+    "GET /api/me/today": EMPTY_DAY,
+    "POST /api/me/checkin": reply(500, { error: "server_error", message: "boom" }),
+  });
+  const first = renderAt("/senior", ZH);
+  await userEvent.click(await main().findByRole("button", { name: "我很好" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("没能为您报平安");
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  signedInAsSenior("08:30", { "GET /api/me/today": reply(500, { error: "server_error", message: "boom" }) });
+  const second = renderAt("/senior", ZH);
+  expect(await screen.findByRole("alert")).toHaveTextContent("现在无法加载您今天的安排");
+  expectNoEnglish(second.container, NAMES);
+});
+
+test("the home in Chinese has no English left: checked in, with a meal, a visit and goods", async () => {
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": {
+      ...CHECKED_IN,
+      meals: [LUNCH_ORDER_ZH, { ...LUNCH_ORDER_ZH, id: 8, meal: "dinner", status: "delivered" }],
+      visits: [
+        { kind: "visit", window_start: sgt("10:10"), window_end: sgt("12:10"), volunteer_first_name: "Ahmad" },
+        { kind: "visit", window_start: null, window_end: null, volunteer_first_name: "Ahmad" },
+      ],
+      goods: [
+        { category_name: "食用油（2 升）", qty: 1, status: "allocated", delivery: "collect" },
+        { category_name: "成人纸尿片（包）", qty: 2, status: "allocated", delivery: "collect" },
+        { category_name: "白米（5 公斤）", qty: 1, status: "allocated", delivery: "deliver" },
+      ],
+    },
+  });
+  const { container } = renderAt("/senior", ZH);
+  const today = within(await screen.findByRole("region", { name: "今天" }));
+  expect(today.getByText("午餐：鱼丸汤面，12:00 至 13:00 送达")).toBeInTheDocument();
+  expect(today.getByText("Ahmad 将于 10:10 至 12:10 探访")).toBeInTheDocument();
+  expect(today.getByText("Ahmad 今天会来探访")).toBeInTheDocument();
+  expect(today.getByText("食用油（2 升） 已备好，可到中心自取")).toBeInTheDocument();
+  expect(today.getByText("成人纸尿片（包） × 2 已备好，可到中心自取")).toBeInTheDocument();
+  expect(today.getByText("义工会送来 白米（5 公斤）")).toBeInTheDocument();
+  expect(screen.getByText(/您在\s*08:31\s*已报平安/)).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the home in Chinese has no English left: the unwell note, a closed day, and a cancel that is too late", async () => {
+  signedInAsSenior("16:00", {
+    "GET /api/me/today": { ...CHECKED_IN, mood: "not_good", meals: [LUNCH_ORDER_ZH] },
+  });
+  const first = renderAt("/senior", ZH);
+  expect(await screen.findByText("今天的订餐已截止")).toBeInTheDocument();
+  expect(screen.getByText("如果现在需要帮助，请拨打 995")).toBeInTheDocument();
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  signedInAsSenior("10:29", {
+    "GET /api/me/today": { ...CHECKED_IN, meals: [LUNCH_ORDER_ZH] },
+    "POST /api/meals/7/cancel": reply(409, { error: "order_closed", message: "This order can no longer be cancelled" }),
+  });
+  const second = renderAt("/senior", ZH);
+  await userEvent.click(await screen.findByRole("button", { name: "取消订单" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("已过了取消订单的时间");
+  expectNoEnglish(second.container, NAMES);
+});
+
+test("the home in Chinese has no English left: after a meal was ordered here, and after one is cancelled", async () => {
+  let meals = [LUNCH_ORDER_ZH];
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": () => ({ ...CHECKED_IN, meals }),
+    "POST /api/meals/7/cancel": () => {
+      meals = [];
+      return { ...LUNCH_ORDER, status: "cancelled" };
+    },
+  });
+  const { container } = renderAt("/senior", ZH);
+  await userEvent.click(await screen.findByRole("button", { name: "取消订单" }));
+  expect(await screen.findByText("您的午餐订单已取消")).toBeInTheDocument();
+  expect(screen.getByText("今天没有安排")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the home in Chinese has no English left: away now, away later, and each question asked first", async () => {
+  signedInAsSenior("08:30", {
+    "GET /api/me/today": EMPTY_DAY,
+    "GET /api/seniors/114/absences": [AWAY_NOW, AWAY_LATER],
+  });
+  const { container } = renderAt("/senior", ZH);
+  const now = await screen.findByRole("region", { name: /您已标记为外出/ });
+  expect(now).toHaveTextContent("12月3日");
+  expect(await screen.findByRole("region", { name: LATER_ZH })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+
+  await userEvent.click(within(now).getByRole("button", { name: "我回来了" }));
+  expect(main().getByRole("button", { name: "是，我回来了" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+  await userEvent.click(main().getByRole("button", { name: "还没有" }));
+
+  const later = screen.getByRole("region", { name: LATER_ZH });
+  await userEvent.click(within(later).getByRole("button", { name: "移除" }));
+  expect(later).toHaveTextContent("这些日子会再次请您报平安");
+  expectNoEnglish(container, NAMES);
+});
+
+test("the home in Chinese has no English left: a removal that fails, and one that is done", async () => {
+  let rows = [AWAY_LATER];
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": CHECKED_IN,
+    "GET /api/seniors/114/absences": () => rows,
+    "DELETE /api/seniors/114/absences/32": () => reply(500, { error: "server_error", message: "boom" }),
+  });
+  const first = renderAt("/senior", ZH);
+  const card = await screen.findByRole("region", { name: LATER_ZH });
+  await userEvent.click(within(card).getByRole("button", { name: "移除" }));
+  await userEvent.click(within(card).getByRole("button", { name: "是，移除" }));
+  expect(await within(card).findByRole("alert")).toHaveTextContent("没能更改您的外出日期");
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  rows = [AWAY_LATER];
+  signedInAsSenior("08:40", {
+    "GET /api/me/today": CHECKED_IN,
+    "GET /api/seniors/114/absences": () => rows,
+    "DELETE /api/seniors/114/absences/32": () => {
+      rows = [];
+      return reply(204);
+    },
+  });
+  const second = renderAt("/senior", ZH);
+  const later = await screen.findByRole("region", { name: LATER_ZH });
+  await userEvent.click(within(later).getByRole("button", { name: "移除" }));
+  await userEvent.click(within(later).getByRole("button", { name: "是，移除" }));
+  expect(await main().findByText("您的外出日期已移除")).toBeInTheDocument();
+  expectNoEnglish(second.container, NAMES);
+});
+
+test("a dish on Today shows its Chinese name in Chinese and its English name in English", async () => {
+  signedInAsSenior("08:40", { "GET /api/me/today": { ...CHECKED_IN, meals: [LUNCH_ORDER_ZH] } });
+  const zh = renderAt("/senior", ZH);
+  expect(await screen.findByText("午餐：鱼丸汤面，12:00 至 13:00 送达")).toBeInTheDocument();
+  zh.unmount();
+
+  signedInAsSenior("08:40", { "GET /api/me/today": { ...CHECKED_IN, meals: [LUNCH_ORDER_ZH] } });
+  renderAt("/senior");
+  expect(await screen.findByText("Lunch: Fishball noodle soup, between 12:00 and 13:00")).toBeInTheDocument();
+});
+
+test("a meal with no Chinese name (an order made earlier) shows its English name in Chinese", async () => {
+  signedInAsSenior("08:40", { "GET /api/me/today": { ...CHECKED_IN, meals: [{ ...LUNCH_ORDER, dish_name_zh: null }] } });
+  renderAt("/senior", ZH);
+  expect(await screen.findByText("午餐：Fishball noodle soup，12:00 至 13:00 送达")).toBeInTheDocument();
 });

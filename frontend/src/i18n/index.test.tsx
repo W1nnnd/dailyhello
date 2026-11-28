@@ -7,7 +7,7 @@ import type { UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
 import { mockApi, reply, requestsTo } from "../test/mockApi";
 import { en } from "./en";
-import { LanguageProvider, translate, useI18n } from "./index";
+import { categoryName, LanguageProvider, localName, translate, useI18n } from "./index";
 import { zh } from "./zh";
 
 const VOLUNTEER: UserOut = { id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1, language: "en" };
@@ -67,6 +67,37 @@ describe("the dictionaries", () => {
       expect(zh[key].trim(), key).not.toBe("");
       expect(zh[key], key).toMatch(/\p{Script=Han}/u);
     }
+  });
+});
+
+describe("names that come from data", () => {
+  test("localName gives the Chinese name in Chinese when there is one, and the English name otherwise", () => {
+    expect(localName("zh", "Fishball noodle soup", "鱼丸汤面")).toBe("鱼丸汤面");
+    expect(localName("en", "Fishball noodle soup", "鱼丸汤面")).toBe("Fishball noodle soup");
+    expect(localName("zh", "Fishball noodle soup", null)).toBe("Fishball noodle soup");
+    expect(localName("zh", "Fishball noodle soup", undefined)).toBe("Fishball noodle soup");
+    expect(localName("zh", "Fishball noodle soup", "")).toBe("Fishball noodle soup");
+  });
+
+  test("categoryName reads the dictionary for a known code and keeps the server's name for any other", () => {
+    expect(categoryName("zh", "rice", "Rice (5 kg bag)")).toBe("白米（5 公斤）");
+    expect(categoryName("en", "rice", "Rice (5 kg bag)")).toBe("Rice (5 kg bag)");
+    expect(categoryName("zh", "walking_frame", "Walking frame")).toBe("Walking frame");
+    expect(categoryName("en", "walking_frame", "Walking frame")).toBe("Walking frame");
+  });
+
+  test("the dictionary names the eight categories exactly as the server's English names do", () => {
+    const names: Record<string, string> = {
+      rice: "Rice (5 kg bag)",
+      oil: "Cooking oil (2 L)",
+      canned: "Canned food (can)",
+      milk_powder: "Milk powder (tin)",
+      adult_diapers: "Adult diapers (pack)",
+      wet_wipes: "Wet wipes (pack)",
+      fan: "Fan",
+      kettle: "Electric kettle",
+    };
+    for (const [code, name] of Object.entries(names)) expect(categoryName("en", code, "x")).toBe(name);
   });
 });
 

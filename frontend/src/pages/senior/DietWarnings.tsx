@@ -2,12 +2,13 @@
 // never blocks an order: the confirm step repeats it and says the senior can still order the dish.
 import type { DietWarning } from "../../api/types";
 import { IconAlert } from "../../components/icons";
+import { Key, useI18n } from "../../i18n";
 
-const WARNING_WORD: Record<DietWarning, string> = {
-  has_beef: "Has beef. Your notes say no beef",
-  has_pork: "Has pork. Your notes say no pork",
-  not_soft: "Not soft food",
-  not_less_oil_salt: "Not less oil and salt",
+const WARNING_WORD: Record<DietWarning, Key> = {
+  has_beef: "senior.diet.has_beef",
+  has_pork: "senior.diet.has_pork",
+  not_soft: "senior.diet.not_soft",
+  not_less_oil_salt: "senior.diet.not_less_oil_salt",
 };
 
 /** The codes we have words for; an unknown one is left out, never shown as a code. */
@@ -16,12 +17,13 @@ export function knownWarnings(codes: DietWarning[]): DietWarning[] {
 }
 
 function Lines({ codes, Item }: { codes: DietWarning[]; Item: "li" | "span" }) {
+  const { t } = useI18n();
   return (
     <>
       {codes.map((c) => (
         <Item key={c} className="diet-warning" role={Item === "span" ? "listitem" : undefined}>
           <IconAlert />
-          {WARNING_WORD[c]}
+          {t(WARNING_WORD[c])}
         </Item>
       ))}
     </>
@@ -41,14 +43,15 @@ export function DishWarnings({ codes }: { codes: DietWarning[] }) {
 
 /** On the confirm step, above the order button. */
 export function ConfirmWarnings({ codes }: { codes: DietWarning[] }) {
+  const { t } = useI18n();
   const known = knownWarnings(codes);
   if (known.length === 0) return null;
   return (
-    <div className="diet-note" role="group" aria-label="About your diet notes">
+    <div className="diet-note" role="group" aria-label={t("senior.diet.about")}>
       <ul className="diet-warnings">
         <Lines codes={known} Item="li" />
       </ul>
-      <p className="diet-note-ok">You can still order it</p>
+      <p className="diet-note-ok">{t("senior.diet.still_order")}</p>
     </div>
   );
 }

@@ -7,22 +7,30 @@ import { useNavigate } from "react-router-dom";
 import { postJson } from "../../api/client";
 import type { AbsenceIn, AbsenceOut } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
+import { Key, useI18n } from "../../i18n";
 import { absencesPath, AWAY_REASONS, awayRefusal, AwayField, todayOn, withFirstDay } from "../awayDates";
 import { IconBack, IconCheck, SeniorPage, useCentreClock, useStepFocus } from "./shared";
 
-const LABEL: Record<AwayField, string> = { start_day: "First day away", end_day: "Last day away" };
-const MISSING: Record<AwayField, string> = {
-  start_day: "Choose your first day away",
-  end_day: "Choose your last day away",
+const LABEL: Record<AwayField, Key> = { start_day: "common.away.first_day", end_day: "common.away.last_day" };
+const MISSING: Record<AwayField, Key> = {
+  start_day: "senior.away.missing_first",
+  end_day: "senior.away.missing_last",
+};
+// The senior's own words for two refusals; the rest are said as on every away-date screen.
+const REFUSAL_WORDS: Record<string, Key> = {
+  overlaps: "senior.away.overlaps",
+  case_open: "senior.away.case_open",
 };
 
 export default function AwayPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useI18n();
   const clock = useCentreClock();
   const [dates, setDates] = useState<Record<AwayField, string> | null>(null);
-  const [reason, setReason] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Partial<Record<AwayField, string>>>({});
+  const [reason, setReason] = useState<Key | null>(null);
+  // Each refused field holds the words' key, so a switch of language rewrites the sentence on show.
+  const [errors, setErrors] = useState<Partial<Record<AwayField, Key>>>({});
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [focusField, setFocusField] = useState<AwayField | null>(null);
@@ -56,17 +64,14 @@ export default function AwayPage() {
     setErrors({});
     setSaving(true);
     try {
-      const body: AbsenceIn = { ...dates, reason };
+      const body: AbsenceIn = { ...dates, reason: reason ? t(reason) : null };
       const out = await postJson<AbsenceOut>(absencesPath(user.id), body);
       navigate("/senior", { state: { awaySaved: out.id } });
     } catch (err) {
-      const refusal = awayRefusal(err, {
-        overlaps: "You are already marked away on some of these days",
-        case_open: "Check in first. Then you can add your away dates",
-      });
+      const refusal = awayRefusal(err);
       if (refusal) {
-        setErrors({ [refusal[0]]: refusal[1] });
-        setFocusField(refusal[0]);
+        setErrors({ [refusal.field]: REFUSAL_WORDS[refusal.code] ?? refusal.key });
+        setFocusField(refusal.field);
       } else {
         setFailed(true);
       }
@@ -78,26 +83,26 @@ export default function AwayPage() {
     <SeniorPage>
       <button type="button" className="btn btn-secondary btn-back" onClick={() => navigate("/senior")}>
         <IconBack />
-        Back
+        {t("common.back")}
       </button>
       <header className="senior-head">
-        <h1>I will be away</h1>
-        <p className="sub">We will not ask you to check in on these days</p>
+        <h1>{t("senior.away.title")}</h1>
+        <p className="sub">{t("senior.away.sub")}</p>
       </header>
       {dates === null ? (
         <p className="loading" role="status">
-          Loading…
+          {t("common.loading")}
         </p>
       ) : (
         <form ref={formRef} className="senior-step away-step" aria-labelledby="step-title" onSubmit={save} noValidate>
           <h2 id="step-title" tabIndex={-1}>
-            When will you be away?
+            {t("senior.away.step")}
           </h2>
           <div className="card away-form">
             {(["start_day", "end_day"] as AwayField[]).map((field) => (
               <div key={field} className="away-field">
                 <label className="field-label" htmlFor={`away-${field}`}>
-                  {LABEL[field]}
+                  {t(LABEL[field])}
                 </label>
                 <input
                   id={`away-${field}`}
@@ -115,14 +120,14 @@ export default function AwayPage() {
                 />
                 {errors[field] && (
                   <p id={`away-${field}-error`} className="away-error" role="alert">
-                    {errors[field]}
+                    {t(errors[field]!)}
                   </p>
                 )}
               </div>
             ))}
             <div className="away-reasons" role="group" aria-labelledby="away-why">
               <p id="away-why" className="field-label away-why">
-                Why? You can leave this out
+                {t("senior.away.why")}
               </p>
               <ul className="pick-list">
                 {AWAY_REASONS.map((r) => (
@@ -134,7 +139,7 @@ export default function AwayPage() {
                       onClick={() => setReason(reason === r ? null : r)}
                     >
                       <span className="pick-text">
-                        <span className="pick-title">{r}</span>
+                        <span className="pick-title">{t(r)}</span>
                       </span>
                       {reason === r && <IconCheck />}
                     </button>
@@ -146,11 +151,11 @@ export default function AwayPage() {
           <div className="senior-stack">
             {failed && (
               <p className="alert" role="alert">
-                We could not save your away dates. Please try again
+                {t("senior.away.save_failed")}
               </p>
             )}
             <button type="submit" className="btn btn-primary btn-block" disabled={saving}>
-              {saving ? "Saving…" : "Save away dates"}
+              {t(saving ? "common.saving" : "common.away.save")}
             </button>
           </div>
         </form>

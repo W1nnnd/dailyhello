@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { AbsenceOut } from "../../api/types";
-import { DaysWords } from "../../components/AwayDates";
+import { DaysSentence } from "../../components/AwayDates";
 import { IconAway, IconCheck } from "../../components/icons";
+import { useI18n } from "../../i18n";
 import { absencesPath, lastDayWords, periodWords } from "../awayDates";
 
 /** The element id of a period's card, so the home can move the focus to it. */
@@ -29,6 +30,7 @@ export function AwayStatus({
   onChanged: (focusAfter: string) => Promise<void>; // reload, then move the focus
   removed: boolean; // a period was just removed: say so
 }) {
+  const { t, lang } = useI18n();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<number | null>(null);
 
@@ -48,7 +50,7 @@ export function AwayStatus({
   const alert = (a: AbsenceOut) =>
     failed === a.id && (
       <p className="alert" role="alert">
-        We could not change your away dates. Please try again
+        {t("senior.away.change_failed")}
       </p>
     );
 
@@ -57,7 +59,7 @@ export function AwayStatus({
       {removed && (
         <p id={AWAY_DONE_ID} className="away-done" role="status" tabIndex={-1}>
           <IconCheck />
-          Your away dates are removed
+          {t("senior.away.removed")}
         </p>
       )}
       {absences.map((a) => {
@@ -80,26 +82,24 @@ export function AwayStatus({
               <div className="checked-in-text">
                 <h2 id={titleId} className="checked-in-title">
                   {endsToday ? (
-                    "You are marked away today"
+                    t("senior.away.today")
                   ) : (
-                    <>
-                      You are marked away until <DaysWords text={lastDayWords(a, today)} />
-                    </>
+                    <DaysSentence template={t("senior.away.until")} days={lastDayWords(a, today, lang)} />
                   )}
                 </h2>
                 {/* while "I am back" is asked about, its own line says when check-ins start: one line, not two */}
-                {!asking && <p>{endsToday ? "Check-ins start again tomorrow" : "Check-ins start again the day after"}</p>}
+                {!asking && <p>{t(endsToday ? "common.away.resumes_tomorrow" : "common.away.resumes_after")}</p>}
                 {!endsToday &&
                   (asking ? (
                     <div className="away-ask">
-                      <p className="away-confirm">Check-ins start again tomorrow</p>
+                      <p className="away-confirm">{t("common.away.resumes_tomorrow")}</p>
                       {alert(a)}
                       <div className="away-actions">
                         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => change(a)}>
-                          {busy ? "Saving…" : "Yes, I am back"}
+                          {t(busy ? "common.saving" : "senior.away.yes_back")}
                         </button>
                         <button type="button" className="btn btn-secondary" disabled={busy} onClick={back}>
-                          Not yet
+                          {t("senior.away.not_yet")}
                         </button>
                       </div>
                     </div>
@@ -111,7 +111,7 @@ export function AwayStatus({
                         className="btn btn-secondary"
                         onClick={() => onConfirm(a.id)}
                       >
-                        I am back
+                        {t("senior.away.back")}
                       </button>
                     </div>
                   ))}
@@ -126,19 +126,19 @@ export function AwayStatus({
             </span>
             <div className="checked-in-text">
               <h2 id={titleId} className="checked-in-title">
-                Away <DaysWords text={periodWords(a, today)} />
+                <DaysSentence template={t("senior.away.later")} days={periodWords(a, today, lang)} />
               </h2>
               {a.reason && <p>{a.reason}</p>}
               {asking ? (
                 <div className="away-ask">
-                  <p className="away-confirm">We will ask you to check in on these days again</p>
+                  <p className="away-confirm">{t("senior.away.later_ask")}</p>
                   {alert(a)}
                   <div className="away-actions">
                     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => change(a)}>
-                      {busy ? "Removing…" : "Yes, remove"}
+                      {t(busy ? "senior.away.removing" : "common.away.yes_remove")}
                     </button>
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={back}>
-                      Keep them
+                      {t("senior.away.keep_them")}
                     </button>
                   </div>
                 </div>
@@ -150,7 +150,7 @@ export function AwayStatus({
                     className="btn btn-secondary"
                     onClick={() => onConfirm(a.id)}
                   >
-                    Remove
+                    {t("common.away.remove")}
                   </button>
                 </div>
               )}

@@ -2,8 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { DietWarning, DishTag, StallOut } from "../../api/types";
+import { expectNoEnglish } from "../../test/chinese";
 import { reply, requestsTo } from "../../test/mockApi";
-import { EMPTY_DAY, renderAt, sgt, signedInAsSenior } from "../../test/senior";
+import { EMPTY_DAY, mealOptions, renderAt, sgt, signedInAsSenior } from "../../test/senior";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -375,4 +376,180 @@ test("ordering dinner says so the same way", async () => {
   const line = await within(await main().findByRole("region", { name: "Today" })).findByRole("status");
   expect(line).toHaveTextContent("Dinner ordered: Fishball noodle soup");
   await waitFor(() => expect(line).toHaveFocus());
+});
+
+// --- in Chinese ---------------------------------------------------------------------------------------------------
+
+const ZH = { lang: "zh" } as const;
+// The hawker centre's name, a person's name: shown as they are.
+const NAMES = ["Redhill Food Centre", "Redhill Market", "Bukit Merah View Food Centre", "Tan Ah Mei"];
+
+const STALLS_ZH: StallOut[] = [
+  {
+    id: "redhill-85-s1",
+    name: "Redhill Fishball Noodles",
+    name_zh: "红山鱼丸面",
+    dishes: [
+      {
+        id: "redhill-85-s1-d1",
+        name: "Fishball noodle soup",
+        name_zh: "鱼丸汤面",
+        price_cents: 400,
+        tags: ["less_oil_salt", "soft"],
+        diet_warnings: [],
+      },
+      {
+        id: "redhill-85-s1-d2",
+        name: "Beef ball kway teow soup",
+        name_zh: "牛肉丸粿条汤",
+        price_cents: 500,
+        tags: ["beef", "soft"],
+        diet_warnings: ["has_beef", "not_less_oil_salt"],
+      },
+      {
+        id: "redhill-85-s1-d3",
+        name: "Minced pork mee pok",
+        name_zh: null,
+        price_cents: 420,
+        tags: ["pork"],
+        diet_warnings: ["not_soft", "has_pork"],
+      },
+    ],
+  },
+  { id: "redhill-85-s2", name: "Auntie Mei Kueh", name_zh: "梅姨糕点", dishes: [] },
+];
+
+function zhRoutes(extra: Record<string, unknown> = {}) {
+  return mealRoutes({ "GET /api/me/meal-options/redhill-85/stalls": STALLS_ZH, ...extra });
+}
+
+test("the centres step in Chinese has no English left", async () => {
+  signedInAsSenior("08:40", zhRoutes());
+  const { container } = renderAt("/senior/meal?meal=lunch", ZH);
+  expect(await screen.findByRole("heading", { name: "订午餐" })).toBeInTheDocument();
+  expect(await main().findByText("本周餐费额度还剩 $21.50")).toBeInTheDocument();
+  expect(main().getByRole("heading", { name: "选择小贩中心" })).toBeInTheDocument();
+  expect(main().getByText("距离 80 米")).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "返回" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the stalls and dishes steps in Chinese have no English left, with names, tags and warnings in Chinese", async () => {
+  signedInAsSenior("08:40", zhRoutes());
+  const { container } = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  expect(await main().findByRole("heading", { name: "选择摊位" })).toBeInTheDocument();
+  expect(main().getByText("在 Redhill Food Centre")).toBeInTheDocument();
+  const stalls = within(main().getByRole("list", { name: "摊位" })).getAllByRole("button");
+  expect(stalls[0]).toHaveTextContent("红山鱼丸面");
+  expect(stalls[0]).toHaveTextContent("3 个餐点");
+  expect(stalls[1]).toHaveTextContent("梅姨糕点");
+  expectNoEnglish(container, NAMES);
+
+  await pick(/红山鱼丸面/);
+  expect(await main().findByRole("heading", { name: "选择您的午餐" })).toBeInTheDocument();
+  const dishes = within(main().getByRole("list", { name: "餐点" })).getAllByRole("button");
+  expect(dishes[0]).toHaveTextContent("鱼丸汤面");
+  expect(dishes[0]).toHaveTextContent("少油少盐");
+  expect(dishes[0]).toHaveTextContent("软食");
+  expect(dishes[1]).toHaveTextContent("含牛肉");
+  expect(dishes[1]).toHaveTextContent("含牛肉。您的备注写了不吃牛肉");
+  expect(dishes[1]).toHaveTextContent("不是少油少盐");
+  expect(dishes[2]).toHaveTextContent("含猪肉。您的备注写了不吃猪肉");
+  expect(dishes[2]).toHaveTextContent("不是软食");
+  expectNoEnglish(container, [...NAMES, "Minced pork mee pok"]); // a dish with no Chinese name keeps its English one
+});
+
+test("the empty steps in Chinese have no English left", async () => {
+  signedInAsSenior("08:40", zhRoutes({ "GET /api/me/meal-options/redhill-79/stalls": [] }));
+  const { container } = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Market/);
+  expect(await main().findByText("这里还没有列出摊位")).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test("the confirm step in Chinese has no English left, with a diet warning and the way to order anyway", async () => {
+  signedInAsSenior("08:40", zhRoutes({ "POST /api/me/meals": reply(201, ORDER) }));
+  const { container } = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  await pick(/红山鱼丸面/);
+  await pick(/牛肉丸粿条汤/);
+  const confirm = within(await main().findByRole("region", { name: "请核对您的订单" }));
+  expect(confirm.getByText("牛肉丸粿条汤")).toBeInTheDocument();
+  expect(confirm.getByText("来自 红山鱼丸面，Redhill Food Centre")).toBeInTheDocument();
+  expect(confirm.getByText("预计 12:00 至 13:00 送达")).toBeInTheDocument();
+  expect(main().getByRole("group", { name: "关于您的饮食备注" })).toBeInTheDocument();
+  expect(main().getByText("您仍可以订这道餐点")).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "订这份午餐" })).toBeInTheDocument();
+  expect(main().getByRole("button", { name: "重新选择" })).toBeInTheDocument();
+  expectNoEnglish(container, NAMES);
+});
+
+test.each([
+  ["order_closed", 409, "午餐订餐 10:30 截止"],
+  ["credit_exceeded", 409, "这超出了您本周剩余的餐费额度"],
+  ["already_ordered", 409, "您今天已经订过午餐了"],
+  ["centre_not_nearby", 422, "请选择您附近的小贩中心"],
+  ["server_error", 500, "没能提交您的订单。请再试一次"],
+])("an order the server refuses (%s) is said in Chinese", async (code, status, words) => {
+  signedInAsSenior("08:40", zhRoutes({ "POST /api/me/meals": reply(status, { error: code, message: "refused" }) }));
+  const { container } = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  await pick(/红山鱼丸面/);
+  await pick(/鱼丸汤面/);
+  await userEvent.click(await main().findByRole("button", { name: "订这份午餐" }));
+  expect(await main().findByRole("alert")).toHaveTextContent(words);
+  expectNoEnglish(container, NAMES);
+});
+
+test("a credit used up, and food stalls that cannot be reached, are said in Chinese", async () => {
+  signedInAsSenior("08:40", zhRoutes({ "GET /api/me/meal-options?meal=lunch": { ...mealOptions("lunch", 0) } }));
+  const first = renderAt("/senior/meal?meal=lunch", ZH);
+  expect(await main().findByText("本周餐费额度还剩 $0.00")).toBeInTheDocument();
+  expectNoEnglish(first.container, NAMES);
+  first.unmount();
+
+  signedInAsSenior("08:40", zhRoutes({ "GET /api/me/meal-options/redhill-85/stalls": reply(502, { error: "hawker_directory_unavailable", message: "x" }) }));
+  const second = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  expect(await main().findByRole("alert")).toHaveTextContent("现在无法联系摊位。请过几分钟再试");
+  expectNoEnglish(second.container, NAMES);
+  second.unmount();
+
+  signedInAsSenior("08:40", zhRoutes({ "GET /api/me/meal-options?meal=lunch": reply(500, { error: "server_error", message: "x" }) }));
+  const third = renderAt("/senior/meal?meal=lunch", ZH);
+  expect(await main().findByRole("alert")).toHaveTextContent("现在无法加载摊位。请再试一次");
+  expectNoEnglish(third.container, NAMES);
+});
+
+test("a dish shows its Chinese name in Chinese and its English name in English", async () => {
+  signedInAsSenior("08:40", zhRoutes());
+  const zh = renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  expect(await main().findByRole("button", { name: /红山鱼丸面/ })).toBeInTheDocument();
+  expect(main().queryByText("Redhill Fishball Noodles")).not.toBeInTheDocument();
+  await pick(/红山鱼丸面/);
+  expect(await main().findByRole("button", { name: /鱼丸汤面/ })).toBeInTheDocument();
+  expect(main().queryByText("Fishball noodle soup")).not.toBeInTheDocument();
+  zh.unmount();
+
+  signedInAsSenior("08:40", zhRoutes());
+  renderAt("/senior/meal?meal=lunch");
+  await pick(/Redhill Food Centre/);
+  await pick(/Redhill Fishball Noodles/);
+  expect(await main().findByRole("button", { name: /Fishball noodle soup/ })).toBeInTheDocument();
+  expect(main().queryByText("鱼丸汤面")).not.toBeInTheDocument();
+});
+
+test("ordering in Chinese tells the home the dish by its Chinese name", async () => {
+  signedInAsSenior(
+    "08:40",
+    zhRoutes({ "POST /api/me/meals": reply(201, { ...ORDER, dish_name_zh: "鱼丸汤面", stall_name_zh: "红山鱼丸面" }) }),
+  );
+  renderAt("/senior/meal?meal=lunch", ZH);
+  await pick(/Redhill Food Centre/);
+  await pick(/红山鱼丸面/);
+  await pick(/鱼丸汤面/);
+  await userEvent.click(await main().findByRole("button", { name: "订这份午餐" }));
+  expect(await screen.findByText("已订午餐：鱼丸汤面")).toBeInTheDocument();
 });

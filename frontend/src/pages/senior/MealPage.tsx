@@ -3,46 +3,47 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { DishTag, MealIn, MealKind, MealOptionsOut, MealOrderOut, StallOut } from "../../api/types";
+import { Key, localName, Translate, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";
 import { ConfirmWarnings, DishWarnings } from "./DietWarnings";
 import { IconBack, IconNext, isMealKind, MEAL_WORD, money, SeniorPage, useStepFocus } from "./shared";
 
-const TAG_WORD: Record<DishTag, string> = {
-  soft: "Soft",
-  less_oil_salt: "Less oil and salt",
-  beef: "Has beef",
-  pork: "Has pork",
+const TAG_WORD: Record<DishTag, Key> = {
+  soft: "common.diet.tag_soft",
+  less_oil_salt: "common.diet.tag_less_oil_salt",
+  beef: "common.diet.tag_beef",
+  pork: "common.diet.tag_pork",
 };
 
-const HAWKER_DOWN = "We cannot reach the food stalls right now. Please try again in a few minutes";
-
-function loadText(err: unknown): string {
+function loadText(err: unknown, t: Translate): string {
   if (err instanceof ApiError && (err.status === 502 || err.error === "hawker_directory_unavailable"))
-    return HAWKER_DOWN;
-  return "We cannot load the food stalls right now. Please try again";
+    return t("senior.meal.hawker_down");
+  return t("senior.meal.load_failed");
 }
 
-function orderText(err: unknown, meal: MealKind, options: MealOptionsOut): string {
+function orderText(err: unknown, meal: MealKind, options: MealOptionsOut, t: Translate): string {
   const code = err instanceof ApiError ? err.error : "";
+  const words = MEAL_WORD[meal];
   if (code === "order_closed")
-    return `${MEAL_WORD[meal].title} orders close at ${formatSgtTime(options.order_closes_at)}`;
-  if (code === "credit_exceeded") return "This costs more than you have left this week";
-  if (code === "already_ordered") return `You have already ordered ${MEAL_WORD[meal].lower} today`;
-  if (code === "centre_not_nearby") return "Please choose one of the food centres near you";
-  if (err instanceof ApiError && err.status === 502) return HAWKER_DOWN;
-  return "We could not place your order. Please try again";
+    return t("senior.meal.closed", { meal: t(words.title), time: formatSgtTime(options.order_closes_at) });
+  if (code === "credit_exceeded") return t("senior.meal.credit_exceeded");
+  if (code === "already_ordered") return t("senior.meal.already_ordered", { meal: t(words.lower) });
+  if (code === "centre_not_nearby") return t("senior.meal.centre_not_nearby");
+  if (err instanceof ApiError && err.status === 502) return t("senior.meal.hawker_down");
+  return t("senior.meal.order_failed");
 }
 
 function Tags({ tags }: { tags: DishTag[] }) {
+  const { t } = useI18n();
   // In the order of TAG_WORD, whatever order the directory sends; a tag we have no words for is left out, never shown
   // as a code.
-  const known = (Object.keys(TAG_WORD) as DishTag[]).filter((t) => tags.includes(t));
+  const known = (Object.keys(TAG_WORD) as DishTag[]).filter((tag) => tags.includes(tag));
   if (known.length === 0) return null;
   return (
     <span className="tags">
-      {known.map((t) => (
-        <span key={t} className="tag">
-          {TAG_WORD[t]}
+      {known.map((tag) => (
+        <span key={tag} className="tag">
+          {t(TAG_WORD[tag])}
         </span>
       ))}
     </span>
@@ -65,13 +66,15 @@ interface StepsProps {
 /** Centre, then stall, then dish, then confirm: each step is one more query parameter, so Back is one less. */
 function MealSteps({ meal, params, setParams }: StepsProps) {
   const navigate = useNavigate();
+  const { t, tn, lang } = useI18n();
   const words = MEAL_WORD[meal];
+  const mealLower = t(words.lower);
   const [options, setOptions] = useState<MealOptionsOut | null>(null);
   const [optionsError, setOptionsError] = useState<unknown>(null);
   const [stalls, setStalls] = useState<{ centre: string; list: StallOut[] } | null>(null);
   const [stallsError, setStallsError] = useState<unknown>(null);
   const [ordering, setOrdering] = useState(false);
-  const [orderError, setOrderError] = useState<string | null>(null);
+  const [orderError, setOrderError] = useState<{ err: unknown } | null>(null); // worded when drawn, in the language then
 
   useEffect(() => {
     setOptions(null);
@@ -130,9 +133,9 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
       const body: MealIn = { dish_id: dish.id, meal };
       const out = await postJson<MealOrderOut>("/api/me/meals", body);
       // The home says what was ordered in a line under Today, and the focus goes there (the button is gone).
-      navigate("/senior", { state: { mealOrdered: { meal, dish: out.dish_name } } });
+      navigate("/senior", { state: { mealOrdered: { meal, dish: out.dish_name, dishZh: out.dish_name_zh } } });
     } catch (err) {
-      setOrderError(orderText(err, meal, options));
+      setOrderError({ err });
       setOrdering(false);
     }
   }
@@ -141,25 +144,25 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   if (optionsError) {
     step = (
       <p className="alert" role="alert">
-        {loadText(optionsError)}
+        {loadText(optionsError, t)}
       </p>
     );
   } else if (!options) {
     step = (
       <p className="loading" role="status">
-        Finding food centres near you…
+        {t("senior.meal.finding")}
       </p>
     );
   } else if (!centre) {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
         <h2 id="step-title" tabIndex={-1}>
-          Choose a food centre
+          {t("senior.meal.choose_centre")}
         </h2>
         {options.centres.length === 0 ? (
-          <p className="empty">No food centres are listed near you yet</p>
+          <p className="empty">{t("senior.meal.no_centres")}</p>
         ) : (
-          <ul className="pick-list" aria-label="Food centres">
+          <ul className="pick-list" aria-label={t("senior.meal.centres")}>
             {options.centres.map((c) => (
               <li key={c.id}>
                 <button
@@ -169,7 +172,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
                 >
                   <span className="pick-text">
                     <span className="pick-title">{c.name}</span>
-                    <span className="pick-meta">{c.distance_m} m away</span>
+                    <span className="pick-meta">{t("senior.meal.distance", { metres: c.distance_m })}</span>
                   </span>
                   <IconNext />
                 </button>
@@ -182,13 +185,13 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
   } else if (stallsError) {
     step = (
       <p className="alert" role="alert">
-        {loadText(stallsError)}
+        {loadText(stallsError, t)}
       </p>
     );
   } else if (!stallList) {
     step = (
       <p className="loading" role="status">
-        Loading the stalls…
+        {t("senior.meal.loading_stalls")}
       </p>
     );
   } else if (!stall) {
@@ -196,20 +199,20 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
       <section className="senior-step" aria-labelledby="step-title">
         <div className="step-head">
           <h2 id="step-title" tabIndex={-1}>
-            Choose a stall
+            {t("senior.meal.choose_stall")}
           </h2>
-          <p className="step-context">At {centre.name}</p>
+          <p className="step-context">{t("senior.meal.at", { place: centre.name })}</p>
         </div>
         {stallList.length === 0 ? (
-          <p className="empty">No stalls listed here yet</p>
+          <p className="empty">{t("senior.meal.no_stalls")}</p>
         ) : (
-          <ul className="pick-list" aria-label="Stalls">
+          <ul className="pick-list" aria-label={t("senior.meal.stalls")}>
             {stallList.map((s) => (
               <li key={s.id}>
                 <button type="button" className="pick-row" onClick={() => go({ stall: s.id, dish: null })}>
                   <span className="pick-text">
-                    <span className="pick-title">{s.name}</span>
-                    <span className="pick-meta">{s.dishes.length === 1 ? "1 dish" : `${s.dishes.length} dishes`}</span>
+                    <span className="pick-title">{localName(lang, s.name, s.name_zh)}</span>
+                    <span className="pick-meta">{tn("senior.meal.dishes", s.dishes.length)}</span>
                   </span>
                   <IconNext />
                 </button>
@@ -224,19 +227,19 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
       <section className="senior-step" aria-labelledby="step-title">
         <div className="step-head">
           <h2 id="step-title" tabIndex={-1}>
-            Choose your {words.lower}
+            {t("senior.meal.choose_dish", { meal: mealLower })}
           </h2>
-          <p className="step-context">At {stall.name}</p>
+          <p className="step-context">{t("senior.meal.at", { place: localName(lang, stall.name, stall.name_zh) })}</p>
         </div>
         {stall.dishes.length === 0 ? (
-          <p className="empty">No dishes listed here yet</p>
+          <p className="empty">{t("senior.meal.no_dishes")}</p>
         ) : (
-          <ul className="pick-list" aria-label="Dishes">
+          <ul className="pick-list" aria-label={t("senior.meal.dish_list")}>
             {stall.dishes.map((d) => (
               <li key={d.id}>
                 <button type="button" className="pick-row" onClick={() => go({ dish: d.id })}>
                   <span className="pick-text">
-                    <span className="pick-title">{d.name}</span>
+                    <span className="pick-title">{localName(lang, d.name, d.name_zh)}</span>
                     <Tags tags={d.tags} />
                     <DishWarnings codes={d.diet_warnings} />
                   </span>
@@ -252,30 +255,30 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
     step = (
       <section className="senior-step" aria-labelledby="step-title">
         <h2 id="step-title" tabIndex={-1}>
-          Check your order
+          {t("senior.meal.check")}
         </h2>
         <div className="card confirm-card">
           <div className="confirm-line">
-            <p className="confirm-title">{dish.name}</p>
+            <p className="confirm-title">{localName(lang, dish.name, dish.name_zh)}</p>
             <p className="confirm-price num">{money(dish.price_cents)}</p>
           </div>
           <p className="muted">
-            From {stall.name}, {centre.name}
+            {t("senior.meal.from", { stall: localName(lang, stall.name, stall.name_zh), centre: centre.name })}
           </p>
           <Tags tags={dish.tags} />
           <p className="confirm-when">
-            Arrives between {words.arrives[0]} and {words.arrives[1]}
+            {t("senior.meal.arrives", { start: words.arrives[0], end: words.arrives[1] })}
           </p>
         </div>
         <div className="senior-stack">
           <ConfirmWarnings codes={dish.diet_warnings} />
           {orderError && (
             <p className="alert" role="alert">
-              {orderError}
+              {orderText(orderError.err, meal, options, t)}
             </p>
           )}
           <button type="button" className="btn btn-primary btn-block" disabled={ordering} onClick={order}>
-            {ordering ? "Ordering…" : `Order this ${words.lower}`}
+            {ordering ? t("senior.meal.ordering") : t("senior.meal.order_this", { meal: mealLower })}
           </button>
           <button
             type="button"
@@ -283,7 +286,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
             disabled={ordering}
             onClick={() => go({ centre: null, stall: null, dish: null })}
           >
-            Choose another
+            {t("senior.meal.choose_another")}
           </button>
         </div>
       </section>
@@ -294,11 +297,11 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
     <SeniorPage>
       <button type="button" className="btn btn-secondary btn-back" onClick={back}>
         <IconBack />
-        Back
+        {t("common.back")}
       </button>
       <header className="senior-head">
-        <h1>Order {words.lower}</h1>
-        {options && <p className="credit">You have {money(options.credit_left_cents)} left this week</p>}
+        <h1>{t("senior.order_meal", { meal: mealLower })}</h1>
+        {options && <p className="credit">{t("senior.meal.credit", { amount: money(options.credit_left_cents) })}</p>}
       </header>
       {step}
     </SeniorPage>

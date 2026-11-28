@@ -3,6 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { DemoClockOut, MealKind } from "../../api/types";
+import type { Key, Translate } from "../../i18n";
 import { sgtHour } from "../../utils/time";
 
 /** "$4.00": Singapore dollars with two decimals. */
@@ -10,9 +11,10 @@ export function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-export const MEAL_WORD: Record<MealKind, { title: string; lower: string; arrives: [string, string] }> = {
-  lunch: { title: "Lunch", lower: "lunch", arrives: ["12:00", "13:00"] },
-  dinner: { title: "Dinner", lower: "dinner", arrives: ["18:00", "19:00"] },
+/** A meal's words by dictionary key (`title` at the start of a line, `lower` inside a sentence) and its delivery window. */
+export const MEAL_WORD: Record<MealKind, { title: Key; lower: Key; arrives: [string, string] }> = {
+  lunch: { title: "common.meal.lunch", lower: "common.meal.lunch_lower", arrives: ["12:00", "13:00"] },
+  dinner: { title: "common.meal.dinner", lower: "common.meal.dinner_lower", arrives: ["18:00", "19:00"] },
 };
 
 export function isMealKind(value: string | null): value is MealKind {
@@ -43,12 +45,13 @@ export function useCentreClock(): CentreClock | null | undefined {
   return clock;
 }
 
-export function greetingFor(clock: CentreClock | null): string {
-  if (!clock) return "Hello";
+/** "Good morning, Tan Ah Mei" by the centre's hour; "Hello, …" when the clock could not be read. */
+export function greetingFor(clock: CentreClock | null, name: string, t: Translate): string {
+  if (!clock) return t("senior.greeting.hello", { name });
   const hour = sgtHour(new Date(clock.now()).toISOString());
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t("senior.greeting.morning", { name });
+  if (hour < 18) return t("senior.greeting.afternoon", { name });
+  return t("senior.greeting.evening", { name });
 }
 
 /**

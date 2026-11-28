@@ -39,6 +39,17 @@ export function translate(lang: Lang, key: Key, params?: Params): string {
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
 
+/** A name that comes from data (a dish, a stall): the Chinese name when `lang` is Chinese and there is one, else `name`. */
+export function localName(lang: Lang, name: string, nameZh?: string | null): string {
+  return lang === "zh" && nameZh ? nameZh : name;
+}
+
+/** An item category's name: the dictionary's for a code it knows (`category.<code>`), else the server's `name`. */
+export function categoryName(lang: Lang, code: string, name: string): string {
+  const key = `category.${code}`;
+  return key in en ? translate(lang, key as Key) : name;
+}
+
 function isLang(value: unknown): value is Lang {
   return value === "en" || value === "zh";
 }

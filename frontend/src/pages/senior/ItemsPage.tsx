@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { Delivery, ItemOut, ItemRequestIn, ItemRequestOut } from "../../api/types";
+import { categoryName, Key, Translate, useI18n } from "../../i18n";
 import { IconBack, IconCheck, IconClock, IconMinus, IconNext, IconPlus, SeniorPage, useStepFocus } from "./shared";
 
 /** In stock first; within each, the ones the senior can still ask for before the used-up ones. */
@@ -14,31 +15,37 @@ function ordered(items: ItemOut[]): ItemOut[] {
     .map((x) => x.item);
 }
 
-function shareLine(item: ItemOut): string {
-  if (item.allowance_left <= 0) return "You have had this month's share";
-  if (!item.in_stock) return "None in stock now. You can join the queue";
-  return `You can ask for ${item.allowance_left} more this month`;
+function shareLine(item: ItemOut, t: Translate): string {
+  if (item.allowance_left <= 0) return t("senior.items.used");
+  if (!item.in_stock) return t("senior.items.none_in_stock");
+  return t("senior.items.left", { left: item.allowance_left });
 }
 
-function outcomeText(out: ItemRequestOut): string {
-  if (out.status !== "allocated") return "We have none right now. You are in the queue";
-  return out.delivery === "collect" ? "It is ready to collect at the centre" : "A volunteer will bring it";
+function outcomeText(out: ItemRequestOut, t: Translate): string {
+  if (out.status !== "allocated") return t("senior.items.queued");
+  return t(out.delivery === "collect" ? "senior.items.ready_collect" : "senior.items.will_bring");
 }
 
-function requestText(err: unknown): string {
-  if (err instanceof ApiError && err.error === "over_monthly_limit") return "You have had this month's share of this";
-  return "We could not send your request. Please try again";
+function requestText(err: unknown, t: Translate): string {
+  if (err instanceof ApiError && err.error === "over_monthly_limit") return t("senior.items.over_limit");
+  return t("senior.items.send_failed");
 }
+
+const DELIVERY_WORD: [Delivery, Key][] = [
+  ["deliver", "senior.items.deliver"],
+  ["collect", "senior.items.collect"],
+];
 
 export default function ItemsPage() {
   const navigate = useNavigate();
+  const { t, tn, lang } = useI18n();
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState<ItemOut[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [qty, setQty] = useState(1);
   const [delivery, setDelivery] = useState<Delivery>("deliver");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ err: unknown } | null>(null); // worded when drawn, in the language then
   const [outcome, setOutcome] = useState<ItemRequestOut | null>(null);
 
   const load = useCallback(() => {
@@ -74,7 +81,7 @@ export default function ItemsPage() {
       const body: ItemRequestIn = { category: chosen.category, qty, delivery };
       setOutcome(await postJson<ItemRequestOut>("/api/me/item-requests", body));
     } catch (err) {
-      setError(requestText(err));
+      setError({ err });
     } finally {
       setSending(false);
     }
@@ -85,7 +92,7 @@ export default function ItemsPage() {
     return (
       <SeniorPage>
         <header className="senior-head">
-          <h1>Ask for items</h1>
+          <h1>{t("senior.items.title")}</h1>
         </header>
         <div className="senior-stack">
           <div
@@ -97,13 +104,13 @@ export default function ItemsPage() {
             <span className="checked-in-icon">{allocated ? <IconCheck /> : <IconClock />}</span>
             <div className="checked-in-text">
               <p className="checked-in-title">
-                You asked for {outcome.qty === 1 ? outcome.name : `${outcome.qty} of ${outcome.name}`}
+                {tn("senior.items.asked", outcome.qty, { name: categoryName(lang, outcome.category, outcome.name) })}
               </p>
-              <p>{outcomeText(outcome)}</p>
+              <p>{outcomeText(outcome, t)}</p>
             </div>
           </div>
           <Link to="/senior" className="btn btn-primary btn-block">
-            Back to my day
+            {t("senior.items.back_home")}
           </Link>
         </div>
       </SeniorPage>
@@ -115,37 +122,37 @@ export default function ItemsPage() {
     body = (
       <div className="senior-stack">
         <p className="alert" role="alert">
-          We cannot load the items right now. Please try again in a minute
+          {t("senior.items.load_failed")}
         </p>
         <button type="button" className="btn btn-secondary btn-block" onClick={load}>
-          Try again
+          {t("common.try_again")}
         </button>
       </div>
     );
   } else if (!items) {
     body = (
       <p className="loading" role="status">
-        Loading the items…
+        {t("senior.items.loading")}
       </p>
     );
   } else if (!chosen) {
     body =
       items.length === 0 ? (
-        <p className="empty">No items are listed yet</p>
+        <p className="empty">{t("senior.items.empty")}</p>
       ) : (
         <section className="senior-step" aria-labelledby="step-title">
           <h2 id="step-title" tabIndex={-1}>
-            What would you like?
+            {t("senior.items.what")}
           </h2>
-          <ul className="pick-list" aria-label="Items">
+          <ul className="pick-list" aria-label={t("senior.items.list")}>
             {ordered(items).map((item) => {
               const used = item.allowance_left <= 0;
               return (
                 <li key={item.category}>
                   <button type="button" className="pick-row" disabled={used} onClick={() => choose(item)}>
                     <span className="pick-text">
-                      <span className="pick-title">{item.name}</span>
-                      <span className="pick-meta">{shareLine(item)}</span>
+                      <span className="pick-title">{categoryName(lang, item.category, item.name)}</span>
+                      <span className="pick-meta">{shareLine(item, t)}</span>
                     </span>
                     {!used && <IconNext />}
                   </button>
@@ -160,28 +167,28 @@ export default function ItemsPage() {
     body = (
       <section className="senior-step" aria-labelledby="step-title">
         <h2 id="step-title" tabIndex={-1}>
-          Check your request
+          {t("senior.items.check")}
         </h2>
         <div className="card confirm-card confirm-request">
           <div className="step-head">
-            <p className="confirm-title">{chosen.name}</p>
-            {!chosen.in_stock && <p className="muted">None in stock now. You can join the queue</p>}
+            <p className="confirm-title">{categoryName(lang, chosen.category, chosen.name)}</p>
+            {!chosen.in_stock && <p className="muted">{t("senior.items.none_in_stock")}</p>}
           </div>
           {max > 1 && (
             <div className="stepper-field">
               <span id="qty-label" className="field-label">
-                How many?
+                {t("senior.items.how_many")}
               </span>
               <div className="stepper" role="group" aria-labelledby="qty-label">
                 <button
                   type="button"
                   className="btn btn-secondary stepper-btn"
-                  aria-label="One less"
+                  aria-label={t("senior.items.one_less")}
                   disabled={qty <= 1}
                   onClick={() => setQty((q) => q - 1)}
                 >
                   <IconMinus />
-                  Less
+                  {t("senior.items.less")}
                 </button>
                 <output className="stepper-value num" aria-live="polite">
                   {qty}
@@ -189,25 +196,20 @@ export default function ItemsPage() {
                 <button
                   type="button"
                   className="btn btn-secondary stepper-btn"
-                  aria-label="One more"
+                  aria-label={t("senior.items.one_more")}
                   disabled={qty >= max}
                   onClick={() => setQty((q) => q + 1)}
                 >
                   <IconPlus />
-                  More
+                  {t("senior.items.more")}
                 </button>
               </div>
             </div>
           )}
           <fieldset className="choice-field">
-            <legend className="field-label">How would you like to get it?</legend>
+            <legend className="field-label">{t("senior.items.how_get")}</legend>
             <div className="choices">
-              {(
-                [
-                  ["deliver", "Bring it to me"],
-                  ["collect", "I will collect it"],
-                ] as [Delivery, string][]
-              ).map(([value, label]) => (
+              {DELIVERY_WORD.map(([value, label]) => (
                 <label key={value} className="choice">
                   <input
                     type="radio"
@@ -216,7 +218,7 @@ export default function ItemsPage() {
                     checked={delivery === value}
                     onChange={() => setDelivery(value)}
                   />
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </label>
               ))}
             </div>
@@ -225,11 +227,11 @@ export default function ItemsPage() {
         <div className="senior-stack">
           {error && (
             <p className="alert" role="alert">
-              {error}
+              {requestText(error.err, t)}
             </p>
           )}
           <button type="button" className="btn btn-primary btn-block" disabled={sending} onClick={ask}>
-            {sending ? "Sending…" : "Ask for this"}
+            {t(sending ? "senior.items.sending" : "senior.items.ask")}
           </button>
         </div>
       </section>
@@ -240,11 +242,11 @@ export default function ItemsPage() {
     <SeniorPage>
       <button type="button" className="btn btn-secondary btn-back" onClick={back}>
         <IconBack />
-        Back
+        {t("common.back")}
       </button>
       <header className="senior-head">
-        <h1>Ask for items</h1>
-        <p className="sub">Things people have given to the centre, for you to ask for</p>
+        <h1>{t("senior.items.title")}</h1>
+        <p className="sub">{t("senior.items.sub")}</p>
       </header>
       {body}
     </SeniorPage>
