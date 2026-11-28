@@ -1,0 +1,166 @@
+// The app's two languages: English and Simplified Chinese (Singapore usage).
+//
+// The words live in two typed dictionaries, en.ts and zh.ts; zh.ts must have exactly en.ts's keys. The language is
+// chosen like this: a first visit follows the browser (zh* gives Chinese, anything else English); a choice made
+// with the switch is kept in localStorage under dh_lang; once signed in, the account's language wins and is copied
+// to dh_lang (AuthProvider calls useAccountLanguage). A switch while signed in is also saved to the account.
+// Switching re-renders in place: pages are not remounted, so a half-typed form keeps its text.
+import { createContext, MutableRefObject, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+import * as time from "../utils/time";
+import { en } from "./en";
+import { zh } from "./zh";
+
+export type Lang = "en" | "zh";
+
+/** Each language by its own name, as the switch shows it, and its code for <html lang>. */
+export const LANGS: readonly { code: Lang; name: string; htmlLang: string }[] = [
+  { code: "en", name: "English", htmlLang: "en" },
+  { code: "zh", name: "中文", htmlLang: "zh-Hans" },
+];
+
+export type Key = keyof typeof en;
+export type Params = Record<string, string | number>;
+
+/** A plural pair's base: only a base with both "<base>.one" and "<base>.other" in en.ts. */
+export type PluralBase = {
+  [K in Key]: K extends `${infer B}.one` ? (`${B}.other` extends Key ? B : never) : never;
+}[Key];
+
+/** Where the browser keeps the reader's choice. */
+export const LANG_KEY = "dh_lang";
+
+const DICTIONARIES: Record<Lang, Record<Key, string>> = { en, zh };
+
+/** The words for `key` in `lang`, with each {name} filled in from `params` (one left unfilled stays as it is). */
+export function translate(lang: Lang, key: Key, params?: Params): string {
+  const text = DICTIONARIES[lang][key];
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
+}
+
+function isLang(value: unknown): value is Lang {
+  return value === "en" || value === "zh";
+}
+
+function storedLang(): Lang | null {
+  try {
+    const value = localStorage.getItem(LANG_KEY);
+    return isLang(value) ? value : null;
+  } catch {
+    return null; // storage blocked: the browser's language decides
+  }
+}
+
+function remember(lang: Lang): void {
+  try {
+    localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // storage blocked: the choice lasts until the tab closes
+  }
+}
+
+function browserLang(): Lang {
+  return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+function htmlLangOf(lang: Lang): string {
+  return LANGS.find((l) => l.code === lang)!.htmlLang;
+}
+
+// The language on screen, for code outside React: api/client.ts sends it as Accept-Language.
+let active: Lang = "en";
+
+/** The language on screen now. */
+export function currentLang(): Lang {
+  return active;
+}
+
+function show(lang: Lang): void {
+  active = lang;
+  document.documentElement.lang = htmlLangOf(lang);
+}
+
+interface LanguageState {
+  lang: Lang;
+  choose: (lang: Lang) => void; // the reader's own switch
+  adopt: (lang: Lang) => void; // the signed-in account's language
+  saveToAccount: MutableRefObject<((lang: Lang) => void) | null>;
+}
+
+const LanguageContext = createContext<LanguageState | null>(null);
+
+/** `initial` overrides the stored choice and the browser (tests render in Chinese with it). */
+export function LanguageProvider({ children, initial }: { children: ReactNode; initial?: Lang }): JSX.Element {
+  const [lang, setLang] = useState<Lang>(() => {
+    const first = initial ?? storedLang() ?? browserLang();
+    show(first);
+    return first;
+  });
+  const saveToAccount = useRef<((lang: Lang) => void) | null>(null);
+
+  useEffect(() => show(lang), [lang]);
+
+  const adopt = useCallback((next: Lang) => {
+    show(next);
+    remember(next);
+    setLang(next);
+  }, []);
+
+  const choose = useCallback(
+    (next: Lang) => {
+      adopt(next);
+      saveToAccount.current?.(next);
+    },
+    [adopt],
+  );
+
+  const value = useMemo(() => ({ lang, choose, adopt, saveToAccount }), [lang, choose, adopt]);
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+function useLanguageState(): LanguageState {
+  const state = useContext(LanguageContext);
+  if (!state) throw new Error("useI18n must be used inside LanguageProvider");
+  return state;
+}
+
+export function useI18n() {
+  const { lang, choose } = useLanguageState();
+  return useMemo(
+    () => ({
+      lang,
+      setLang: choose,
+      t: (key: Key, params?: Params) => translate(lang, key, params),
+      /** "<base>.one" when count is exactly 1, else "<base>.other"; {count} is filled in. */
+      tn: (base: PluralBase, count: number, params?: Params) =>
+        translate(lang, `${base}.${count === 1 ? "one" : "other"}` as Key, { count, ...params }),
+      fmt: {
+        formatSgtDay: (iso: string) => time.formatSgtDay(iso, lang),
+        formatSgt: (iso: string) => time.formatSgt(iso, lang),
+        formatDay: (day: string) => time.formatDay(day, lang),
+        dayParts: (day: string) => time.dayParts(day, lang),
+        awayDays: (start: string, end: string, today: string) => time.awayDays(start, end, today, lang),
+      },
+    }),
+    [lang, choose],
+  );
+}
+
+/** The `t` of useI18n, for helpers that take it as a parameter. */
+export type Translate = (key: Key, params?: Params) => string;
+
+/** For AuthProvider only. `account` is the signed-in account's language (undefined when signed out): it wins and is
+ *  remembered. `save` (null when signed out) is called with each language the reader switches to. */
+export function useAccountLanguage(account: Lang | undefined, save: ((lang: Lang) => void) | null): void {
+  const { adopt, saveToAccount } = useLanguageState();
+  useEffect(() => {
+    if (account) adopt(account);
+  }, [account, adopt]);
+  useEffect(() => {
+    saveToAccount.current = save;
+    return () => {
+      saveToAccount.current = null;
+    };
+  }, [save, saveToAccount]);
+}

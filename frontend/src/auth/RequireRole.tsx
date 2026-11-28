@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 
 import type { Role } from "../api/types";
+import { useI18n } from "../i18n";
 import { useAuth } from "./AuthContext";
 
 export const HOME_BY_ROLE: Record<Role, string> = {
@@ -22,7 +23,8 @@ export function loginPathFor(roles: Role[]): string {
 }
 
 export function Loading() {
-  return <p className="muted loading">Loading…</p>;
+  const { t } = useI18n();
+  return <p className="muted loading">{t("common.loading")}</p>;
 }
 
 /** Signed out → sign in; signed in with another role → that person's own home. */

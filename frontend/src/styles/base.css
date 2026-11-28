@@ -52,6 +52,11 @@ time,
 table {
   font-variant-numeric: tabular-nums;
 }
+h1,
+h2,
+h3 {
+  text-wrap: balance; /* a wrapped heading's lines are of even length */
+}
 h1 {
   font-size: var(--text-h1);
   line-height: var(--lh-h1);
@@ -73,6 +78,18 @@ h2 {
 .loading {
   padding: var(--space-xxl) 0;
   color: var(--text-secondary);
+}
+
+/* Chinese: no negative letter-spacing (it crowds the characters) and no italic (Chinese fonts have none, so the
+   browser slants the glyphs). */
+:lang(zh-Hans) body {
+  line-height: 1.7;
+}
+:lang(zh-Hans) :is(h1, h2, h3, .hello) {
+  letter-spacing: 0;
+}
+:lang(zh-Hans) * {
+  font-style: normal;
 }
 
 /* Cards and panels */
@@ -118,6 +135,7 @@ h2 {
   padding: var(--space-xs) 0;
 }
 .side-note {
+  text-wrap: pretty; /* no character or word alone on the last line */
   color: var(--text-secondary);
   font-size: var(--text-small);
   line-height: var(--lh-small);

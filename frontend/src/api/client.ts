@@ -1,3 +1,5 @@
+import { currentLang, translate } from "../i18n";
+
 export const TOKEN_KEY = "dh_token";
 export const UNAUTHORIZED_EVENT = "dh:unauthorized";
 
@@ -41,13 +43,15 @@ async function toError(res: Response): Promise<ApiError> {
   if (Array.isArray(body.detail)) {
     return new ApiError(res.status, "validation_error", validationMessage(body.detail), validationFields(body.detail));
   }
-  return new ApiError(res.status, body.error ?? "http_error", body.message || res.statusText || "Request failed");
+  return new ApiError(res.status, body.error ?? "http_error", body.message || res.statusText || translate(currentLang(), "error.request_failed"));
 }
 
 export async function apiRequest(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // The server writes its error sentences in the language on screen.
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", currentLang());
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {

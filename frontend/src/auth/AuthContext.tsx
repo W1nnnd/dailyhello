@@ -1,7 +1,8 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 
 import { apiFetch, postJson, TOKEN_KEY, UNAUTHORIZED_EVENT } from "../api/client";
-import type { LoginIn, SeniorLoginIn, TokenOut, UserOut } from "../api/types";
+import type { LoginIn, SeniorLoginIn, TokenOut, UpdateMeIn, UserOut } from "../api/types";
+import { Lang, useAccountLanguage } from "../i18n";
 
 interface AuthState {
   user: UserOut | null;
@@ -46,6 +47,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem(TOKEN_KEY);
     setUser(null);
   }, []);
+
+  // A switch while signed in is saved to the account. If the save fails, the new language stays on screen and
+  // nothing more is said: the browser keeps the choice until the next sign-in.
+  const saveLanguage = useCallback((language: Lang) => {
+    setUser((u) => u && { ...u, language });
+    const body: UpdateMeIn = { language };
+    postJson<UserOut>("/api/auth/me", body, "PATCH").catch(() => undefined);
+  }, []);
+
+  // Signed in, the account's language wins.
+  useAccountLanguage(user?.language, user ? saveLanguage : null);
 
   return <AuthContext.Provider value={{ user, loading, login, loginSenior, logout }}>{children}</AuthContext.Provider>;
 }

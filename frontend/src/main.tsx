@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { TOKEN_KEY } from "./api/client";
 import App from "./App";
+import { LANG_KEY } from "./i18n";
 // Inter, served by the app itself (the variable font, weights 100 to 900): no request goes to a font service.
 import "@fontsource-variable/inter";
 import "./styles/tokens.css";
@@ -18,14 +19,20 @@ import "./styles/callback.css";
 
 // Development only (dropped from production builds): `?devtoken=<token>` signs this tab in, so the design
 // inspector can open screens behind the login. The token is removed from the address bar at once.
+// `?lang=zh` or `?lang=en` stores that language before the app starts, so a signed-out page can be shot in it.
 if (import.meta.env.DEV) {
   const url = new URL(window.location.href);
   const token = url.searchParams.get("devtoken");
   if (token) {
     sessionStorage.setItem(TOKEN_KEY, token);
     url.searchParams.delete("devtoken");
-    window.history.replaceState(null, "", url);
   }
+  const lang = url.searchParams.get("lang");
+  if (lang === "zh" || lang === "en") {
+    localStorage.setItem(LANG_KEY, lang);
+    url.searchParams.delete("lang");
+  }
+  if (token || lang) window.history.replaceState(null, "", url);
 }
 
 createRoot(document.getElementById("root")!).render(

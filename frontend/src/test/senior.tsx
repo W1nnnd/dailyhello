@@ -4,6 +4,7 @@ import { TOKEN_KEY } from "../api/client";
 import type { DemoClockOut, MealOptionsOut, SeniorTodayOut, UserOut } from "../api/types";
 import { mockApi } from "./mockApi";
 
+// No `language`: the screen keeps the language a test renders in (`renderAt(path, { lang: "zh" })`).
 export const SENIOR: UserOut = { id: 114, name: "Tan Ah Mei", role: "senior", centre_id: 6 };
 
 /** "08:30" → the UTC instant of 08:30 on 1 Dec 2026 in Singapore. */

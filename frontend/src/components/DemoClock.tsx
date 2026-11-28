@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch, postJson } from "../api/client";
 import type { DemoClockIn, DemoClockOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { useI18n } from "../i18n";
 import { formatSgtTime, sgtDate } from "../utils/time";
 import { errorText } from "./ErrorMessage";
 
@@ -20,6 +21,7 @@ interface Reading {
 /** Staff of the demo centre only: shows the centre's time and moves it for the demo. */
 export default function DemoClock() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const isStaff = user?.role === "staff";
   const [reading, setReading] = useState<Reading | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -68,14 +70,14 @@ export default function DemoClock() {
 
   return (
     <div className="demo-band">
-      <div className="demo-clock" role="group" aria-label="Demo clock">
+      <div className="demo-clock" role="group" aria-label={t("shell.demo_clock")}>
         <span className="demo-clock-now">
-          Demo time <time dateTime={now}>{formatSgtTime(now)}</time>
+          {t("shell.demo_time")} <time dateTime={now}>{formatSgtTime(now)}</time>
         </span>
         <span className="demo-clock-actions">
-          {QUICK_TIMES.map((t) => (
-            <button key={t} type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => setTo(t)}>
-              {t}
+          {QUICK_TIMES.map((hhmm) => (
+            <button key={hhmm} type="button" className="btn btn-secondary btn-small" disabled={busy} onClick={() => setTo(hhmm)}>
+              {hhmm}
             </button>
           ))}
           <button
@@ -84,12 +86,12 @@ export default function DemoClock() {
             disabled={busy}
             onClick={() => change(() => apiFetch<DemoClockOut>("/api/demo-clock", { method: "DELETE" }))}
           >
-            Real time
+            {t("shell.real_time")}
           </button>
         </span>
         {error != null && (
           <span className="demo-clock-error" role="alert">
-            {errorText(error)}
+            {errorText(error, t)}
           </span>
         )}
       </div>

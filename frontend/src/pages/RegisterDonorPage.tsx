@@ -6,9 +6,20 @@ import type { CentreOut, RegisterDonorIn, UserOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { homeFor } from "../auth/RequireRole";
 import ErrorMessage from "../components/ErrorMessage";
+import { Key, useI18n } from "../i18n";
+
+/** What a donor's page shows, as the side panel explains it. */
+const DONOR_VIEW: [Key, Key][] = [
+  ["donor.register.pledged", "donor.register.pledged_text"],
+  ["donor.register.received", "donor.register.received_text"],
+  ["donor.register.given_out", "donor.register.given_out_text"],
+  ["donor.register.in_stock", "donor.register.in_stock_text"],
+  ["donor.register.written_off", "donor.register.written_off_text"],
+];
 
 export default function RegisterDonorPage() {
   const { user, login } = useAuth();
+  const { t } = useI18n();
   const [centres, setCentres] = useState<CentreOut[] | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,24 +57,24 @@ export default function RegisterDonorPage() {
   return (
     <div className="auth">
       <header className="greeting">
-        <h1>Create a donor account</h1>
-        <p className="sub">Pledge goods to a centre, then follow how many were received and given out</p>
+        <h1>{t("donor.register.title")}</h1>
+        <p className="sub">{t("donor.register.sub")}</p>
       </header>
 
       <div className="auth-grid">
-        <section className="card auth-panel" aria-label="Your details">
+        <section className="card auth-panel" aria-label={t("donor.register.panel")}>
           <form className="form" onSubmit={onSubmit}>
             <ErrorMessage error={error} />
             <div className="field">
-              <label htmlFor="name">Your name</label>
+              <label htmlFor="name">{t("donor.register.name")}</label>
               <input id="name" autoComplete="name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="email">Email</label>
+              <label htmlFor="email">{t("auth.email")}</label>
               <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">{t("auth.password")}</label>
               <input
                 id="password"
                 type="password"
@@ -76,11 +87,11 @@ export default function RegisterDonorPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
               <span id="password-hint" className="hint">
-                At least 8 characters
+                {t("donor.register.password_hint")}
               </span>
             </div>
             <div className="field">
-              <label htmlFor="centre">Centre</label>
+              <label htmlFor="centre">{t("donor.register.centre")}</label>
               <select
                 id="centre"
                 required
@@ -90,7 +101,7 @@ export default function RegisterDonorPage() {
                 disabled={!centres}
               >
                 <option value="" disabled>
-                  {centres ? "Choose a centre" : "Loading centres…"}
+                  {t(centres ? "donor.register.choose_centre" : "donor.register.loading_centres")}
                 </option>
                 {centres?.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -99,44 +110,30 @@ export default function RegisterDonorPage() {
                 ))}
               </select>
               <span id="centre-hint" className="hint">
-                Your pledges go to this centre
+                {t("donor.register.centre_hint")}
               </span>
             </div>
             <button className="btn btn-primary" type="submit" disabled={busy || !centres}>
-              {busy ? "Creating account…" : "Create donor account"}
+              {t(busy ? "donor.register.creating" : "donor.register.submit")}
             </button>
             <p className="auth-foot">
-              <Link to="/login">I already have an account</Link>
+              <Link to="/login">{t("donor.register.have_account")}</Link>
             </p>
           </form>
         </section>
 
         <section className="panel side-panel" aria-labelledby="donor-view">
-          <h2 id="donor-view">What you will see</h2>
+          <h2 id="donor-view">{t("donor.register.view_title")}</h2>
           <dl className="schedule">
-            <div className="schedule-row">
-              <dt>Pledged</dt>
-              <dd>What you offer and the day you drop it off</dd>
-            </div>
-            <div className="schedule-row">
-              <dt>Received</dt>
-              <dd>How many the centre took into stock</dd>
-            </div>
-            <div className="schedule-row">
-              <dt>Given out</dt>
-              <dd>How many went to seniors</dd>
-            </div>
-            <div className="schedule-row">
-              <dt>In stock</dt>
-              <dd>How many are still waiting at the centre</dd>
-            </div>
-            <div className="schedule-row">
-              <dt>Written off</dt>
-              <dd>How many expired or could not be used</dd>
-            </div>
+            {DONOR_VIEW.map(([term, text]) => (
+              <div key={term} className="schedule-row">
+                <dt>{t(term)}</dt>
+                <dd>{t(text)}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="side-note">Who received your goods stays private</p>
-          <p className="side-note">Food needs at least 30 days before it expires, and electrical items must be new</p>
+          <p className="side-note">{t("donor.register.private")}</p>
+          <p className="side-note">{t("donor.register.rules")}</p>
         </section>
       </div>
     </div>

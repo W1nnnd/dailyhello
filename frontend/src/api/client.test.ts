@@ -74,3 +74,9 @@ test("a domain error has no field list", async () => {
   const err = (await apiFetch("/api/seniors").catch((e) => e)) as ApiError;
   expect(err.fields).toEqual({});
 });
+
+test("every request says which language the reader reads", async () => {
+  const fetchMock = mockFetch(200, []);
+  await apiFetch("/api/items");
+  expect((fetchMock.mock.calls[0][1].headers as Headers).get("Accept-Language")).toBe("en");
+});

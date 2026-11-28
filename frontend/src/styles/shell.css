@@ -50,15 +50,19 @@
 .senior .topbar-inner {
   min-height: calc(var(--button-height) + 2 * var(--space-md)); /* 92: the 60px Sign out with 16px above and below */
 }
+/* The staff bar holds the six links, the name, the centre, the language switch and Sign out: 20px between the
+   groups (and 8px inside each link) keeps them on one line at 1440px with the text at 125%. */
+.staff .topbar-inner {
+  column-gap: var(--space-lg);
+}
 .nav {
   display: flex;
   align-self: stretch; /* the active page's 2px mark sits on the bar's hairline */
-  gap: var(--space-xxs);
 }
 .nav-link {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-sm);
+  padding: 0 var(--space-xs); /* 16px between two labels; leaves the language switch room on the line at 125% text */
   border-top: 2px solid transparent; /* balances the 2px mark below, so the label stays centred in the bar */
   border-bottom: 2px solid transparent;
   color: var(--color-slate);
@@ -77,7 +81,7 @@
 .whoami {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm); /* the name, the language switch and Sign out */
   margin-left: auto;
 }
 .whoami-name {
@@ -91,11 +95,14 @@
   color: var(--color-slate);
   font-size: var(--font-size-caption);
 }
-/* Ghost buttons in the bar have no side padding, so their labels sit on the column's edges. */
-.topbar .btn-ghost {
+/* Ghost buttons in the bar (and the signed-out brand row) have no side padding, so their labels sit on the
+   column's edges. */
+.topbar .btn-ghost,
+.column-brand .btn-ghost {
   padding: 0;
 }
 .topbar .btn-ghost:hover,
+.column-brand .btn-ghost:hover,
 .topbar .btn-ghost[aria-expanded="true"] {
   background: none;
   text-decoration: underline;
@@ -103,6 +110,17 @@
 }
 .topbar .menu-toggle {
   display: none;
+}
+
+/* The language switch: the globe and the other language's name, at the scale's button height */
+.lang-switch .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.senior .lang-switch .icon {
+  width: 24px;
+  height: 24px;
 }
 
 /* Demo clock: a band under the bar, for staff of the demo centre only */
@@ -146,7 +164,14 @@
   padding-bottom: var(--space-section);
 }
 .column-brand {
+  display: flex;
+  flex-wrap: wrap; /* at the senior size on a narrow phone, the switch takes its own line, still on the right */
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
   margin-bottom: var(--space-section);
+}
+.column-brand .lang-switch {
+  margin-left: auto;
 }
 /* Signed out: the sign-in or register block sits in the middle of the space under the wordmark when it fits,
    and starts at the top when it is taller than the screen. */
@@ -196,6 +221,19 @@
 @media (max-width: 640px) {
   .whoami-name {
     display: none;
+  }
+  /* A senior's bar on a phone: the wordmark, then the language switch and Sign out sharing the row below, as two
+     equal 60px buttons (the three do not fit on one line at the senior size). */
+  .senior .topbar-inner {
+    row-gap: var(--space-xs);
+    padding-top: var(--space-md);
+    padding-bottom: var(--space-md);
+  }
+  .senior .whoami {
+    flex-basis: 100%;
+  }
+  .senior .whoami .btn {
+    flex: 1;
   }
   .column {
     padding-top: var(--space-xl);

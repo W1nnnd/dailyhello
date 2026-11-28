@@ -72,7 +72,9 @@
   --color-on-dark: #ffffff;
 
   /* Type, in rem (root 100% = 16px). Nothing anywhere is smaller than --font-size-min. */
-  --font-sans: "Inter Variable", -apple-system, system-ui, "Segoe UI", Helvetica, sans-serif;
+  /* Chinese uses the device's own fonts, after the Latin ones: no Chinese web font is downloaded (several MB). */
+  --font-sans: "Inter Variable", -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --font-size-heading-1: 3rem; /* 48: the sign-in greeting */
   --font-size-heading-2: 2.25rem; /* 36 */
   --font-size-heading-3: 1.75rem; /* 28 */
@@ -177,6 +179,13 @@
   --button-compact-height: var(--control-height-large); /* no compact controls at the large scale */
   --row-min-height: var(--row-height-pick);
   --target-min: var(--control-height-large);
+}
+
+/* Chinese characters are dense: body text gets more air (1.7 where English has 1.55). */
+:lang(zh-Hans) .public,
+:lang(zh-Hans) .member,
+:lang(zh-Hans) .staff {
+  --lh-body: 1.7;
 }
 
 @media (max-width: 640px) {

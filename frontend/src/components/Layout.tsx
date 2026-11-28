@@ -5,16 +5,18 @@ import { apiFetch } from "../api/client";
 import type { CentreOut, Role, UserOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { homeFor, loginPathFor } from "../auth/RequireRole";
+import { Key, useI18n } from "../i18n";
 import { BrandMark } from "./Brand";
 import DemoClock from "./DemoClock";
+import LanguageSwitch from "./LanguageSwitch";
 
-const STAFF_NAV: [string, string][] = [
-  ["Today", "/staff"],
-  ["Seniors", "/staff/seniors"],
-  ["Tasks", "/staff/tasks"],
-  ["Stock", "/staff/stock"],
-  ["Outbox", "/staff/outbox"],
-  ["Activity", "/staff/audit"],
+const STAFF_NAV: [Key, string][] = [
+  ["shell.nav.today", "/staff"],
+  ["shell.nav.seniors", "/staff/seniors"],
+  ["shell.nav.tasks", "/staff/tasks"],
+  ["shell.nav.stock", "/staff/stock"],
+  ["shell.nav.outbox", "/staff/outbox"],
+  ["shell.nav.activity", "/staff/audit"],
 ];
 
 /** The scale: big for seniors (signed in, or on the senior sign-in), the design system's own for everyone else. */
@@ -39,6 +41,7 @@ function useCentreName(user: UserOut | null): string | null {
 
 export default function Layout() {
   const { user, loading, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const role = user?.role;
@@ -59,7 +62,7 @@ export default function Layout() {
         </header>
         <main className="column">
           <p className="loading" role="status">
-            Loading…
+            {t("common.loading")}
           </p>
         </main>
       </div>
@@ -75,7 +78,7 @@ export default function Layout() {
   const wordmark = (
     <Link to={role ? homeFor(role) : "/"} className="brand">
       <BrandMark />
-      DailyHello
+      {t("common.product")}
     </Link>
   );
 
@@ -86,10 +89,10 @@ export default function Layout() {
           <div className="topbar-inner">
             {wordmark}
             {isStaff && (
-              <nav className="nav" id="staff-menu" aria-label="Staff">
+              <nav className="nav" id="staff-menu" aria-label={t("shell.staff_nav")}>
                 {STAFF_NAV.map(([label, to]) => (
                   <NavLink key={to} to={to} end={to === "/staff"} className="nav-link">
-                    {label}
+                    {t(label)}
                   </NavLink>
                 ))}
               </nav>
@@ -99,8 +102,9 @@ export default function Layout() {
                 {user.name}
                 {centreName && <span className="whoami-scope">{centreName}</span>}
               </span>
+              <LanguageSwitch senior={role === "senior"} />
               <button type="button" className={role === "senior" ? "btn btn-secondary" : "btn btn-ghost"} onClick={signOut}>
-                Sign out
+                {t("shell.sign_out")}
               </button>
             </div>
             {isStaff && (
@@ -111,7 +115,7 @@ export default function Layout() {
                 aria-controls="staff-menu"
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                Menu
+                {t("shell.menu")}
               </button>
             )}
           </div>
@@ -119,7 +123,12 @@ export default function Layout() {
         </header>
       ) : null}
       <main className={user ? "column" : "column column-public"}>
-        {!user && <div className="column-brand">{wordmark}</div>}
+        {!user && (
+          <div className="column-brand">
+            {wordmark}
+            <LanguageSwitch senior={seniorSignIn} />
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

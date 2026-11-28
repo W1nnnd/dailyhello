@@ -5,6 +5,7 @@ import type { Role } from "./api/types";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireRole, RoleHome } from "./auth/RequireRole";
 import Layout from "./components/Layout";
+import { Lang, LanguageProvider } from "./i18n";
 import DonorPage from "./pages/DonorPage";
 import FamilyPage from "./pages/FamilyPage";
 import LoginPage from "./pages/LoginPage";
@@ -26,36 +27,39 @@ function only(roles: Role[], page: ReactNode) {
   return <RequireRole roles={roles}>{page}</RequireRole>;
 }
 
-export default function App() {
+/** `lang` starts the app in that language (tests); left out, the stored choice or the browser decides. */
+export default function App({ lang }: { lang?: Lang } = {}) {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterDonorPage />} />
-            <Route path="/" element={<RoleHome />} />
+    <LanguageProvider initial={lang}>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterDonorPage />} />
+              <Route path="/" element={<RoleHome />} />
 
-            <Route path="/senior" element={only(["senior"], <SeniorHome />)} />
-            <Route path="/senior/meal" element={only(["senior"], <MealPage />)} />
-            <Route path="/senior/items" element={only(["senior"], <ItemsPage />)} />
-            <Route path="/senior/away" element={only(["senior"], <AwayPage />)} />
-            <Route path="/family" element={only(["family"], <FamilyPage />)} />
-            <Route path="/volunteer" element={only(["volunteer"], <VolunteerPage />)} />
-            <Route path="/donor" element={only(["donor"], <DonorPage />)} />
+              <Route path="/senior" element={only(["senior"], <SeniorHome />)} />
+              <Route path="/senior/meal" element={only(["senior"], <MealPage />)} />
+              <Route path="/senior/items" element={only(["senior"], <ItemsPage />)} />
+              <Route path="/senior/away" element={only(["senior"], <AwayPage />)} />
+              <Route path="/family" element={only(["family"], <FamilyPage />)} />
+              <Route path="/volunteer" element={only(["volunteer"], <VolunteerPage />)} />
+              <Route path="/donor" element={only(["donor"], <DonorPage />)} />
 
-            <Route path="/staff" element={only(["staff"], <TodayPage />)} />
-            <Route path="/staff/seniors" element={only(["staff"], <SeniorsPage />)} />
-            <Route path="/staff/seniors/:id" element={only(["staff"], <SeniorPage />)} />
-            <Route path="/staff/tasks" element={only(["staff"], <TasksPage />)} />
-            <Route path="/staff/stock" element={only(["staff"], <StockPage />)} />
-            <Route path="/staff/outbox" element={only(["staff"], <OutboxPage />)} />
-            <Route path="/staff/audit" element={only(["staff"], <AuditPage />)} />
+              <Route path="/staff" element={only(["staff"], <TodayPage />)} />
+              <Route path="/staff/seniors" element={only(["staff"], <SeniorsPage />)} />
+              <Route path="/staff/seniors/:id" element={only(["staff"], <SeniorPage />)} />
+              <Route path="/staff/tasks" element={only(["staff"], <TasksPage />)} />
+              <Route path="/staff/stock" element={only(["staff"], <StockPage />)} />
+              <Route path="/staff/outbox" element={only(["staff"], <OutboxPage />)} />
+              <Route path="/staff/audit" element={only(["staff"], <AuditPage />)} />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </LanguageProvider>
   );
 }

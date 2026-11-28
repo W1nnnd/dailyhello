@@ -6,12 +6,13 @@ import { homeFor } from "../auth/RequireRole";
 import { useAuth } from "../auth/AuthContext";
 import CentreDay from "../components/CentreDay";
 import { errorText } from "../components/ErrorMessage";
+import { Key, useI18n } from "../i18n";
 import { sgtHour } from "../utils/time";
 
 type Mode = "email" | "senior";
 
-const LOCKED_SENIOR = "Too many tries. Please wait 15 minutes, or ask the centre to reset your PIN";
-const LOCKED_EMAIL = "Too many tries. Please wait 15 minutes and try again";
+/** How long the server locks an account after too many wrong tries. */
+const LOCK_MINUTES = 15;
 
 /** "8000 0001", "+65 8000 0001" or "6580000001" → "+6580000001". The server checks the result. */
 function normalisePhone(raw: string): string {
@@ -21,30 +22,36 @@ function normalisePhone(raw: string): string {
   return `+65${compact}`;
 }
 
-function signInErrorText(err: unknown, mode: Mode): string {
-  if (err instanceof ApiError && err.status === 401) {
-    return mode === "senior" ? "Phone number or PIN is incorrect" : "Email or password is incorrect";
+type I18n = ReturnType<typeof useI18n>;
+
+function signInErrorText(err: unknown, mode: Mode, { t, tn }: I18n): string {
+  const minutes = tn("common.minutes", LOCK_MINUTES);
+  if (err instanceof ApiError && err.status === 401) return t(mode === "senior" ? "auth.wrong_pin" : "auth.wrong_password");
+  if (err instanceof ApiError && err.status === 423) {
+    return t(mode === "senior" ? "auth.locked_senior" : "auth.locked_email", { minutes });
   }
-  if (err instanceof ApiError && err.status === 423) return mode === "senior" ? LOCKED_SENIOR : LOCKED_EMAIL;
-  return errorText(err);
+  return errorText(err, t);
 }
 
-function greeting(): string {
+function greeting(): Key {
   const hour = sgtHour(new Date().toISOString());
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "auth.greeting.morning";
+  if (hour < 18) return "auth.greeting.afternoon";
+  return "auth.greeting.evening";
 }
 
 export default function LoginPage() {
   const { user, login, loginSenior } = useAuth();
+  const i18n = useI18n();
+  const { t } = i18n;
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("mode") === "senior" ? "senior" : "email";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // What went wrong, written out when shown, so a switch of language rewrites it too.
+  const [error, setError] = useState<((i18n: I18n) => string) | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
@@ -60,7 +67,7 @@ export default function LoginPage() {
     try {
       await attempt(); // the signed-in user is sent home by the redirect above
     } catch (err) {
-      setError(signInErrorText(err, mode));
+      setError(() => (now: I18n) => signInErrorText(err, mode, now));
       setBusy(false);
     }
   }
@@ -74,9 +81,9 @@ export default function LoginPage() {
     e.preventDefault();
     const number = normalisePhone(phone);
     if (!/^\+65\d{8}$/.test(number)) {
-      setError("Enter the 8 digits of your phone number");
+      setError(() => (now: I18n) => now.t("auth.enter_phone"));
     } else if (!/^\d{6}$/.test(pin)) {
-      setError("Enter your 6-digit PIN");
+      setError(() => (now: I18n) => now.t("auth.enter_pin"));
     } else {
       signIn(() => loginSenior(number, pin));
     }
@@ -84,47 +91,47 @@ export default function LoginPage() {
 
   const alert = error && (
     <p className="alert" role="alert">
-      {error}
+      {error(i18n)}
     </p>
   );
 
   return (
     <div className={`auth ${mode === "senior" ? "senior" : ""}`}>
       <header className="greeting">
-        <h1 className="hello">{greeting()}</h1>
-        <p className="sub">Daily check-ins, meals and donated goods for seniors who live alone</p>
+        <h1 className="hello">{t(greeting())}</h1>
+        <p className="sub">{t("auth.tagline")}</p>
       </header>
 
       <div className="auth-grid">
-        <section className="card auth-panel" aria-label="Sign in">
-          <div className="pill-tabs mode-switch" role="group" aria-label="Who is signing in">
+        <section className="card auth-panel" aria-label={t("auth.panel")}>
+          <div className="pill-tabs mode-switch" role="group" aria-label={t("auth.who")}>
             <button
               type="button"
               data-mode="email"
-              aria-label="Staff, volunteers, family and donors"
+              aria-label={t("auth.mode.email")}
               aria-pressed={mode === "email"}
               onClick={() => choose("email")}
             >
-              <span className="label-full">Staff, volunteers, family and donors</span>
+              <span className="label-full">{t("auth.mode.email")}</span>
               <span className="label-short" aria-hidden="true">
-                Staff and others
+                {t("auth.mode.email_short")}
               </span>
             </button>
             <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
-              Seniors
+              {t("auth.mode.senior")}
             </button>
           </div>
 
           {mode === "email" ? (
             <form key="email" className="form" onSubmit={onEmail}>
-              <h2>Sign in with your email</h2>
+              <h2>{t("auth.email.title")}</h2>
               {alert}
               <div className="field">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">{t("auth.email")}</label>
                 <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="password">Password</label>
+                <label htmlFor="password">{t("auth.password")}</label>
                 <input
                   id="password"
                   type="password"
@@ -135,18 +142,18 @@ export default function LoginPage() {
                 />
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? "Signing in…" : "Sign in"}
+                {t(busy ? "auth.signing_in" : "auth.sign_in")}
               </button>
               <p className="auth-foot">
-                Giving rice, oil or other goods? <Link to="/register">Create a donor account</Link>
+                {t("auth.donor_prompt")} <Link to="/register">{t("auth.donor_link")}</Link>
               </p>
             </form>
           ) : (
             <form key="senior" className="form" onSubmit={onSenior} noValidate>
-              <h2>Sign in with your phone</h2>
+              <h2>{t("auth.phone.title")}</h2>
               {alert}
               <div className="field">
-                <label htmlFor="phone">Phone number</label>
+                <label htmlFor="phone">{t("auth.phone")}</label>
                 <div className="phone-input">
                   <span className="phone-prefix" aria-hidden="true">
                     +65
@@ -162,11 +169,11 @@ export default function LoginPage() {
                   />
                 </div>
                 <span id="phone-hint" className="hint">
-                  The 8 digits after +65
+                  {t("auth.phone_hint")}
                 </span>
               </div>
               <div className="field">
-                <label htmlFor="pin">PIN</label>
+                <label htmlFor="pin">{t("auth.pin")}</label>
                 <input
                   id="pin"
                   className="pin"
@@ -179,11 +186,11 @@ export default function LoginPage() {
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
                 />
                 <span id="pin-hint" className="hint">
-                  The 6 numbers the centre gave you
+                  {t("auth.pin_hint")}
                 </span>
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? "Signing in…" : "Sign in"}
+                {t(busy ? "auth.signing_in" : "auth.sign_in")}
               </button>
             </form>
           )}

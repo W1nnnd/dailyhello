@@ -2,11 +2,21 @@
 
 export type Role = "staff" | "volunteer" | "senior" | "family" | "donor";
 
+/** What a person reads; the server also writes their messages in it. */
+export type Language = "en" | "zh";
+
 export interface UserOut {
   id: number;
   name: string;
   role: Role;
   centre_id: number;
+  /** Always sent by the server. Optional here so a test's user may leave it out: then the screen keeps its language. */
+  language?: Language;
+}
+
+/** PATCH /api/auth/me: what a signed-in person may change about their own account. */
+export interface UpdateMeIn {
+  language: Language;
 }
 
 export interface CentreOut {

@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import App from "../App";
+import { renderAt } from "../test/app";
+import { expectNoEnglish } from "../test/chinese";
 import { mockApi, reply, requestsTo } from "../test/mockApi";
 
 const CENTRES = [
@@ -56,4 +58,46 @@ test("an email already in use is reported and the donor stays on the form", asyn
   await fillAndSubmit();
   expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email already exists");
   expect(window.location.pathname).toBe("/register");
+});
+
+describe("the donor registration page in Chinese has no English left", () => {
+  const NAMES = ["Demo Active Ageing Centre", "Kampung Admiralty AAC", "Grace Ong", GRACE_EMAIL];
+
+  async function fillInChinese() {
+    await userEvent.type(screen.getByLabelText("您的姓名"), "Grace Ong");
+    await userEvent.type(screen.getByLabelText("电子邮箱"), GRACE_EMAIL);
+    await userEvent.type(screen.getByLabelText("密码"), "give-rice-2026");
+    await screen.findByRole("option", { name: "Kampung Admiralty AAC" });
+    await userEvent.selectOptions(screen.getByLabelText("中心"), "Kampung Admiralty AAC");
+    await userEvent.click(screen.getByRole("button", { name: "注册捐赠者账号" }));
+  }
+
+  test("while the centres load, and once they have", async () => {
+    let release: (list: unknown) => void = () => {};
+    mockApi({ "GET /api/centres": () => new Promise((resolve) => (release = resolve)) });
+    const { container } = renderAt("/register", { lang: "zh" });
+    expect(screen.getByRole("option", { name: "正在加载中心…" })).toBeInTheDocument();
+    expectNoEnglish(container);
+    release(CENTRES);
+    expect(await screen.findByRole("option", { name: "请选择中心" })).toBeInTheDocument();
+    expectNoEnglish(container, NAMES);
+  });
+
+  test("with the server's error shown", async () => {
+    mockApi({
+      "GET /api/centres": CENTRES,
+      "POST /api/auth/register-donor": reply(409, { error: "email_taken", message: "这个电子邮箱已经有账号了" }),
+    });
+    const { container } = renderAt("/register", { lang: "zh" });
+    await fillInChinese();
+    expect(await screen.findByRole("alert")).toHaveTextContent("这个电子邮箱已经有账号了");
+    expectNoEnglish(container, NAMES);
+  });
+
+  test("when the centres cannot be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const { container } = renderAt("/register", { lang: "zh" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("连不上服务器");
+    expectNoEnglish(container);
+  });
 });

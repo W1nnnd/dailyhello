@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { apiFetch } from "../api/client";
 import type { MessageOut } from "../api/types";
-import { formatSgt } from "../utils/time";
+import { useI18n } from "../i18n";
 import { IconBell } from "./icons";
 
 const SHOWN = 5;
@@ -23,6 +23,7 @@ function once(messages: MessageOut[]): MessageOut[] {
 export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
   const [messages, setMessages] = useState<MessageOut[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const { t, fmt } = useI18n();
 
   const load = useCallback(() => {
     setFailed(false);
@@ -35,22 +36,22 @@ export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
 
   return (
     <section className="member-section" aria-labelledby="notices-title">
-      <h2 id="notices-title">Notices</h2>
+      <h2 id="notices-title">{t("common.notices.title")}</h2>
       {failed ? (
         <div className="member-stack">
           <p className="alert" role="alert">
-            We cannot load your notices right now
+            {t("common.notices.failed")}
           </p>
           <button type="button" className="btn btn-secondary member-retry" onClick={load}>
-            Try again
+            {t("common.try_again")}
           </button>
         </div>
       ) : messages === null ? (
         <p className="loading" role="status">
-          Loading notices…
+          {t("common.notices.loading")}
         </p>
       ) : messages.length === 0 ? (
-        <p className="empty">No notices yet</p>
+        <p className="empty">{t("common.notices.empty")}</p>
       ) : (
         <ul className="notice-list" aria-labelledby="notices-title">
           {messages.map((m) => (
@@ -61,7 +62,7 @@ export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
               <div className="notice-text">
                 <p className="notice-body">{m.body}</p>
                 <time className="notice-time" dateTime={m.created_at}>
-                  {formatSgt(m.created_at)}
+                  {fmt.formatSgt(m.created_at)}
                 </time>
               </div>
             </li>

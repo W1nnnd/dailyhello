@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { TOKEN_KEY } from "../api/client";
 import type { UserOut } from "../api/types";
 import App from "../App";
+import type { Lang } from "../i18n";
 import { mockApi } from "./mockApi";
 
 /** Signs `user` in and answers the shell's call; `routes` add the page's own. */
@@ -13,17 +14,19 @@ export function signedInAs(user: UserOut, routes: Record<string, unknown> = {}) 
   return mockApi({ "GET /api/auth/me": user, ...routes });
 }
 
-export function renderAt(path: string) {
+/** In English (the test browser is en-US) unless `lang` says otherwise; a signed-in user's own `language` then
+ *  wins, as in the app. */
+export function renderAt(path: string, { lang }: { lang?: Lang } = {}) {
   window.history.pushState({}, "", path);
-  return render(<App />);
+  return render(<App lang={lang} />);
 }
 
 /** As the app runs in development (main.tsx): StrictMode mounts each component's effects twice. */
-export function renderStrictAt(path: string) {
+export function renderStrictAt(path: string, { lang }: { lang?: Lang } = {}) {
   window.history.pushState({}, "", path);
   return render(
     <StrictMode>
-      <App />
+      <App lang={lang} />
     </StrictMode>,
   );
 }
