@@ -9,6 +9,7 @@ import "@fontsource-variable/inter";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
+import "./styles/pictures.css"; // before the pages' own styles, which size their pictures over its defaults
 import "./styles/auth.css";
 import "./styles/senior.css";
 import "./styles/diet.css";

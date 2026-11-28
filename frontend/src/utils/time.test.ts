@@ -1,4 +1,4 @@
-import { awayDays, dayParts, formatDay, formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso } from "./time";
+import { awayDays, dayParts, formatDay, formatSgt, formatSgtDay, formatSgtTime, isoToSgtLocal, sgtDate, sgtHour, sgtLocalToIso, sgtTimeOfDay } from "./time";
 
 test("formatSgt shows Singapore time", () => {
   expect(formatSgt("2026-12-01T11:00:00Z")).toBe("1 Dec 2026, 19:00");
@@ -77,4 +77,14 @@ describe("in Chinese", () => {
     expect(awayDays("2026-12-28", "2027-01-02", "2026-12-01", "zh")).toBe("12月28日至2027年1月2日");
     expect(awayDays("2026-11-26", "2026-12-03", "2026-11-27", "en")).toBe("26 Nov to 3 Dec");
   });
+});
+
+test("sgtTimeOfDay is morning before noon, day until 18:00 and evening after, in Singapore", () => {
+  expect(sgtTimeOfDay("2026-11-30T16:00:00Z")).toBe("morning"); // 00:00
+  expect(sgtTimeOfDay("2026-11-30T23:30:00Z")).toBe("morning"); // 07:30
+  expect(sgtTimeOfDay("2026-12-01T03:59:00Z")).toBe("morning"); // 11:59
+  expect(sgtTimeOfDay("2026-12-01T04:00:00Z")).toBe("day"); // 12:00
+  expect(sgtTimeOfDay("2026-12-01T09:59:00Z")).toBe("day"); // 17:59
+  expect(sgtTimeOfDay("2026-12-01T10:00:00Z")).toBe("evening"); // 18:00
+  expect(sgtTimeOfDay("2026-12-01T15:59:00Z")).toBe("evening"); // 23:59
 });

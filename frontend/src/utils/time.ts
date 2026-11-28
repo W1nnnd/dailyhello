@@ -70,6 +70,16 @@ export function sgtHour(iso: string): number {
   return sgtWall(iso).getUTCHours();
 }
 
+/** The part of the Singapore day: the greetings and the block scene (components/pictures) share it. */
+export type TimeOfDay = "morning" | "day" | "evening";
+
+/** Morning before 12:00, day until 18:00, evening after, by the Singapore clock. */
+export function sgtTimeOfDay(iso: string): TimeOfDay {
+  const hour = sgtHour(iso);
+  if (hour < 12) return "morning";
+  return hour < 18 ? "day" : "evening";
+}
+
 const dateOnly = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const weekdayOnly = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short" });
 const dateNoYear = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });

@@ -50,6 +50,20 @@
   --color-warning: #dd5b00;
   --color-error: #e03131;
 
+  /* Grounds (docs/design-system.md, "Warmth and pictures"): what a page lies on. Cards and the top bar stay
+     canvas white on it. Text on a ground is ink, charcoal or slate; steel and link-blue fall under 4.5:1 there. */
+  --color-ground: var(--color-tint-cream); /* signed-out, senior, family, volunteer and donor pages */
+  --color-ground-staff: var(--color-surface); /* staff pages: quiet grey */
+  /* A service's own tint, the same wherever the service appears: its tile, its band, its picture's ground */
+  --service-meal-bg: var(--color-tint-peach); /* meals */
+  --service-goods-bg: var(--color-tint-mint); /* donated goods */
+  --service-away-bg: var(--color-tint-sky); /* away dates */
+  --service-visit-bg: var(--color-tint-lavender); /* visits and call-backs */
+  /* The sky of the block scene, and of a band that holds it, by the Singapore time of day */
+  --sky-morning-bg: var(--color-tint-peach);
+  --sky-day-bg: var(--color-tint-sky);
+  --sky-evening-bg: var(--color-tint-lavender);
+
   /* Care states: pastel tint with deep text, 4.5:1 or better (design-system.md §5; darkened where the source fell short) */
   --state-ok-bg: var(--color-tint-mint); /* checked in, done, delivered */
   --state-ok-ink: #157a2c; /* brand-green darkened: 4.64:1 on mint */
@@ -151,7 +165,7 @@
   --text-small: var(--font-size-body-sm);
   --lh-small: 1.5;
   --text-button: var(--font-size-button-md);
-  --text-secondary: var(--color-slate); /* 6.9:1 on white, 6.3:1 on surface */
+  --text-secondary: var(--color-slate); /* 6.8:1 on white, 6.2:1 on either ground, 5.3:1 or more on a band's tint */
   --weight-button: var(--font-weight-button);
   --control-height: var(--control-height-standard);
   --button-height: var(--control-height-standard);
@@ -172,7 +186,7 @@
   --text-small: var(--font-size-senior-small);
   --lh-small: 1.45;
   --text-button: var(--font-size-senior-body);
-  --text-secondary: var(--color-charcoal); /* rule 1: 7:1 or more for senior text; 12.5:1 on white, 11.4:1 on surface */
+  --text-secondary: var(--color-charcoal); /* rule 1: 7:1 or more for senior text; 12.3:1 on white, 11.2:1 on the cream ground, 9.5:1 or more on a band's tint */
   --weight-button: var(--font-weight-button-senior);
   --control-height: var(--control-height-large);
   --button-height: var(--control-height-large);
