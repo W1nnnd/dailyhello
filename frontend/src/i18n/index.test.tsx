@@ -1,4 +1,4 @@
-import { renderHook, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 
@@ -75,7 +75,7 @@ describe("which language the app speaks", () => {
     browserLanguage("zh-SG");
     mockApi({});
     renderAt("/login");
-    expect(await screen.findByRole("heading", { name: "用电子邮箱登录" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "用电邮登录" })).toBeInTheDocument();
   });
 
   test("a browser in another language gets English", async () => {
@@ -141,7 +141,7 @@ describe("which language the app speaks", () => {
     const fetchMock = mockApi({});
     renderAt("/login");
     await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
-    expect(await screen.findByRole("heading", { name: "用电子邮箱登录" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "用电邮登录" })).toBeInTheDocument();
     expect(requestsTo(fetchMock, "PATCH /api/auth/me")).toHaveLength(0);
     expect(localStorage.getItem("dh_lang")).toBe("zh");
   });
@@ -152,7 +152,7 @@ describe("which language the app speaks", () => {
     await userEvent.type(screen.getByLabelText("Email"), "half-typed");
     await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
 
-    expect(screen.getByLabelText("电子邮箱")).toHaveValue("half-typed");
+    expect(screen.getByLabelText("电邮")).toHaveValue("half-typed");
   });
 
   test("the html lang attribute follows", async () => {
@@ -188,5 +188,93 @@ describe("which language the app speaks", () => {
     renderAt("/volunteer");
     expect(await screen.findByRole("button", { name: "退出" })).toBeInTheDocument();
     expect(localStorage.getItem("dh_lang")).toBe("zh");
+  });
+});
+
+describe("a form's own validation speaks the language on screen", () => {
+  function Form() {
+    const { setLang } = useI18n();
+    return (
+      <form>
+        <label htmlFor="name">name</label>
+        <input id="name" required />
+        <label htmlFor="mail">mail</label>
+        <input id="mail" type="email" />
+        <label htmlFor="pw">pw</label>
+        <input id="pw" type="password" minLength={8} maxLength={20} />
+        <label htmlFor="age">age</label>
+        <input id="age" type="number" min={1} max={9} step={2} />
+        <label htmlFor="code">code</label>
+        <input id="code" pattern="[0-9]+" />
+        <button type="button" onClick={() => setLang("en")}>
+          to English
+        </button>
+      </form>
+    );
+  }
+
+  function renderForm(lang: "en" | "zh") {
+    render(
+      <LanguageProvider initial={lang}>
+        <Form />
+      </LanguageProvider>,
+    );
+    return (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+  }
+
+  test("an empty required field says so in Chinese, and in English", () => {
+    let field = renderForm("zh");
+    expect(field("name").checkValidity()).toBe(false);
+    expect(field("name").validationMessage).toBe("请填写此项");
+    cleanup();
+    field = renderForm("en");
+    field("name").checkValidity();
+    expect(field("name").validationMessage).toBe("Fill in this field");
+  });
+
+  test("a wrong email, a short password, a pattern and a number out of range each get their own sentence", async () => {
+    const field = renderForm("zh");
+    await userEvent.type(field("mail"), "not-an-email");
+    field("mail").checkValidity();
+    expect(field("mail").validationMessage).toBe("请输入有效的电邮地址");
+
+    // jsdom does not check minLength (browsers do, once the field is edited): stand in for the browser's verdict.
+    const pw = field("pw");
+    const real = pw.validity;
+    Object.defineProperty(pw, "validity", { configurable: true, get: () => ({ ...real, valid: false, tooShort: true, valueMissing: false }) });
+    pw.dispatchEvent(new Event("invalid"));
+    expect(pw.validationMessage).toBe("至少需要 8 个字符");
+
+    await userEvent.type(field("code"), "abc");
+    field("code").checkValidity();
+    expect(field("code").validationMessage).toBe("请按所示格式填写");
+
+    await userEvent.type(field("age"), "11");
+    field("age").checkValidity();
+    expect(field("age").validationMessage).toBe("不能大于 9");
+  });
+
+  test("after typing, the field is valid again", async () => {
+    const field = renderForm("zh");
+    field("name").checkValidity();
+    expect(field("name").validationMessage).toBe("请填写此项");
+    await userEvent.type(field("name"), "Tan");
+    expect(field("name").checkValidity()).toBe(true);
+    expect(field("name").validationMessage).toBe("");
+  });
+
+  test("a sentence on show is rewritten when the language switches", async () => {
+    const field = renderForm("zh");
+    field("name").checkValidity();
+    await userEvent.click(screen.getByRole("button", { name: "to English" }));
+    expect(field("name").validationMessage).toBe("Fill in this field");
+  });
+
+  test("a constraint outside the list keeps the browser's message", async () => {
+    const field = renderForm("zh");
+    await userEvent.type(field("age"), "4"); // in range, but off the step of 2 from 1
+    expect(field("age").validity.stepMismatch).toBe(true);
+    field("age").checkValidity();
+    expect(field("age").validity.customError).toBe(false);
   });
 });

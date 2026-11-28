@@ -65,11 +65,11 @@ describe("the donor registration page in Chinese has no English left", () => {
 
   async function fillInChinese() {
     await userEvent.type(screen.getByLabelText("您的姓名"), "Grace Ong");
-    await userEvent.type(screen.getByLabelText("电子邮箱"), GRACE_EMAIL);
+    await userEvent.type(screen.getByLabelText("电邮"), GRACE_EMAIL);
     await userEvent.type(screen.getByLabelText("密码"), "give-rice-2026");
     await screen.findByRole("option", { name: "Kampung Admiralty AAC" });
     await userEvent.selectOptions(screen.getByLabelText("中心"), "Kampung Admiralty AAC");
-    await userEvent.click(screen.getByRole("button", { name: "注册捐赠者账号" }));
+    await userEvent.click(screen.getByRole("button", { name: "注册捐赠者账户" }));
   }
 
   test("while the centres load, and once they have", async () => {
@@ -86,11 +86,11 @@ describe("the donor registration page in Chinese has no English left", () => {
   test("with the server's error shown", async () => {
     mockApi({
       "GET /api/centres": CENTRES,
-      "POST /api/auth/register-donor": reply(409, { error: "email_taken", message: "这个电子邮箱已经有账号了" }),
+      "POST /api/auth/register-donor": reply(409, { error: "email_taken", message: "这个电邮地址已经注册过账户了" }),
     });
     const { container } = renderAt("/register", { lang: "zh" });
     await fillInChinese();
-    expect(await screen.findByRole("alert")).toHaveTextContent("这个电子邮箱已经有账号了");
+    expect(await screen.findByRole("alert")).toHaveTextContent("这个电邮地址已经注册过账户了");
     expectNoEnglish(container, NAMES);
   });
 

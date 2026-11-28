@@ -4,6 +4,7 @@
 // It parses every non-test .ts and .tsx under src/ (not src/i18n/, src/api/types.ts or src/test/) with the
 // TypeScript compiler and fails on:
 //   - JSX text containing a letter;
+//   - a string literal or template shown as a JSX child, directly or through ?:, &&, || or ?? (one word is enough);
 //   - a string-literal value of aria-label, aria-description, placeholder, title, alt or label;
 //   - any other string literal or template holding two or more words of letters separated by a space,
 // unless the line carries `// i18n-ignore: <reason>`. Class names, `new Error(...)` for developers, imports, and
@@ -112,18 +113,44 @@ function textsOf(node: ts.Node): string[] | undefined {
   return undefined;
 }
 
+/** The strings a JSX child expression puts on screen: itself, or a branch of ?:, &&, || or ?? (not a condition, not
+ *  a call's argument). */
+function shownStrings(node: ts.Expression): ts.Node[] {
+  if (ts.isParenthesizedExpression(node)) return shownStrings(node.expression);
+  if (textsOf(node)) return [node];
+  if (ts.isConditionalExpression(node)) return [...shownStrings(node.whenTrue), ...shownStrings(node.whenFalse)];
+  if (ts.isBinaryExpression(node)) {
+    const op = node.operatorToken.kind;
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken) return shownStrings(node.right);
+    if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+      return [...shownStrings(node.left), ...shownStrings(node.right)];
+    }
+  }
+  return [];
+}
+
 /** Every literal a reader would meet in one file, as "line: text". */
 function literalsIn(path: string, source: string): string[] {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const lines = source.split("\n");
   const found: string[] = [];
+  const reported = new Set<ts.Node>();
   const report = (node: ts.Node, text: string) => {
+    if (reported.has(node)) return;
+    reported.add(node);
     const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line;
     if (IGNORE.test(lines[line])) return;
     found.push(`${path}:${line + 1}: ${JSON.stringify(text.trim())}`);
   };
 
   const visit = (node: ts.Node) => {
+    // A string shown as a JSX child is JSX text in all but syntax: one word is enough.
+    if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+      for (const shown of shownStrings(node.expression)) {
+        const texts = textsOf(shown)!;
+        if (texts.some((t) => /\p{L}/u.test(t))) report(shown, texts.join("…"));
+      }
+    }
     if (ts.isJsxText(node)) {
       if (/\p{L}/u.test(node.text)) report(node, node.text);
       return;
@@ -201,6 +228,34 @@ describe("what the guard catches", () => {
         'const e = "senior";',
         'const f = "Two words"; // i18n-ignore: a fixture',
         "const g = <p>{name} · 12:00</p>;",
+      ].join("\n"),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test("a one-word string shown as a JSX child, through ?:, &&, || or ??", () => {
+    const found = literalsIn(
+      "x.tsx",
+      [
+        'const a = <p>{busy ? "Saving" : "Save"}</p>;',
+        'const b = <p>{count && "Done"}</p>;',
+        'const c = <p>{name || "Nobody"}</p>;',
+        'const d = <p>{name ?? `Nobody`}</p>;',
+        'const e = <p>{"Hello"}</p>;',
+        'const f = <p>{(ok ? "Yes" : "No")}</p>;',
+      ].join("\n"),
+    );
+    expect(found.map((f) => f.split(":")[1])).toEqual(["1", "1", "2", "3", "4", "5", "6", "6"]);
+  });
+
+  test("not a one-word code inside a JSX child that is not shown: a call's argument, a comparison", () => {
+    const found = literalsIn(
+      "x.tsx",
+      [
+        'const a = <p>{t(busy ? "a.saving" : "a.save")}</p>;',
+        'const b = <p>{mode === "senior" && t("k")}</p>;',
+        'const c = <p>{open ? <b>{t("k")}</b> : null}</p>;',
+        'const d = <p>{"07:00"}</p>;',
       ].join("\n"),
     );
     expect(found).toEqual([]);

@@ -81,6 +81,64 @@ function show(lang: Lang): void {
   document.documentElement.lang = htmlLangOf(lang);
 }
 
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+function isField(target: EventTarget | null): target is Field {
+  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement;
+}
+
+/** The app's sentence for the constraint a field fails, or null to keep the browser's own message. */
+function validationText(lang: Lang, el: Field): string | null {
+  const v = el.validity;
+  const input = el as HTMLInputElement;
+  if (v.valueMissing) return translate(lang, "common.form.required");
+  if (v.typeMismatch && input.type === "email") return translate(lang, "common.form.email");
+  if (v.badInput) return translate(lang, "common.form.number");
+  if (v.tooShort) return translate(lang, "common.form.too_short", { min: input.minLength });
+  if (v.tooLong) return translate(lang, "common.form.too_long", { max: input.maxLength });
+  if (v.patternMismatch) return translate(lang, "common.form.pattern");
+  if (v.rangeUnderflow) return translate(lang, "common.form.too_low", { min: input.min });
+  if (v.rangeOverflow) return translate(lang, "common.form.too_high", { max: input.max });
+  return null;
+}
+
+/** The browser's own validation (required, type="email", minLength…) speaks the language on screen, for every form in
+ *  the app: when a field fails, its message becomes the app's sentence; editing the field clears it, so a corrected
+ *  field is valid again; a switch of language rewrites a sentence still showing. Forms with noValidate never ask. */
+function useFormValidationLanguage(lang: Lang): void {
+  const marked = useRef(new Set<Field>());
+  useEffect(() => {
+    const fields = marked.current;
+    const write = (el: Field) => {
+      el.setCustomValidity(""); // the field's own constraints, without an earlier sentence of ours
+      const text = validationText(lang, el);
+      if (text) {
+        el.setCustomValidity(text);
+        fields.add(el);
+      } else fields.delete(el);
+    };
+    const onInvalid = (e: Event) => {
+      if (isField(e.target)) write(e.target);
+    };
+    const onEdit = (e: Event) => {
+      if (isField(e.target) && fields.delete(e.target)) e.target.setCustomValidity("");
+    };
+    for (const el of [...fields]) {
+      if (el.isConnected) write(el);
+      else fields.delete(el);
+    }
+    // "invalid" does not bubble: listen in the capture phase.
+    document.addEventListener("invalid", onInvalid, true);
+    document.addEventListener("input", onEdit, true);
+    document.addEventListener("change", onEdit, true);
+    return () => {
+      document.removeEventListener("invalid", onInvalid, true);
+      document.removeEventListener("input", onEdit, true);
+      document.removeEventListener("change", onEdit, true);
+    };
+  }, [lang]);
+}
+
 interface LanguageState {
   lang: Lang;
   choose: (lang: Lang) => void; // the reader's own switch
@@ -100,6 +158,7 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
   const saveToAccount = useRef<((lang: Lang) => void) | null>(null);
 
   useEffect(() => show(lang), [lang]);
+  useFormValidationLanguage(lang);
 
   const adopt = useCallback((next: Lang) => {
     show(next);

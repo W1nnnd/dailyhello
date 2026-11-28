@@ -191,7 +191,7 @@ def test_validation_error_in_chinese_says_what_is_wrong(client, db):
     assert [(e["type"], e["loc"]) for e in detail] == [
         ("value_error", ["body", "email"]), ("string_too_short", ["body", "password"]),
         ("int_parsing", ["body", "centre_id"])]
-    assert "电子邮件" in detail[0]["msg"]
+    assert "电邮" in detail[0]["msg"]
     assert "8" in detail[1]["msg"] and "字符" in detail[1]["msg"]
     assert "整数" in detail[2]["msg"]
     missing = client.post("/api/auth/register-donor", json={"name": "Dora", "password": "longenough",

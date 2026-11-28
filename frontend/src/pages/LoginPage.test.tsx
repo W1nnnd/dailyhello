@@ -128,13 +128,13 @@ test("the email tab shows a short label on narrow screens but keeps its full nam
 
 describe("the sign-in page in Chinese has no English left", () => {
   test("in email mode, with a wrong password shown", async () => {
-    mockApi({ "POST /api/auth/login": reply(401, { error: "invalid_credentials", message: "电子邮箱或密码不正确" }) });
+    mockApi({ "POST /api/auth/login": reply(401, { error: "invalid_credentials", message: "电邮或密码不正确" }) });
     const { container } = renderAt("/login", { lang: "zh" });
     expectNoEnglish(container);
-    await userEvent.type(screen.getByLabelText("电子邮箱"), AHMAD_EMAIL);
+    await userEvent.type(screen.getByLabelText("电邮"), AHMAD_EMAIL);
     await userEvent.type(screen.getByLabelText("密码"), "wrong-pass");
     await userEvent.click(screen.getByRole("button", { name: "登录" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("电子邮箱或密码不对");
+    expect(await screen.findByRole("alert")).toHaveTextContent("电邮或密码不正确");
     expectNoEnglish(container, [AHMAD_EMAIL]);
   });
 
@@ -162,14 +162,14 @@ describe("the sign-in page in Chinese has no English left", () => {
 
     answer = reply(401, { error: "invalid_credentials", message: "手机号码或密码不正确" });
     await userEvent.click(screen.getByRole("button", { name: "登录" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("手机号码或 6 位数字密码不对");
+    expect(await screen.findByRole("alert")).toHaveTextContent("手机号码或 6 位数字密码不正确");
     expectNoEnglish(container);
   });
 
   test("when the server cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     const { container } = renderAt("/login", { lang: "zh" });
-    await userEvent.type(screen.getByLabelText("电子邮箱"), AHMAD_EMAIL);
+    await userEvent.type(screen.getByLabelText("电邮"), AHMAD_EMAIL);
     await userEvent.type(screen.getByLabelText("密码"), "a-pass");
     await userEvent.click(screen.getByRole("button", { name: "登录" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("连不上服务器");
