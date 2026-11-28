@@ -258,27 +258,36 @@ MEAL_STALLS = {
     "bmc": ("bukit-merah-central-blk-163-bukit-merah-central-food-centre",
             "Bukit Merah Central Blk 163 (Bukit Merah Central Food Centre)"),
 }
-# (days ago, senior, centre, stall no, stall name, dish no, dish name, cents, tags, volunteer)
+# (days ago, senior, centre, stall no, stall name, stall name zh, dish no, dish name, dish name zh, cents, tags,
+# volunteer): the names are those of hawker-directory's data/stalls.json
 PAST_MEALS = [
-    (1, "tan", "r85", 1, "Redhill Fishball Noodles", 1, "Fishball noodle soup", 400, ["less_oil_salt", "soft"], "ahmad"),
-    (2, "tan", "r85", 3, "Teck Seng Hainanese Rice", 1, "Poached chicken rice", 450, ["less_oil_salt", "soft"], "ahmad"),
-    (8, "tan", "bmc", 2, "Sunrise Economy Rice", 4, "Steamed egg with vegetables rice", 450, ["soft", "less_oil_salt"],
-     "siti"),
-    (9, "tan", "bmc", 1, "Ah Lian Porridge", 2, "Fish slice porridge", 400, ["soft", "less_oil_salt"], "ahmad"),
-    (3, "wong", "r79", 2, "Fresh Soy Bean Corner", 4, "Steamed egg custard", 330, ["soft", "less_oil_salt"], "kumar"),
-    (10, "wong", "bmc", 1, "Ah Lian Porridge", 5, "Chicken porridge", 380, ["soft", "less_oil_salt"], "siti"),
-    (2, "ng", "r79", 1, "Mdm Tan Peranakan Kitchen", 5, "Steamed otak with rice", 450, ["soft", "less_oil_salt"],
-     "weijie"),
-    (8, "yusof", "r85", 3, "Teck Seng Hainanese Rice", 2, "Soy sauce chicken rice", 450, ["soft"], "kumar"),
+    (1, "tan", "r85", 1, "Redhill Fishball Noodles", "红山鱼圆面", 1, "Fishball noodle soup", "鱼圆面汤", 400,
+     ["less_oil_salt", "soft"], "ahmad"),
+    (2, "tan", "r85", 3, "Teck Seng Hainanese Rice", "德成海南饭", 1, "Poached chicken rice", "白切鸡饭", 450,
+     ["less_oil_salt", "soft"], "ahmad"),
+    (8, "tan", "bmc", 2, "Sunrise Economy Rice", "日出经济饭", 4, "Steamed egg with vegetables rice", "蒸蛋蔬菜饭",
+     450, ["soft", "less_oil_salt"], "siti"),
+    (9, "tan", "bmc", 1, "Ah Lian Porridge", "阿莲粥品", 2, "Fish slice porridge", "鱼片粥", 400,
+     ["soft", "less_oil_salt"], "ahmad"),
+    (3, "wong", "r79", 2, "Fresh Soy Bean Corner", "鲜豆浆小站", 4, "Steamed egg custard", "蒸蛋", 330,
+     ["soft", "less_oil_salt"], "kumar"),
+    (10, "wong", "bmc", 1, "Ah Lian Porridge", "阿莲粥品", 5, "Chicken porridge", "鸡肉粥", 380,
+     ["soft", "less_oil_salt"], "siti"),
+    (2, "ng", "r79", 1, "Mdm Tan Peranakan Kitchen", "陈女士娘惹小厨", 5, "Steamed otak with rice", "蒸乌达配饭", 450,
+     ["soft", "less_oil_salt"], "weijie"),
+    (8, "yusof", "r85", 3, "Teck Seng Hainanese Rice", "德成海南饭", 2, "Soy sauce chicken rice", "豉油鸡饭", 450,
+     ["soft"], "kumar"),
 ]
 
 
 def _meals(b: _Build) -> None:
-    for days_ago, senior, centre, stall_no, stall, dish_no, dish, cents, tags, volunteer in PAST_MEALS:
+    for (days_ago, senior, centre, stall_no, stall, stall_zh, dish_no, dish, dish_zh, cents, tags,
+         volunteer) in PAST_MEALS:
         centre_id, centre_name = MEAL_STALLS[centre]
         order = MealOrder(senior_id=b.users[senior].id, day=b.day(days_ago), meal="lunch", centre_id=centre_id,
-                          centre_name=centre_name, stall_name=stall, dish_id=f"{centre_id}-s{stall_no}-d{dish_no}",
-                          dish_name=dish, price_cents=cents, tags=tags, status="delivered",
+                          centre_name=centre_name, stall_name=stall, stall_name_zh=stall_zh,
+                          dish_id=f"{centre_id}-s{stall_no}-d{dish_no}", dish_name=dish, dish_name_zh=dish_zh,
+                          price_cents=cents, tags=tags, status="delivered",
                           created_at=b.at(days_ago, 8, 40))
         b.session.add(order)
         b.session.flush()

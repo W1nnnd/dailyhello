@@ -100,6 +100,13 @@ _DISHES = {  # id: (centre, stall, name, price_cents, tags)
 }
 
 
+_ZH = {  # id: (stall, dish) in Chinese, as the real directory carries them
+    "d-porridge": ("阿林摊", "鱼片粥"), "d-rice": ("阿林摊", "鸡饭"), "d-cheap": ("阿林摊", "咖啡配吐司"),
+    "d-big": ("阿林摊", "宴席套餐"), "d-noodle": ("贝塔面档", "鱼圆面"), "d-far": ("远方摊", "远方饭"),
+    "d-beef": ("阿林摊", "牛肉河粉"),
+}
+
+
 class FakeHawkerClient:
     """A small fixed directory. Records every call's arguments, so tests can see exactly what core-api sent."""
 
@@ -115,7 +122,7 @@ class FakeHawkerClient:
 
     def _dish(self, dish_id):
         centre, stall, name, price, tags = _DISHES[dish_id]
-        return {"id": dish_id, "name": name, "price_cents": price, "tags": tags}, stall, centre
+        return {"id": dish_id, "name": name, "name_zh": _ZH[dish_id][1], "price_cents": price, "tags": tags}, stall, centre
 
     def nearest(self, x, y, day, limit):
         self._enter(op="nearest", x=x, y=y, day=day, limit=limit)
@@ -132,14 +139,16 @@ class FakeHawkerClient:
         for dish_id, (centre, stall, *_rest) in _DISHES.items():
             if centre == centre_id:
                 stalls.setdefault(stall, []).append(self._dish(dish_id)[0])
-        return [{"id": f"{centre_id}-{n}", "name": n, "dishes": d} for n, d in stalls.items()]
+        zh = {stall: _ZH[i][0] for i, (_c, stall, *_r) in _DISHES.items()}
+        return [{"id": f"{centre_id}-{n}", "name": n, "name_zh": zh[n], "dishes": d} for n, d in stalls.items()]
 
     def dish(self, dish_id):
         self._enter(op="dish", dish_id=dish_id)
         if dish_id not in _DISHES:
             raise NotFound("not_found", "Not found")
         dish, stall, centre = self._dish(dish_id)
-        return {"dish": dish, "stall_name": stall, "centre_id": centre, "centre_name": _CENTRES[centre][0]}
+        return {"dish": dish, "stall_name": stall, "stall_name_zh": _ZH[dish_id][0], "centre_id": centre,
+                "centre_name": _CENTRES[centre][0]}
 
 
 @pytest.fixture

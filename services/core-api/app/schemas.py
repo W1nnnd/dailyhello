@@ -473,8 +473,10 @@ class MealOrderOut(BaseModel):
     centre_id: str
     centre_name: str
     stall_name: str
+    stall_name_zh: str | None
     dish_id: str
     dish_name: str
+    dish_name_zh: str | None
     price_cents: int
     tags: list[str]
     status: Literal["placed", "cancelled", "delivered", "failed"]
@@ -491,7 +493,9 @@ class StaffMealOut(BaseModel):
     day: date
     meal: MealKind
     dish_name: str
+    dish_name_zh: str | None
     stall_name: str
+    stall_name_zh: str | None
     centre_name: str
     price_cents: int
     status: str
@@ -559,7 +563,9 @@ class SeniorMealOut(BaseModel):
     id: int
     meal: MealKind
     dish_name: str
+    dish_name_zh: str | None
     stall_name: str
+    stall_name_zh: str | None
     window_start: datetime
     window_end: datetime
     status: str

@@ -66,7 +66,7 @@ def test_a_dish_from_a_centre_closed_today_is_refused(client, db, hawker):
     assert db.scalars(select(MealOrder)).all() == []
 
 
-DISH_KEYS = {"id", "name", "price_cents", "tags", "diet_warnings"}
+DISH_KEYS = {"id", "name", "name_zh", "price_cents", "tags", "diet_warnings"}
 
 
 def test_beef_dish_is_marked_for_a_no_beef_senior(client, db):
@@ -75,7 +75,7 @@ def test_beef_dish_is_marked_for_a_no_beef_senior(client, db):
     db.commit()
     stalls = client.get("/api/me/meal-options/c1/stalls", headers=senior_h).json()
     dishes = {d["id"]: d for s in stalls for d in s["dishes"]}
-    assert keys(stalls) == {"id", "name", "dishes"} | DISH_KEYS
+    assert keys(stalls) == {"id", "name", "name_zh", "dishes"} | DISH_KEYS
     assert dishes["d-beef"]["diet_warnings"] == ["has_beef", "not_soft"]
     assert dishes["d-porridge"]["diet_warnings"] == []  # soft and no beef: nothing to say
     assert dishes["d-rice"]["diet_warnings"] == ["not_soft"]
@@ -330,7 +330,8 @@ def test_meal_not_delivered_by_window_end_shows_on_today_board(client, db, clock
     centre, staff_h, senior, senior_h, vol, vol_h, placed, task = _delivery(client, db, clock)
     row = client.get("/api/today", headers=staff_h).json()["rows"][0]
     assert row["overdue_deliveries"] == 0
-    assert row["meals"] == [{"meal": "lunch", "dish_name": "Chicken rice", "stall_name": "Ah Lim Stall",
+    assert row["meals"] == [{"meal": "lunch", "dish_name": "Chicken rice", "dish_name_zh": "鸡饭",
+                             "stall_name": "Ah Lim Stall", "stall_name_zh": "阿林摊",
                              "window_start": "2026-12-01T04:00:00Z", "window_end": "2026-12-01T05:00:00Z",
                              "status": "placed"}]
     clock.advance(hours=2, minutes=59)  # 12:59
@@ -348,7 +349,8 @@ def test_senior_today_lists_todays_meals_without_private_fields(client, db, cloc
     body = client.get("/api/me/today", headers=senior_h).json()
     assert [(m["meal"], m["dish_name"], m["stall_name"], m["status"]) for m in body["meals"]] == [
         ("lunch", "Chicken rice", "Ah Lim Stall", "placed")]
-    assert keys(body["meals"]) == {"id", "meal", "dish_name", "stall_name", "window_start", "window_end", "status"}
+    assert keys(body["meals"]) == {"id", "meal", "dish_name", "dish_name_zh", "stall_name", "stall_name_zh",
+                                   "window_start", "window_end", "status"}
     assert [m["id"] for m in body["meals"]] == [placed["id"]]
     assert client.post(f"/api/meals/{body['meals'][0]['id']}/cancel", headers=senior_h).status_code == 200
 
@@ -364,9 +366,49 @@ def test_staff_lists_the_centres_orders_for_a_day(client, db, clock):
     assert len(rows) == 1
     assert rows[0] | {"id": 0} == {
         "id": 0, "senior_id": senior.user_id, "senior_name": "Mdm Tan", "day": "2026-12-01", "meal": "lunch",
-        "dish_name": "Chicken rice", "stall_name": "Ah Lim Stall", "centre_name": "Alpha Hawker Centre",
-        "price_cents": 500, "status": "placed", "task_id": task.id, "task_status": "assigned",
+        "dish_name": "Chicken rice", "dish_name_zh": "鸡饭", "stall_name": "Ah Lim Stall", "stall_name_zh": "阿林摊",
+        "centre_name": "Alpha Hawker Centre", "price_cents": 500, "status": "placed", "task_id": task.id, "task_status": "assigned",
         "volunteer_first_name": "Vera"}
     assert client.get("/api/meals?day=2026-12-02", headers=staff_h).json() == []
     assert client.get("/api/meals", headers=senior_h).status_code == 403
     assert client.get("/api/meals", headers=vol_h).status_code == 403
+
+
+def test_order_keeps_both_names(client, db):
+    centre, _, _, senior, senior_h, *_ = scene(db)
+    body = order(client, senior_h, "d-rice").json()
+    assert (body["dish_name"], body["dish_name_zh"]) == ("Chicken rice", "鸡饭")
+    assert (body["stall_name"], body["stall_name_zh"]) == ("Ah Lim Stall", "阿林摊")
+    saved = db.get(MealOrder, body["id"])
+    assert (saved.dish_name_zh, saved.stall_name_zh) == ("鸡饭", "阿林摊")
+    cancelled = client.post(f"/api/meals/{body['id']}/cancel", headers=senior_h).json()
+    assert (cancelled["dish_name_zh"], cancelled["stall_name_zh"]) == ("鸡饭", "阿林摊")
+
+
+def test_old_order_without_chinese_name_returns_null(client, db, clock):
+    centre, staff, staff_h, senior, senior_h, *_ = scene(db)
+    vol, vol_h = make_volunteer(db, centre)
+    old = MealOrder(senior_id=senior.user_id, day=TODAY, meal="lunch", centre_id="c1", centre_name="Alpha Hawker Centre",
+                    stall_name="Ah Lim Stall", dish_id="d-rice", dish_name="Chicken rice", price_cents=500, tags=[],
+                    status="placed", created_at=clock.now())
+    db.add(old)
+    db.flush()
+    task = Task(centre_id=centre.id, kind="meal", senior_id=senior.user_id, meal_order_id=old.id, status="assigned",
+                volunteer_id=vol.id)
+    db.add(task)
+    db.commit()
+    today = client.get("/api/me/today", headers=senior_h).json()["meals"][0]
+    assert (today["dish_name_zh"], today["stall_name_zh"]) == (None, None)
+    listed = client.get("/api/meals", headers=staff_h).json()[0]
+    assert (listed["dish_name_zh"], listed["stall_name_zh"]) == (None, None)
+    # The volunteer reading Chinese falls back to the English names, so the line is still complete.
+    label = client.get("/api/me/tasks", headers=vol_h | {"Accept-Language": "zh"}).json()[0]["meal"]
+    assert label == "Ah Lim Stall的Chicken rice，Alpha Hawker Centre"
+
+
+def test_volunteer_delivery_task_carries_both_names(client, db, clock):
+    centre, staff_h, senior, senior_h, vol, vol_h, placed, task = _delivery(client, db, clock)
+    english = client.get("/api/me/tasks", headers=vol_h).json()[0]["meal"]
+    assert english == "Chicken rice from Ah Lim Stall, Alpha Hawker Centre"
+    chinese = client.get("/api/me/tasks", headers=vol_h | {"Accept-Language": "zh"}).json()[0]["meal"]
+    assert chinese == "阿林摊的鸡饭，Alpha Hawker Centre"

@@ -284,3 +284,16 @@ def test_every_real_directory_id_passes_the_id_pattern():
     stalls = json.loads((HAWKER_DATA / "stalls.json").read_text())
     ids = [c["id"] for c in centres] + [d["id"] for v in stalls.values() for st in v for d in st["dishes"]]
     assert len(ids) > 100 and all(re.fullmatch(DIRECTORY_ID_PATTERN, i) for i in ids)
+
+
+def test_seed_meal_names_match_the_directory_in_both_languages(owner_session):
+    """The seeded past orders read like the orders the real directory would produce."""
+    stalls = json.loads((HAWKER_DATA / "stalls.json").read_text())
+    dishes = {d["id"]: (st, d) for v in stalls.values() for st in v for d in st["dishes"]}
+    _demo(owner_session)
+    orders = list(owner_session.scalars(select(MealOrder)))
+    assert orders
+    for o in orders:
+        stall, dish = dishes[o.dish_id]
+        assert (o.stall_name, o.stall_name_zh) == (stall["name"], stall["name_zh"]), o.dish_id
+        assert (o.dish_name, o.dish_name_zh) == (dish["name"], dish["name_zh"]), o.dish_id

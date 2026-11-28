@@ -58,6 +58,7 @@ def create_app(token: str | None = None) -> FastAPI:
         if dish_id not in directory.dishes:
             raise HTTPException(status_code=404, detail="Unknown dish")
         d, stall, centre = directory.dishes[dish_id]
-        return DishWithPlace(dish=d, stall_name=stall["name"], centre_id=centre["id"], centre_name=centre["name"])
+        return DishWithPlace(dish=d, stall_name=stall["name"], stall_name_zh=stall["name_zh"],
+                             centre_id=centre["id"], centre_name=centre["name"])
 
     return app

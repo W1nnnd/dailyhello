@@ -20,15 +20,19 @@ NEARBY_CENTRES = 3
 
 def meal_label(order: MealOrder, lang: Lang) -> str:
     """The one line a volunteer reads: what to collect and where from."""
-    return render(text("meal.label", dish_name=order.dish_name, stall_name=order.stall_name,
-                       centre_name=order.centre_name), lang)
+    # In Chinese the stall and dish read in Chinese; an order made before they had Chinese names keeps the English.
+    stall, dish = order.stall_name, order.dish_name
+    if lang == "zh":
+        stall, dish = order.stall_name_zh or stall, order.dish_name_zh or dish
+    return render(text("meal.label", dish_name=dish, stall_name=stall, centre_name=order.centre_name), lang)
 
 
 def order_out(order: MealOrder) -> MealOrderOut:
     start, end = rules.delivery_window(order.day, order.meal)
     return MealOrderOut(id=order.id, day=order.day, meal=order.meal, centre_id=order.centre_id,
-                        centre_name=order.centre_name, stall_name=order.stall_name, dish_id=order.dish_id,
-                        dish_name=order.dish_name, price_cents=order.price_cents, tags=list(order.tags),
+                        centre_name=order.centre_name, stall_name=order.stall_name,
+                        stall_name_zh=order.stall_name_zh, dish_id=order.dish_id, dish_name=order.dish_name,
+                        dish_name_zh=order.dish_name_zh, price_cents=order.price_cents, tags=list(order.tags),
                         status=order.status, window_start=start, window_end=end)
 
 
@@ -83,8 +87,9 @@ def place_order(session: Session, client: HawkerClient, user: User, dish_id: str
         session.rollback()
         raise
     order = MealOrder(senior_id=senior.user_id, day=day, meal=meal, centre_id=found["centre_id"],
-                      centre_name=found["centre_name"], stall_name=found["stall_name"], dish_id=dish["id"],
-                      dish_name=dish["name"], price_cents=dish["price_cents"], tags=list(dish["tags"]),
+                      centre_name=found["centre_name"], stall_name=found["stall_name"],
+                      stall_name_zh=found.get("stall_name_zh"), dish_id=dish["id"], dish_name=dish["name"],
+                      dish_name_zh=dish.get("name_zh"), price_cents=dish["price_cents"], tags=list(dish["tags"]),
                       status="placed", created_at=now)
     session.add(order)
     session.flush()
@@ -131,8 +136,8 @@ def staff_orders(session: Session, staff: User, day: date) -> list[StaffMealOut]
         volunteer = session.get(User, task.volunteer_id) if task and task.volunteer_id else None
         out.append(StaffMealOut(
             id=order.id, senior_id=order.senior_id, senior_name=senior_user.name, day=order.day, meal=order.meal,
-            dish_name=order.dish_name, stall_name=order.stall_name, centre_name=order.centre_name,
-            price_cents=order.price_cents, status=order.status, task_id=task.id if task else None,
+            dish_name=order.dish_name, dish_name_zh=order.dish_name_zh, stall_name=order.stall_name,
+            stall_name_zh=order.stall_name_zh, centre_name=order.centre_name, price_cents=order.price_cents, status=order.status, task_id=task.id if task else None,
             task_status=task.status if task else None,
             volunteer_first_name=volunteer.name.split(" ")[0] if volunteer else None))
     return out

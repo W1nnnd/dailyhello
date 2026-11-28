@@ -3,10 +3,12 @@
   {
    "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1",
    "name": "Ah Lian Porridge",
+   "name_zh": "阿莲粥品",
    "dishes": [
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d1",
      "name": "Century egg and pork porridge",
+     "name_zh": "皮蛋瘦肉粥",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -16,6 +18,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d2",
      "name": "Fish slice porridge",
+     "name_zh": "鱼片粥",
      "price_cents": 400,
      "tags": [
       "soft",
@@ -25,6 +28,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d3",
      "name": "Plain porridge with braised egg",
+     "name_zh": "白粥配卤蛋",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -34,6 +38,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d4",
      "name": "Minced pork porridge",
+     "name_zh": "猪肉碎粥",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -43,6 +48,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s1-d5",
      "name": "Chicken porridge",
+     "name_zh": "鸡肉粥",
      "price_cents": 380,
      "tags": [
       "soft",
@@ -54,10 +60,12 @@
   {
    "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s2",
    "name": "Sunrise Economy Rice",
+   "name_zh": "日出经济饭",
    "dishes": [
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s2-d1",
      "name": "Steamed fish with tofu rice",
+     "name_zh": "豆腐蒸鱼饭",
      "price_cents": 550,
      "tags": [
       "less_oil_salt",
@@ -67,6 +75,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s2-d2",
      "name": "Braised pork belly rice",
+     "name_zh": "卤五花肉饭",
      "price_cents": 500,
      "tags": [
       "pork",
@@ -76,6 +85,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s2-d3",
      "name": "Stewed beef brisket rice",
+     "name_zh": "炖牛腩饭",
      "price_cents": 600,
      "tags": [
       "beef",
@@ -85,6 +95,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s2-d4",
      "name": "Steamed egg with vegetables rice",
+     "name_zh": "蒸蛋蔬菜饭",
      "price_cents": 450,
      "tags": [
       "soft",
@@ -96,10 +107,12 @@
   {
    "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3",
    "name": "Lao Tan Soup Kitchen",
+   "name_zh": "老陈汤铺",
    "dishes": [
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3-d1",
      "name": "Sliced fish soup with rice",
+     "name_zh": "鱼片汤配饭",
      "price_cents": 500,
      "tags": [
       "less_oil_salt",
@@ -109,6 +122,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3-d2",
      "name": "Sang mian pork rib soup",
+     "name_zh": "生面排骨汤",
      "price_cents": 550,
      "tags": [
       "pork",
@@ -118,6 +132,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3-d3",
      "name": "Beef noodle soup",
+     "name_zh": "牛肉汤面",
      "price_cents": 620,
      "tags": [
       "beef"
@@ -126,6 +141,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3-d4",
      "name": "Winter melon soup with rice",
+     "name_zh": "冬瓜汤配饭",
      "price_cents": 400,
      "tags": [
       "soft",
@@ -135,6 +151,7 @@
     {
      "id": "bukit-merah-central-blk-163-bukit-merah-central-food-centre-s3-d5",
      "name": "Ginger chicken soup",
+     "name_zh": "姜丝鸡汤",
      "price_cents": 480,
      "tags": [
       "less_oil_salt"
@@ -147,10 +164,12 @@
   {
    "id": "redhill-lane-blk-85-redhill-food-centre-s1",
    "name": "Redhill Fishball Noodles",
+   "name_zh": "红山鱼圆面",
    "dishes": [
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s1-d1",
      "name": "Fishball noodle soup",
+     "name_zh": "鱼圆面汤",
      "price_cents": 400,
      "tags": [
       "less_oil_salt",
@@ -160,6 +179,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s1-d2",
      "name": "Minced pork mee pok",
+     "name_zh": "肉碎面薄",
      "price_cents": 420,
      "tags": [
       "pork"
@@ -168,6 +188,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s1-d3",
      "name": "Pork dumpling soup",
+     "name_zh": "猪肉水饺汤",
      "price_cents": 450,
      "tags": [
       "pork",
@@ -177,6 +198,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s1-d4",
      "name": "Beef ball kway teow soup",
+     "name_zh": "牛肉丸粿条汤",
      "price_cents": 500,
      "tags": [
       "beef",
@@ -188,10 +210,12 @@
   {
    "id": "redhill-lane-blk-85-redhill-food-centre-s2",
    "name": "Auntie Mei Kueh",
+   "name_zh": "美姨糕点",
    "dishes": [
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d1",
      "name": "Steamed chai kueh",
+     "name_zh": "蒸菜粿",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -201,6 +225,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d2",
      "name": "Yam cake",
+     "name_zh": "芋头糕",
      "price_cents": 320,
      "tags": [
       "soft",
@@ -210,6 +235,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d3",
      "name": "Soft tau huay",
+     "name_zh": "软豆花",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -219,6 +245,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d4",
      "name": "Steamed pork bun",
+     "name_zh": "蒸猪肉包",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -228,6 +255,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s2-d5",
      "name": "Chicken congee",
+     "name_zh": "鸡肉粥",
      "price_cents": 400,
      "tags": [
       "soft",
@@ -239,10 +267,12 @@
   {
    "id": "redhill-lane-blk-85-redhill-food-centre-s3",
    "name": "Teck Seng Hainanese Rice",
+   "name_zh": "德成海南饭",
    "dishes": [
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d1",
      "name": "Poached chicken rice",
+     "name_zh": "白切鸡饭",
      "price_cents": 450,
      "tags": [
       "less_oil_salt",
@@ -252,6 +282,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d2",
      "name": "Soy sauce chicken rice",
+     "name_zh": "豉油鸡饭",
      "price_cents": 450,
      "tags": [
       "soft"
@@ -260,6 +291,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d3",
      "name": "Pork cutlet rice",
+     "name_zh": "炸猪排饭",
      "price_cents": 560,
      "tags": [
       "pork"
@@ -268,6 +300,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d4",
      "name": "Braised beef rice",
+     "name_zh": "卤牛肉饭",
      "price_cents": 600,
      "tags": [
       "beef",
@@ -277,6 +310,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s3-d5",
      "name": "Steamed chicken with greens",
+     "name_zh": "清蒸鸡配青菜",
      "price_cents": 520,
      "tags": [
       "less_oil_salt",
@@ -288,10 +322,12 @@
   {
    "id": "redhill-lane-blk-85-redhill-food-centre-s4",
    "name": "Golden Spoon Zi Char",
+   "name_zh": "金汤匙煮炒",
    "dishes": [
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s4-d1",
      "name": "Steamed fish rice set",
+     "name_zh": "清蒸鱼饭套餐",
      "price_cents": 650,
      "tags": [
       "less_oil_salt",
@@ -301,6 +337,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s4-d2",
      "name": "Braised tofu with vegetables",
+     "name_zh": "蔬菜焖豆腐",
      "price_cents": 450,
      "tags": [
       "soft",
@@ -310,6 +347,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s4-d3",
      "name": "Pork rib sweet and sour set",
+     "name_zh": "糖醋排骨套餐",
      "price_cents": 620,
      "tags": [
       "pork"
@@ -318,6 +356,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s4-d4",
      "name": "Beef hor fun",
+     "name_zh": "牛肉河粉",
      "price_cents": 600,
      "tags": [
       "beef",
@@ -327,6 +366,7 @@
     {
      "id": "redhill-lane-blk-85-redhill-food-centre-s4-d5",
      "name": "Egg drop soup with rice",
+     "name_zh": "蛋花汤配饭",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -340,10 +380,12 @@
   {
    "id": "redhill-lane-blk-79-redhill-market-s1",
    "name": "Mdm Tan Peranakan Kitchen",
+   "name_zh": "陈女士娘惹小厨",
    "dishes": [
     {
      "id": "redhill-lane-blk-79-redhill-market-s1-d1",
      "name": "Chicken curry with rice",
+     "name_zh": "咖喱鸡饭",
      "price_cents": 500,
      "tags": [
       "soft"
@@ -352,6 +394,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s1-d2",
      "name": "Ayam buah keluak rice",
+     "name_zh": "黑果鸡饭",
      "price_cents": 600,
      "tags": [
       "less_oil_salt"
@@ -360,6 +403,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s1-d3",
      "name": "Pork belly babi pongteh rice",
+     "name_zh": "豆酱焖猪肉饭",
      "price_cents": 580,
      "tags": [
       "pork",
@@ -369,6 +413,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s1-d4",
      "name": "Beef rendang rice",
+     "name_zh": "牛肉仁当饭",
      "price_cents": 620,
      "tags": [
       "beef",
@@ -378,6 +423,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s1-d5",
      "name": "Steamed otak with rice",
+     "name_zh": "蒸乌达配饭",
      "price_cents": 450,
      "tags": [
       "soft",
@@ -389,10 +435,12 @@
   {
    "id": "redhill-lane-blk-79-redhill-market-s2",
    "name": "Fresh Soy Bean Corner",
+   "name_zh": "鲜豆浆小站",
    "dishes": [
     {
      "id": "redhill-lane-blk-79-redhill-market-s2-d1",
      "name": "Soft beancurd",
+     "name_zh": "软豆花",
      "price_cents": 300,
      "tags": [
       "soft",
@@ -402,6 +450,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s2-d2",
      "name": "Soy milk with youtiao",
+     "name_zh": "豆浆配油条",
      "price_cents": 320,
      "tags": [
       "soft"
@@ -410,6 +459,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s2-d3",
      "name": "Sweet barley drink with bun",
+     "name_zh": "薏米水配包子",
      "price_cents": 350,
      "tags": [
       "less_oil_salt"
@@ -418,6 +468,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s2-d4",
      "name": "Steamed egg custard",
+     "name_zh": "蒸蛋",
      "price_cents": 330,
      "tags": [
       "soft",
@@ -429,10 +480,12 @@
   {
    "id": "redhill-lane-blk-79-redhill-market-s3",
    "name": "Ah Huat Wanton Mee",
+   "name_zh": "阿发云吞面",
    "dishes": [
     {
      "id": "redhill-lane-blk-79-redhill-market-s3-d1",
      "name": "Wanton noodle dry",
+     "name_zh": "云吞面（干）",
      "price_cents": 400,
      "tags": [
       "pork"
@@ -441,6 +494,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s3-d2",
      "name": "Wanton soup",
+     "name_zh": "云吞汤",
      "price_cents": 380,
      "tags": [
       "pork",
@@ -450,6 +504,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s3-d3",
      "name": "Pork rib noodle",
+     "name_zh": "排骨面",
      "price_cents": 500,
      "tags": [
       "pork"
@@ -458,6 +513,7 @@
     {
      "id": "redhill-lane-blk-79-redhill-market-s3-d4",
      "name": "Beef brisket noodle",
+     "name_zh": "牛腩面",
      "price_cents": 580,
      "tags": [
       "beef",
@@ -471,10 +527,12 @@
   {
    "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1",
    "name": "Happy Home Cooking",
+   "name_zh": "快乐家常菜",
    "dishes": [
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d1",
      "name": "Steamed chicken rice",
+     "name_zh": "蒸鸡饭",
      "price_cents": 450,
      "tags": [
       "less_oil_salt",
@@ -484,6 +542,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d2",
      "name": "Tofu egg rice",
+     "name_zh": "豆腐蛋饭",
      "price_cents": 400,
      "tags": [
       "soft",
@@ -493,6 +552,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d3",
      "name": "Minced pork steamed egg rice",
+     "name_zh": "猪肉碎蒸蛋饭",
      "price_cents": 480,
      "tags": [
       "pork",
@@ -502,6 +562,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d4",
      "name": "Stewed beef potato rice",
+     "name_zh": "炖牛肉土豆饭",
      "price_cents": 580,
      "tags": [
       "beef",
@@ -511,6 +572,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s1-d5",
      "name": "Clear fish soup rice",
+     "name_zh": "清鱼汤饭",
      "price_cents": 520,
      "tags": [
       "less_oil_salt",
@@ -522,10 +584,12 @@
   {
    "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2",
    "name": "Kopi and Kaya Toast",
+   "name_zh": "咖啡咖椰吐司",
    "dishes": [
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d1",
      "name": "Soft boiled eggs with kaya toast",
+     "name_zh": "半熟蛋配咖椰吐司",
      "price_cents": 350,
      "tags": [
       "soft",
@@ -535,6 +599,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d2",
      "name": "French toast",
+     "name_zh": "法式吐司",
      "price_cents": 380,
      "tags": [
       "soft"
@@ -543,6 +608,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d3",
      "name": "Chicken sandwich",
+     "name_zh": "鸡肉三明治",
      "price_cents": 420,
      "tags": [
       "soft"
@@ -551,6 +617,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s2-d4",
      "name": "Luncheon pork toast",
+     "name_zh": "午餐肉吐司",
      "price_cents": 400,
      "tags": [
       "pork"
@@ -561,10 +628,12 @@
   {
    "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3",
    "name": "Bee Hoon Brothers",
+   "name_zh": "米粉兄弟",
    "dishes": [
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3-d1",
      "name": "Fish bee hoon soup",
+     "name_zh": "鱼片米粉汤",
      "price_cents": 450,
      "tags": [
       "less_oil_salt",
@@ -574,6 +643,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3-d2",
      "name": "Pork slice bee hoon",
+     "name_zh": "猪肉片米粉",
      "price_cents": 480,
      "tags": [
       "pork",
@@ -583,6 +653,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3-d3",
      "name": "Beef kway teow soup",
+     "name_zh": "牛肉粿条汤",
      "price_cents": 560,
      "tags": [
       "beef"
@@ -591,6 +662,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3-d4",
      "name": "Vegetable bee hoon",
+     "name_zh": "蔬菜米粉",
      "price_cents": 380,
      "tags": [
       "less_oil_salt",
@@ -600,6 +672,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s3-d5",
      "name": "Chicken bee hoon",
+     "name_zh": "鸡肉米粉",
      "price_cents": 450,
      "tags": [
       "soft",
@@ -611,10 +684,12 @@
   {
    "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4",
    "name": "Lim's Rojak and Dessert",
+   "name_zh": "林记罗惹甜品",
    "dishes": [
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d1",
      "name": "Mixed fruit salad with light sauce",
+     "name_zh": "清酱水果沙拉",
      "price_cents": 400,
      "tags": [
       "less_oil_salt"
@@ -623,6 +698,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d2",
      "name": "Soft chendol",
+     "name_zh": "软煎蕊",
      "price_cents": 350,
      "tags": [
       "soft"
@@ -631,6 +707,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d3",
      "name": "Peanut tau suan",
+     "name_zh": "花生豆爽",
      "price_cents": 320,
      "tags": [
       "soft",
@@ -640,6 +717,7 @@
     {
      "id": "bukit-merah-view-blk-115-blk-115-bukit-merah-view-market-and-food-centre-s4-d4",
      "name": "Steamed sweet potato soup",
+     "name_zh": "蒸番薯糖水",
      "price_cents": 300,
      "tags": [
       "soft",

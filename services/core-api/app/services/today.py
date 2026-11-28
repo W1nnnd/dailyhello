@@ -32,7 +32,8 @@ def _rank(row: TodayRow) -> tuple[int, str]:
 
 def _meal_row(order: MealOrder) -> dict:
     start, end = delivery_window(order.day, order.meal)
-    return {"meal": order.meal, "dish_name": order.dish_name, "stall_name": order.stall_name, "window_start": start,
+    return {"meal": order.meal, "dish_name": order.dish_name, "dish_name_zh": order.dish_name_zh,
+            "stall_name": order.stall_name, "stall_name_zh": order.stall_name_zh, "window_start": start,
             "window_end": end, "status": order.status}
 
 

@@ -21,10 +21,10 @@ class HawkerClient(Protocol):
         """The `limit` nearest centres: `[{id, name, address, distance_m}]`."""
 
     def stalls(self, centre_id: str) -> list[dict]:
-        """`[{id, name, dishes: [{id, name, price_cents, tags}]}]`; NotFound for an unknown centre."""
+        """`[{id, name, name_zh, dishes: [{id, name, name_zh, price_cents, tags}]}]`; NotFound for an unknown centre."""
 
     def dish(self, dish_id: str) -> dict:
-        """`{dish, stall_name, centre_id, centre_name}`; NotFound for an unknown dish."""
+        """`{dish, stall_name, stall_name_zh, centre_id, centre_name}`; NotFound for an unknown dish."""
 
 
 def _unavailable() -> BadGateway:

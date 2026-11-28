@@ -231,8 +231,10 @@ class MealOrder(Base):
     centre_id: Mapped[str] = mapped_column(String(128))  # the directory's id, not a centres row
     centre_name: Mapped[str] = mapped_column(String(160))
     stall_name: Mapped[str] = mapped_column(String(160))
+    stall_name_zh: Mapped[str | None] = mapped_column(String(160))  # None: an order made before names were translated
     dish_id: Mapped[str] = mapped_column(String(128))
     dish_name: Mapped[str] = mapped_column(String(160))
+    dish_name_zh: Mapped[str | None] = mapped_column(String(160))
     price_cents: Mapped[int]
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default=text("'{}'"))
     status: Mapped[str] = mapped_column(String(16), server_default=text("'placed'"))
