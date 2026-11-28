@@ -13,7 +13,7 @@ const DAY: [string | [string, string], Key][] = [
 export default function CentreDay() {
   const { t } = useI18n();
   return (
-    <section className="panel side-panel" aria-labelledby="centre-day">
+    <section className="side-panel" aria-labelledby="centre-day">
       <h2 id="centre-day">{t("common.day.title")}</h2>
       <dl className="schedule">
         {DAY.map(([time, what]) => (

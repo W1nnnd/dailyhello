@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import App from "../App";
@@ -58,6 +58,40 @@ test("an email already in use is reported and the donor stays on the form", asyn
   await fillAndSubmit();
   expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email already exists");
   expect(window.location.pathname).toBe("/register");
+});
+
+test("the registration page keeps its title, its form and what a donor will see, beside the scene", async () => {
+  mockApi({ "GET /api/centres": CENTRES });
+  window.history.pushState({}, "", "/register");
+  const { container } = render(<App />);
+  const h1 = screen.getAllByRole("heading", { level: 1 });
+  expect(h1).toHaveLength(1);
+  expect(h1[0]).toHaveTextContent("Create a donor account");
+  expect(screen.getByText("Pledge goods to a centre, then follow how many were received and given out")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "DailyHello" })).toHaveAttribute("href", "/");
+
+  const form = screen.getByRole("region", { name: "Your details" });
+  for (const label of ["Your name", "Email", "Password", "Centre"]) {
+    expect(within(form).getByLabelText(label)).toBeInTheDocument();
+  }
+  expect(within(form).getByRole("button", { name: "Create donor account" })).toHaveAttribute("type", "submit");
+  expect(within(form).getByRole("link", { name: "I already have an account" })).toHaveAttribute("href", "/login");
+
+  const view = screen.getByRole("region", { name: "What you will see" });
+  expect(within(view).getByRole("heading", { level: 2, name: "What you will see" })).toBeInTheDocument();
+  expect(Array.from(view.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual([
+    "Pledged",
+    "Received",
+    "Given out",
+    "In stock",
+    "Written off",
+  ]);
+  expect(within(view).getByText("Who received your goods stays private")).toBeInTheDocument();
+  expect(within(view).getByText("Food needs at least 30 days before it expires, and electrical items must be new")).toBeInTheDocument();
+
+  const scenes = container.querySelectorAll("svg.picture-scene");
+  expect(scenes).toHaveLength(1);
+  expect(scenes[0]).toHaveAttribute("aria-hidden", "true");
 });
 
 describe("the donor registration page in Chinese has no English left", () => {

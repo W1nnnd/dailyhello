@@ -1,9 +1,55 @@
-/* Sign in and register: the greeting, then the form card and a tonal side panel on the 12-column grid
-   (a 7 + 5 row is 635 + 16 + 449 = 1100; a 6 + 6 row in senior mode). */
+/* Sign in and register (components/Layout.tsx, SignedOutPage): the sky of the Singapore time of day runs to the
+   edges of the screen and holds the wordmark, the page's title and the block scene; the ground under the horizon
+   holds the rest. On the 12-column grid (12 x 77 + 11 x 16 = 1100):
+     wide (1025 and up)   the picture and its panel on 7 columns (635) beside the form card on 5 (449);
+                          6 + 6 (542 + 542) at the senior scale, whose type needs the wider card
+     tablet (641 to 1024) the title beside the scene in the sky, then the form card, then the panel
+     phone (640 and less) a short band of sky (title, then the scene about 150px tall), the form card, the panel */
 
-/* ---------- sign in and register: the greeting, then the form card and a tonal panel ---------- */
-.greeting {
-  margin-bottom: var(--space-section-sm);
+.signed-out {
+  overflow-x: hidden; /* for browsers without clip */
+  overflow-x: clip; /* the sky reaches past the column to both edges of the screen, and adds no sideways scroll */
+}
+.auth {
+  --sky: var(--sky-morning-bg);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: auto auto auto 1fr; /* wordmark, title, scene; the last row takes what the form card adds */
+  column-gap: var(--space-md);
+  width: 100%;
+  max-width: calc(var(--column) + 2 * var(--gutter));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) var(--space-section);
+}
+.auth-day {
+  --sky: var(--sky-day-bg);
+}
+.auth-evening {
+  --sky: var(--sky-evening-bg);
+}
+/* The sky: one flat field behind the first three rows, edge to edge. Its foot is the horizon the blocks stand on. */
+.auth-sky {
+  grid-column: 1 / -1;
+  grid-row: 1 / 4;
+  margin: 0 -100vmax;
+  background: var(--sky);
+}
+.auth-brand {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap; /* at the senior size on a narrow phone the switch takes its own line, still on the right */
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-xl) 0 var(--space-xxl);
+}
+.auth-brand .lang-switch {
+  margin-left: auto;
+}
+.auth-hello {
+  grid-column: 1 / 8;
+  grid-row: 2;
 }
 .hello {
   font-size: var(--text-greeting);
@@ -11,54 +57,92 @@
   font-weight: 600;
   letter-spacing: -0.5px;
 }
-.greeting .sub {
+.auth-hello .sub {
   font-size: var(--text-subtitle);
   line-height: 1.5;
   text-wrap: pretty; /* no word alone on the last line */
 }
-/* The two blocks share a bottom edge: the side panel's rows share out the height the form needs. */
-.auth-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-md);
+/* The scene's box takes its size from the column, never from the text size, so the drawing is always fitted by its
+   width and its blocks keep their places. The drawing keeps a fifth of its width as open sky to the left of the
+   tall block: wide, the box starts that far to the left of the column (a quarter of the column, in sky on sky), so
+   the block's wall stands on the same left edge as the title above it. 635 x 1.25 = 794 wide at 5:2 is 318 tall
+   (677 by 271 at the senior scale's 6 columns): the drawing gives up only the empty top of its sky. */
+.auth-scene {
+  grid-column: 1 / 8;
+  grid-row: 3;
+  align-self: end; /* the blocks stand on the sky's foot */
+  width: 125%;
+  margin: var(--space-xl) 0 0 -25%;
+  aspect-ratio: 5 / 2;
 }
 .auth-panel {
-  grid-column: span 7;
+  grid-column: 8 / -1;
+  grid-row: 2 / 5;
+  align-self: start;
 }
 .side-panel {
-  grid-column: span 5;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+  grid-column: 1 / 8;
+  grid-row: 4;
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  padding-top: var(--space-xxl);
 }
-.side-panel .schedule {
-  flex: 1;
+.auth.senior :is(.auth-hello, .auth-scene, .side-panel) {
+  grid-column: 1 / 7;
 }
-.side-panel .schedule dd {
+.auth.senior .auth-panel {
+  grid-column: 7 / -1;
+}
+
+/* The panel under the picture: the day's timetable, or what a donor will see. Each entry is a figure or a term at
+   heading size with its line under it; the entries read down two columns. */
+.schedule {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: var(--space-xl);
+}
+.schedule-row {
+  display: grid;
+  align-content: center;
+  min-height: var(--row-height-standard); /* a list row: 60px or taller */
+  padding: var(--space-xs) 0;
+}
+.schedule dt {
+  font-size: var(--text-h2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: var(--lh-h2);
+}
+.schedule dd {
   text-wrap: pretty;
 }
-.side-panel .schedule-row {
-  align-content: center; /* the row sits in the middle of its share of the height */
-  align-items: baseline; /* term and value share a first baseline */
-}
-@media (min-width: 1025px) {
-  .side-panel .schedule {
-    grid-auto-rows: 1fr; /* beside the form only: the rows share out its height, so the two blocks end level */
-  }
-  .auth.senior .auth-panel,
-  .auth.senior .side-panel {
-    grid-column: span 6; /* the larger type needs the side panel wider, so the two end level */
-  }
-  .auth.senior .pill-tabs {
-    flex-direction: column; /* at senior size the two options do not share a 6-column line */
-  }
+/* Chinese: a line breaks at a punctuation mark or a space, not inside a quoted button's name (按“我 / 很好”); a
+   run with no such place still breaks anywhere, so it never leaves its column. */
+:lang(zh-Hans) .schedule dd {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .mode-switch {
   margin-bottom: var(--space-xl);
 }
+/* The two options share the card's width; when they do not fit one line, each takes a line of its own. */
+.mode-switch button {
+  flex: 1 1 auto;
+}
 .mode-switch .label-short {
   display: none;
+}
+/* At the senior scale the email option shows its short label at every width (the long one breaks in two at a large
+   text size); its accessible name stays the full wording. */
+.auth.senior .mode-switch .label-full {
+  display: none;
+}
+.auth.senior .mode-switch .label-short {
+  display: inline;
 }
 
 .phone-input {
@@ -89,26 +173,88 @@
   min-height: var(--target-min); /* a link on its own line is still a full tap target */
 }
 
+/* The main button spans the card, like the tabs and inputs above it: the form has one right edge. */
 .auth-panel .form .btn-primary {
-  justify-self: start;
-}
-.senior .auth-panel .form .btn-primary {
   justify-self: stretch;
 }
 
+@media (min-width: 1025px) {
+  .auth .pill-tabs {
+    flex-direction: column; /* beside the picture the card is 5 or 6 columns wide: one option to a line */
+  }
+}
 @media (max-width: 1024px) {
+  .auth {
+    grid-template-rows: auto auto auto auto;
+  }
+  .auth-sky {
+    grid-row: 1 / 3;
+  }
+  .auth-hello,
+  .auth.senior .auth-hello {
+    grid-column: 1 / 7;
+    align-self: center;
+    padding-bottom: var(--space-xl);
+  }
+  .auth-scene,
+  .auth.senior .auth-scene {
+    grid-column: 7 / -1;
+    grid-row: 2;
+    width: 100%;
+    margin: 0;
+    aspect-ratio: 7 / 4; /* 344 by 197 at 768: the drawing gives up a little of each side */
+  }
   .auth-panel,
-  .side-panel {
+  .auth.senior .auth-panel {
     grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: var(--space-xl);
+  }
+  .side-panel,
+  .auth.senior .side-panel {
+    grid-column: 1 / -1;
+    grid-row: 4;
   }
 }
 @media (max-width: 640px) {
-  /* On a phone the main button spans the card, like the tabs and inputs above it, so the form has one right edge */
-  .auth-panel .form .btn-primary {
-    justify-self: stretch;
+  .auth {
+    grid-template-rows: repeat(5, auto);
+    padding-bottom: var(--space-section-sm);
   }
-  .greeting {
-    margin-bottom: var(--space-xxl);
+  .auth-sky {
+    grid-row: 1 / 4;
+  }
+  .auth-brand {
+    padding: var(--space-md) 0 var(--space-lg);
+  }
+  .auth-hello,
+  .auth.senior .auth-hello {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+  .auth-scene,
+  .auth.senior .auth-scene {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: center;
+    max-width: 27rem; /* on a wide phone the scene stops at 432 and the sky goes on beside it */
+    margin: var(--space-md) 0 0;
+    aspect-ratio: 12 / 5; /* 358 by 149 at 390 */
+  }
+  .auth-panel,
+  .auth.senior .auth-panel {
+    grid-row: 4;
+    margin-top: var(--space-md);
+  }
+  .side-panel,
+  .auth.senior .side-panel {
+    grid-row: 5;
+    padding-top: var(--space-xl);
+  }
+  /* One column of entries, in reading order. */
+  .schedule {
+    grid-template-rows: none;
+    grid-auto-flow: row;
   }
   /* On a phone the two options stack, full width, instead of one wrapping under the other. */
   .pill-tabs {

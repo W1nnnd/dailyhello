@@ -1,15 +1,29 @@
-/* Shell: the top bar (wordmark, staff nav, user), the demo-clock band, the senior bar and the page column.
-   The design system's top bar (64px, 1px hairline) over the editorial-greeting column (taste skill, seed 433263913):
-   12 x 77 + 11 x 16 = 1100. Below 1024px the staff nav collapses behind Menu; at 1025-1280 the six links, the
-   name and Sign out share one line at the standard scale's 16px nav text. */
+/* Shell: the ground, the top bar (wordmark, staff nav, user), the demo-clock band and the page column.
+   The design system's top bar (64px, white, 1px hairline) over the editorial-greeting column (taste skill, seed
+   433263913): 12 x 77 + 11 x 16 = 1100. Every bar is one row at every width and text size: when it runs out of
+   room the wordmark gives up its name and keeps its mark. Below 1024px the staff nav folds behind Menu. */
 
-/* ---------- the top bar ---------- */
+/* ---------- the ground ---------- */
+.shell {
+  min-height: 100vh;
+  background: var(--color-ground);
+}
+.shell.staff {
+  background: var(--color-ground-staff);
+}
+
+/* ---------- the wordmark ---------- */
+/* The mark and the name on one line, as tall as a tap target. The link is the one part of a bar that shrinks:
+   when there is no room for the name it wraps under the mark, outside the link's height, and is clipped. The mark
+   stays, and the link keeps its name for a screen reader. */
 .brand {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: var(--target-min); /* the wordmark is a link home: a full tap target */
-  gap: var(--space-xs);
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  column-gap: var(--space-xs);
+  min-width: 32px; /* the mark */
+  height: var(--target-min);
+  overflow: hidden;
   color: var(--color-ink);
   font-size: var(--font-size-body-md);
   font-weight: 600;
@@ -20,15 +34,34 @@
 }
 .brand-mark {
   flex: none;
+  height: 100%; /* the first line is as tall as the link, so a wrapped name falls wholly outside it */
+}
+.brand-name {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  white-space: nowrap;
 }
 .senior .brand {
-  min-height: var(--target-min);
   font-size: var(--font-size-heading-4);
 }
-.senior .brand-mark {
-  width: 32px;
-  height: 32px;
+/* On the sign-in and registration pages: the 64px mark, the name at heading size, never clipped. */
+.brand-large,
+.senior .brand-large {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  column-gap: var(--space-sm);
+  height: auto;
+  overflow: visible;
+  font-size: var(--font-size-heading-3);
+  letter-spacing: -0.5px;
 }
+.brand-large :is(.brand-mark, .brand-name) {
+  height: auto;
+}
+
+/* ---------- the top bar ---------- */
 .topbar {
   border-bottom: 1px solid var(--color-hairline);
   background: var(--color-canvas);
@@ -48,7 +81,7 @@
   min-height: var(--bar-height);
 }
 .senior .topbar-inner {
-  min-height: calc(var(--button-height) + 2 * var(--space-md)); /* 92: the 60px Sign out with 16px above and below */
+  min-height: calc(var(--button-height) + 2 * var(--space-md)); /* 92: the 60px controls with 16px above and below */
 }
 /* The staff bar holds the six links, the name, the centre, the language switch and Sign out: 20px between the
    groups (and 8px inside each link) keeps them on one line at 1440px with the text at 125%. */
@@ -57,6 +90,7 @@
 }
 .nav {
   display: flex;
+  flex: none;
   align-self: stretch; /* the active page's 2px mark sits on the bar's hairline */
 }
 .nav-link {
@@ -80,8 +114,9 @@
 }
 .whoami {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-sm); /* the name, the language switch and Sign out */
+  gap: var(--space-md); /* the name, the language switch and Sign out, on the bar's centre line */
   margin-left: auto;
 }
 .whoami-name {
@@ -95,18 +130,27 @@
   color: var(--color-slate);
   font-size: var(--font-size-caption);
 }
-/* Ghost buttons in the bar (and the signed-out brand row) have no side padding, so their labels sit on the
-   column's edges. */
+/* Ghost buttons in a bar (and beside the wordmark on the signed-out pages) have no side padding, so their labels
+   sit on the column's edges; each is still a full tap target. */
 .topbar .btn-ghost,
-.column-brand .btn-ghost {
+.auth-brand .btn-ghost {
+  flex: none;
+  min-width: var(--target-min);
   padding: 0;
 }
 .topbar .btn-ghost:hover,
-.column-brand .btn-ghost:hover,
+.auth-brand .btn-ghost:hover,
 .topbar .btn-ghost[aria-expanded="true"] {
   background: none;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+/* A senior's bar: the language switch is its one outlined button; Sign out beside it is plain underlined text,
+   as tall a target, so the two are never a pair of twins. */
+.senior .sign-out {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 .topbar .menu-toggle {
   display: none;
@@ -123,10 +167,10 @@
   height: 24px;
 }
 
-/* Demo clock: a band under the bar, for staff of the demo centre only */
+/* Demo clock: a band under the bar and part of it (white, on the grey ground), for staff of the demo centre only */
 .demo-band {
   border-top: 1px solid var(--color-hairline-soft);
-  background: var(--color-surface);
+  background: var(--color-canvas);
 }
 .demo-clock {
   display: flex;
@@ -163,43 +207,32 @@
   padding-top: var(--space-xxxl);
   padding-bottom: var(--space-section);
 }
-.column-brand {
-  display: flex;
-  flex-wrap: wrap; /* at the senior size on a narrow phone, the switch takes its own line, still on the right */
-  align-items: center;
-  gap: var(--space-xs) var(--space-md);
-  margin-bottom: var(--space-section);
-}
-.column-brand .lang-switch {
-  margin-left: auto;
-}
-/* Signed out: the sign-in or register block sits in the middle of the space under the wordmark when it fits,
-   and starts at the top when it is taller than the screen. */
-.column-public {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-.column-public > .auth {
-  margin-top: auto;
-  margin-bottom: auto;
-}
 .title-row {
   margin-bottom: var(--space-xl);
 }
 
 @media (max-width: 1024px) {
-  .topbar-inner {
-    flex-wrap: wrap;
+  /* The staff bar: the wordmark, then the language switch, Sign out and Menu, on one row; the open menu below. */
+  .staff .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: var(--space-md);
+  }
+  .staff .brand {
+    grid-area: 1 / 1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .staff .whoami {
+    grid-area: 1 / 2;
   }
   .topbar .menu-toggle {
     display: inline-flex;
+    grid-area: 1 / 3;
   }
   .nav {
     display: none;
-    order: 5;
-    flex-basis: 100%;
+    grid-area: 2 / 1 / 3 / -1;
     flex-direction: column;
     align-items: stretch;
     padding-bottom: var(--space-sm);
@@ -222,23 +255,13 @@
   .whoami-name {
     display: none;
   }
-  /* A senior's bar on a phone: the wordmark, then the language switch and Sign out sharing the row below, as two
-     equal 60px buttons (the three do not fit on one line at the senior size). */
-  .senior .topbar-inner {
-    row-gap: var(--space-xs);
-    padding-top: var(--space-md);
-    padding-bottom: var(--space-md);
+  .topbar-inner {
+    column-gap: var(--space-md);
   }
-  .senior .whoami {
-    flex-basis: 100%;
-  }
-  .senior .whoami .btn {
-    flex: 1;
+  .whoami {
+    gap: var(--space-sm);
   }
   .column {
     padding-top: var(--space-xl);
-  }
-  .column-brand {
-    margin-bottom: var(--space-xxxl);
   }
 }

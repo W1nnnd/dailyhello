@@ -246,7 +246,7 @@
 }
 .pick-row:disabled {
   border-color: var(--color-hairline);
-  background: var(--color-surface);
+  background: var(--color-tint-gray); /* a grey step on the cream ground; charcoal on it is 10.6:1 */
   cursor: not-allowed;
 }
 .pick-row:disabled .pick-title,

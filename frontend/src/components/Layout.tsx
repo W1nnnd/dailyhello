@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { apiFetch } from "../api/client";
@@ -6,9 +6,11 @@ import type { CentreOut, Role, UserOut } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { homeFor, loginPathFor } from "../auth/RequireRole";
 import { Key, useI18n } from "../i18n";
+import { sgtTimeOfDay } from "../utils/time";
 import { BrandMark } from "./Brand";
 import DemoClock from "./DemoClock";
 import LanguageSwitch from "./LanguageSwitch";
+import { BlockSunrise } from "./pictures";
 
 const STAFF_NAV: [Key, string][] = [
   ["shell.nav.today", "/staff"],
@@ -37,6 +39,49 @@ function useCentreName(user: UserOut | null): string | null {
       .catch(() => setName(null));
   }, [centreId]);
   return name;
+}
+
+/** The wordmark: the mark and the product's name, a link home. `size` is the mark's, in px. */
+function Wordmark({ to, size }: { to: string; size: number }) {
+  const { t } = useI18n();
+  return (
+    <Link to={to} className={size > 32 ? "brand brand-large" : "brand"}>
+      <BrandMark size={size} />
+      <span className="brand-name">{t("common.product")}</span>
+    </Link>
+  );
+}
+
+interface SignedOutPageProps {
+  /** The page's h1, set in the sky. */
+  title: string;
+  lead: string;
+  /** The large scale: the senior sign-in. */
+  senior?: boolean;
+  /** The form card, then the panel that goes with the picture (the day's timetable, what a donor will see). */
+  children: ReactNode;
+}
+
+/** The frame of the sign-in and registration pages: the sky of the Singapore time of day with the wordmark, the
+ *  title and the block scene, over the ground that carries the rest. Wide, the picture and its panel stand beside
+ *  the form card; on a phone the sky is a short band above the form (auth.css). */
+export function SignedOutPage({ title, lead, senior = false, children }: SignedOutPageProps) {
+  const time = sgtTimeOfDay(new Date().toISOString());
+  return (
+    <div className={`auth auth-${time} ${senior ? "senior" : ""}`}>
+      <div className="auth-sky" />
+      <div className="auth-brand">
+        <Wordmark to="/" size={64} />
+        <LanguageSwitch senior={senior} />
+      </div>
+      <header className="auth-hello">
+        <h1 className="hello">{title}</h1>
+        <p className="sub">{lead}</p>
+      </header>
+      <BlockSunrise className="auth-scene" time={time} />
+      {children}
+    </div>
+  );
 }
 
 export default function Layout() {
@@ -75,19 +120,12 @@ export default function Layout() {
     navigate(to);
   }
 
-  const wordmark = (
-    <Link to={role ? homeFor(role) : "/"} className="brand">
-      <BrandMark />
-      {t("common.product")}
-    </Link>
-  );
-
   return (
     <div className={`shell ${scaleFor(role, seniorSignIn)} ${menuOpen ? "menu-open" : ""}`}>
       {user && role ? (
         <header className="topbar">
           <div className="topbar-inner">
-            {wordmark}
+            <Wordmark to={homeFor(role)} size={32} />
             {isStaff && (
               <nav className="nav" id="staff-menu" aria-label={t("shell.staff_nav")}>
                 {STAFF_NAV.map(([label, to]) => (
@@ -103,7 +141,7 @@ export default function Layout() {
                 {centreName && <span className="whoami-scope">{centreName}</span>}
               </span>
               <LanguageSwitch senior={role === "senior"} />
-              <button type="button" className={role === "senior" ? "btn btn-secondary" : "btn btn-ghost"} onClick={signOut}>
+              <button type="button" className="btn btn-ghost sign-out" onClick={signOut}>
                 {t("shell.sign_out")}
               </button>
             </div>
@@ -122,13 +160,8 @@ export default function Layout() {
           {isStaff && <DemoClock />}
         </header>
       ) : null}
-      <main className={user ? "column" : "column column-public"}>
-        {!user && (
-          <div className="column-brand">
-            {wordmark}
-            <LanguageSwitch senior={seniorSignIn} />
-          </div>
-        )}
+      {/* Signed out, the page brings its own frame (SignedOutPage): the sky runs to the edges of the screen. */}
+      <main className={user ? "column" : "signed-out"}>
         <Outlet />
       </main>
     </div>

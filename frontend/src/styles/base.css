@@ -1,4 +1,4 @@
-/* Base: reset, type, form controls, buttons, cards, key-value lists, pill tabs, badges, messages, tables. */
+/* Base: reset, type, form controls, buttons, cards, pill tabs, badges, messages, tables. */
 
 .public,
 .member,
@@ -22,7 +22,7 @@ html {
 }
 body {
   margin: 0;
-  background: var(--color-canvas);
+  background: var(--color-ground); /* the shell paints its own ground over it (shell.css) */
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: var(--font-size-body-md);
@@ -92,48 +92,19 @@ h2 {
   font-style: normal;
 }
 
-/* Cards and panels */
+/* Cards: white on the page's ground, with a hairline and the faintest shadow */
 .card {
   min-width: 0;
   padding: var(--space-xl);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-lg);
   background: var(--color-canvas);
+  box-shadow: var(--shadow-1);
 }
-.panel {
-  min-width: 0;
-  padding: var(--space-xl);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-.senior .card,
-.senior .panel {
+.senior .card {
   padding: var(--space-xxl);
 }
 
-/* Key-value lists: the centre's day, what donors see */
-.schedule {
-  display: grid;
-}
-.schedule-row {
-  display: grid;
-  grid-template-columns: 9.5em minmax(0, 1fr);
-  gap: var(--space-sm);
-  min-height: var(--row-height-standard); /* a list row: 60px or taller */
-  padding: var(--space-sm) 0;
-}
-.schedule-row + .schedule-row {
-  border-top: 1px solid var(--color-hairline);
-}
-.schedule dt {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-}
-.senior .schedule-row {
-  grid-template-columns: minmax(0, 1fr); /* at senior size the time sits over what happens */
-  gap: 0;
-  padding: var(--space-xs) 0;
-}
 .side-note {
   text-wrap: pretty; /* no character or word alone on the last line */
   color: var(--text-secondary);
@@ -221,7 +192,7 @@ textarea:focus {
 }
 input:disabled,
 select:disabled {
-  background-color: var(--color-surface);
+  background-color: var(--color-tint-gray); /* reads as switched off on white and on either ground; slate on it is 5.9:1 */
   color: var(--color-slate);
 }
 .senior input {
@@ -265,7 +236,8 @@ select:disabled {
   cursor: not-allowed;
 }
 .btn-secondary {
-  border-color: var(--color-control-line); /* 4.5:1 on canvas, 4.2:1 on surface; hairline-strong is 1.7:1 */
+  border-color: var(--color-control-line); /* 4.5:1 on canvas, 4.2:1 on the grounds; hairline-strong is 1.7:1 */
+  background: var(--color-canvas); /* white on a ground or a tint, like an input: it reads as something to press */
 }
 .btn-secondary:hover {
   border-color: var(--color-ink);
@@ -278,7 +250,7 @@ select:disabled {
   padding: 0 var(--space-sm);
 }
 .btn-ghost:hover {
-  background: var(--color-surface);
+  background: var(--color-tint-gray); /* a step darker than white and than either ground */
 }
 .btn-small {
   min-height: var(--button-compact-height); /* a compact button in a row or band: the 44px tap-target floor */
@@ -352,6 +324,7 @@ select:disabled {
   border-radius: var(--radius-md);
   border-collapse: separate;
   border-spacing: 0;
+  background: var(--color-canvas); /* white on the page's ground, like a card */
   font-size: var(--font-size-body-sm);
 }
 .table th {
@@ -383,14 +356,8 @@ select:disabled {
 
 @media (max-width: 640px) {
   .card,
-  .panel,
-  .senior .card,
-  .senior .panel {
+  .senior .card {
     padding: var(--space-lg);
-  }
-  .schedule-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

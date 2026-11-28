@@ -6,8 +6,9 @@ import { homeFor } from "../auth/RequireRole";
 import { useAuth } from "../auth/AuthContext";
 import CentreDay from "../components/CentreDay";
 import { errorText } from "../components/ErrorMessage";
+import { SignedOutPage } from "../components/Layout";
 import { Key, useI18n } from "../i18n";
-import { sgtHour } from "../utils/time";
+import { sgtTimeOfDay, TimeOfDay } from "../utils/time";
 
 type Mode = "email" | "senior";
 
@@ -33,11 +34,15 @@ function signInErrorText(err: unknown, mode: Mode, { t, tn }: I18n): string {
   return errorText(err, t);
 }
 
+const GREETING: Record<TimeOfDay, Key> = {
+  morning: "auth.greeting.morning",
+  day: "auth.greeting.afternoon",
+  evening: "auth.greeting.evening",
+};
+
+/** The greeting of the Singapore time of day: the same clock draws the scene behind it. */
 function greeting(): Key {
-  const hour = sgtHour(new Date().toISOString());
-  if (hour < 12) return "auth.greeting.morning";
-  if (hour < 18) return "auth.greeting.afternoon";
-  return "auth.greeting.evening";
+  return GREETING[sgtTimeOfDay(new Date().toISOString())];
 }
 
 export default function LoginPage() {
@@ -96,107 +101,100 @@ export default function LoginPage() {
   );
 
   return (
-    <div className={`auth ${mode === "senior" ? "senior" : ""}`}>
-      <header className="greeting">
-        <h1 className="hello">{t(greeting())}</h1>
-        <p className="sub">{t("auth.tagline")}</p>
-      </header>
+    <SignedOutPage title={t(greeting())} lead={t("auth.tagline")} senior={mode === "senior"}>
+      <section className="card auth-panel" aria-label={t("auth.panel")}>
+        <div className="pill-tabs mode-switch" role="group" aria-label={t("auth.who")}>
+          <button
+            type="button"
+            data-mode="email"
+            aria-label={t("auth.mode.email")}
+            aria-pressed={mode === "email"}
+            onClick={() => choose("email")}
+          >
+            <span className="label-full">{t("auth.mode.email")}</span>
+            <span className="label-short" aria-hidden="true">
+              {t("auth.mode.email_short")}
+            </span>
+          </button>
+          <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
+            {t("auth.mode.senior")}
+          </button>
+        </div>
 
-      <div className="auth-grid">
-        <section className="card auth-panel" aria-label={t("auth.panel")}>
-          <div className="pill-tabs mode-switch" role="group" aria-label={t("auth.who")}>
-            <button
-              type="button"
-              data-mode="email"
-              aria-label={t("auth.mode.email")}
-              aria-pressed={mode === "email"}
-              onClick={() => choose("email")}
-            >
-              <span className="label-full">{t("auth.mode.email")}</span>
-              <span className="label-short" aria-hidden="true">
-                {t("auth.mode.email_short")}
+        {mode === "email" ? (
+          <form key="email" className="form" onSubmit={onEmail}>
+            <h2>{t("auth.email.title")}</h2>
+            {alert}
+            <div className="field">
+              <label htmlFor="email">{t("auth.email")}</label>
+              <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="password">{t("auth.password")}</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={busy}>
+              {t(busy ? "auth.signing_in" : "auth.sign_in")}
+            </button>
+            <p className="auth-foot">
+              {t("auth.donor_prompt")} <Link to="/register">{t("auth.donor_link")}</Link>
+            </p>
+          </form>
+        ) : (
+          <form key="senior" className="form" onSubmit={onSenior} noValidate>
+            <h2>{t("auth.phone.title")}</h2>
+            {alert}
+            <div className="field">
+              <label htmlFor="phone">{t("auth.phone")}</label>
+              <div className="phone-input">
+                <span className="phone-prefix" aria-hidden="true">
+                  +65
+                </span>
+                <input
+                  id="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  aria-describedby="phone-hint"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
+              <span id="phone-hint" className="hint">
+                {t("auth.phone_hint")}
               </span>
+            </div>
+            <div className="field">
+              <label htmlFor="pin">{t("auth.pin")}</label>
+              <input
+                id="pin"
+                className="pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                aria-describedby="pin-hint"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+              />
+              <span id="pin-hint" className="hint">
+                {t("auth.pin_hint")}
+              </span>
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={busy}>
+              {t(busy ? "auth.signing_in" : "auth.sign_in")}
             </button>
-            <button type="button" data-mode="senior" aria-pressed={mode === "senior"} onClick={() => choose("senior")}>
-              {t("auth.mode.senior")}
-            </button>
-          </div>
-
-          {mode === "email" ? (
-            <form key="email" className="form" onSubmit={onEmail}>
-              <h2>{t("auth.email.title")}</h2>
-              {alert}
-              <div className="field">
-                <label htmlFor="email">{t("auth.email")}</label>
-                <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="password">{t("auth.password")}</label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                {t(busy ? "auth.signing_in" : "auth.sign_in")}
-              </button>
-              <p className="auth-foot">
-                {t("auth.donor_prompt")} <Link to="/register">{t("auth.donor_link")}</Link>
-              </p>
-            </form>
-          ) : (
-            <form key="senior" className="form" onSubmit={onSenior} noValidate>
-              <h2>{t("auth.phone.title")}</h2>
-              {alert}
-              <div className="field">
-                <label htmlFor="phone">{t("auth.phone")}</label>
-                <div className="phone-input">
-                  <span className="phone-prefix" aria-hidden="true">
-                    +65
-                  </span>
-                  <input
-                    id="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel-national"
-                    aria-describedby="phone-hint"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
-                <span id="phone-hint" className="hint">
-                  {t("auth.phone_hint")}
-                </span>
-              </div>
-              <div className="field">
-                <label htmlFor="pin">{t("auth.pin")}</label>
-                <input
-                  id="pin"
-                  className="pin"
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  aria-describedby="pin-hint"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                />
-                <span id="pin-hint" className="hint">
-                  {t("auth.pin_hint")}
-                </span>
-              </div>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                {t(busy ? "auth.signing_in" : "auth.sign_in")}
-              </button>
-            </form>
-          )}
-        </section>
-        <CentreDay />
-      </div>
-    </div>
+          </form>
+        )}
+      </section>
+      <CentreDay />
+    </SignedOutPage>
   );
 }

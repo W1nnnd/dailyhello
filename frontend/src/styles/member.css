@@ -91,12 +91,15 @@
   justify-items: center;
   gap: var(--space-xs);
   padding: var(--space-xxl) var(--space-xl);
+  border: 1px solid var(--color-hairline); /* on the page's ground it is a white panel, like a card */
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-canvas);
   text-align: center;
 }
 .card .empty-state {
+  border-color: transparent; /* inside a white card it is the grey step it always was */
   border-radius: var(--radius-md); /* inside a 12px card: never rounder than its outer corner */
+  background: var(--color-surface);
 }
 .empty-state-icon {
   display: flex;
@@ -121,6 +124,7 @@
   padding: 0;
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-lg);
+  background: var(--color-canvas); /* white on the page's ground, like a card */
   list-style: none;
 }
 .notice-row {
@@ -407,6 +411,7 @@
   padding: var(--space-xs) var(--space-md);
   border: 1px solid var(--color-control-line);
   border-radius: var(--radius-md);
+  background: var(--color-canvas); /* white on a ground, like an input */
   font-weight: 500;
   line-height: 1.4;
   cursor: pointer;

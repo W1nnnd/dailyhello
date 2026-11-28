@@ -118,6 +118,81 @@ test("the sign-in page shows the centre's day, with the morning check-in first",
   expect(times).toEqual(["07:00 to 10:00", "10:30", "12:00 to 13:00", "15:30", "18:00 to 19:00"]);
 });
 
+test("the sign-in page shows the day's timetable and the form in both modes", async () => {
+  mockApi({});
+  renderLogin();
+  const TIMES = ["07:00 to 10:00", "10:30", "12:00 to 13:00", "15:30", "18:00 to 19:00"];
+  const timetable = () => {
+    const day = screen.getByRole("region", { name: "Every day at the centre" });
+    expect(within(day).getByRole("heading", { level: 2, name: "Every day at the centre" })).toBeInTheDocument();
+    expect(Array.from(day.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual(TIMES);
+    expect(Array.from(day.querySelectorAll("dd")).map((dd) => dd.textContent)).toEqual([
+      "Check in: tap I'm OK",
+      "Lunch orders close",
+      "Lunch is delivered",
+      "Dinner orders close",
+      "Dinner is delivered",
+    ]);
+    expect(within(day).getByText(/^No check-in by 10:00\? We ask your family first/)).toBeInTheDocument();
+  };
+  // One page title: the greeting, with the product's one line under it.
+  const title = () => {
+    const h1 = screen.getAllByRole("heading", { level: 1 });
+    expect(h1).toHaveLength(1);
+    expect(h1[0]).toHaveTextContent(/^Good (morning|afternoon|evening)$/);
+    expect(screen.getByText("Daily check-ins, meals and donated goods for seniors who live alone")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "DailyHello" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "切换到中文" })).toBeInTheDocument();
+  };
+
+  // Email mode: the form in its card, the donor link, the timetable.
+  title();
+  let form = screen.getByRole("region", { name: "Sign in" });
+  const who = within(form).getByRole("group", { name: "Who is signing in" });
+  expect(within(who).getByRole("button", { name: "Staff, volunteers, family and donors" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(who).getByRole("button", { name: "Seniors" })).toHaveAttribute("aria-pressed", "false");
+  expect(within(form).getByRole("heading", { level: 2, name: "Sign in with your email" })).toBeInTheDocument();
+  expect(within(form).getByLabelText("Email")).toHaveAttribute("type", "email");
+  expect(within(form).getByLabelText("Password")).toHaveAttribute("type", "password");
+  expect(within(form).getByRole("button", { name: "Sign in" })).toHaveAttribute("type", "submit");
+  expect(within(form).getByText(/Giving rice, oil or other goods\?/)).toBeInTheDocument();
+  expect(within(form).getByRole("link", { name: "Create a donor account" })).toHaveAttribute("href", "/register");
+  timetable();
+
+  // Senior mode: the phone and PIN, their hints, the same timetable.
+  await userEvent.click(within(who).getByRole("button", { name: "Seniors" }));
+  title();
+  form = screen.getByRole("region", { name: "Sign in" });
+  expect(within(form).getByRole("button", { name: "Seniors" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(form).getByRole("heading", { level: 2, name: "Sign in with your phone" })).toBeInTheDocument();
+  expect(within(form).getByLabelText("Phone number")).toHaveAccessibleDescription("The 8 digits after +65");
+  expect(within(form).getByLabelText("PIN")).toHaveAccessibleDescription("The 6 numbers the centre gave you");
+  expect(within(form).getByRole("button", { name: "Sign in" })).toHaveAttribute("type", "submit");
+  expect(within(form).queryByRole("link", { name: "Create a donor account" })).not.toBeInTheDocument();
+  timetable();
+});
+
+describe("the sign-in page draws the scene of the Singapore time of day", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // 23:30 UTC is 07:30 in Singapore; 06:00 UTC is 14:00; 12:30 UTC is 20:30.
+  test.each([
+    ["2026-11-29T23:30:00Z", "morning", "Good morning"],
+    ["2026-11-30T06:00:00Z", "day", "Good afternoon"],
+    ["2026-11-30T12:30:00Z", "evening", "Good evening"],
+  ])("at %s the scene is the %s one", (now, time, hello) => {
+    vi.useFakeTimers({ now: new Date(now), toFake: ["Date"] });
+    mockApi({});
+    window.history.pushState({}, "", "/login");
+    const { container } = render(<App />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(hello);
+    const scenes = container.querySelectorAll("svg.picture-scene");
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]).toHaveAttribute("data-time", time);
+    expect(scenes[0]).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
 test("the email tab shows a short label on narrow screens but keeps its full name", async () => {
   mockApi({});
   renderLogin("/login?mode=senior");

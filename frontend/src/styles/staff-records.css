@@ -70,7 +70,7 @@
   min-height: var(--chip-height);
   padding: 0 var(--space-xs);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: var(--color-tint-gray); /* a step darker than white and than the staff ground */
   color: var(--color-charcoal);
   font-size: var(--font-size-caption);
   font-weight: 500;

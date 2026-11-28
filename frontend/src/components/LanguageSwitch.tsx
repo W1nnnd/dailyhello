@@ -9,7 +9,8 @@ const SWITCH_TO: Record<Lang, string> = {
   zh: "切换到中文",
 };
 
-/** `senior` gives it the senior pages' outlined 60px look; elsewhere it is a quiet 48px ghost button. */
+/** `senior` gives it the senior pages' outlined 60px look, the one outlined button of the bar (Sign out beside it
+ *  is plain text); elsewhere it is a quiet 48px ghost button. */
 export default function LanguageSwitch({ senior = false }: { senior?: boolean }) {
   const { lang, setLang } = useI18n();
   const other = LANGS.find((l) => l.code !== lang)!;
