@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.i18n import render, text
 from app.models import (Absence, Allocation, AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemRequest, MealOrder,
                         Message, Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.security.passwords import hash_password
@@ -32,6 +33,8 @@ FAMILY = [("meiling", "Lim Mei Ling", "meiling@example.com"), ("weiming", "Tan W
           ("jiahao", "Chen Jia Hao", "jiahao@example.com"), ("aisyah", "Nur Aisyah", "aisyah@example.com"),
           ("liting", "Goh Li Ting", "liting@example.com"), ("huimin", "Ng Hui Min", "huimin@example.com")]
 DONORS = [("grace", "Grace Chua", "donor@example.com"), ("heng", "Heng Kah Seng", "donor2@example.com")]
+# Who reads Chinese: one senior and her family contact. Everyone else, the lead demo accounts among them, reads English.
+CHINESE_READERS = {"ng", "huimin"}
 
 
 @dataclass(frozen=True)
@@ -85,21 +88,25 @@ class _Build:
         actor_id = self.users[actor].id if actor else None
         self.audit.append((at, actor_id, action, entity_type, str(entity_id), detail))
 
+    def body(self, key: str, sentence) -> str:
+        """A message for this person, in the language they read."""
+        return render(sentence, self.users[key].language)
+
     def sms_and_app(self, family_key: str, senior: SeniorSpec, at: datetime) -> None:
-        body = f"DailyHello: {senior.name} has not checked in today. Please reply in the app once you have reached them."
+        body = self.body(family_key, text("notice.family_missed", name=senior.name))
         for channel in ("sms", "in_app"):
             self.session.add(Message(user_id=self.users[family_key].id, channel=channel, body=body, created_at=at,
                                      read_at=at + timedelta(minutes=6)))
 
     def tell_staff(self, senior: SeniorSpec, at: datetime, family: bool) -> None:
-        if family:
-            body = (f"{senior.name} has not checked in today and their family has not confirmed they are safe. "
-                    "Please follow up.")
-        else:
-            body = f"{senior.name} has not checked in today and has no family contact. Please follow up."
+        sentence = text("notice.centre_missed_family" if family else "notice.centre_missed_no_family", name=senior.name)
         for key, *_ in STAFF:
-            self.session.add(Message(user_id=self.users[key].id, channel="in_app", body=body, created_at=at,
-                                     read_at=at + timedelta(minutes=9)))
+            self.session.add(Message(user_id=self.users[key].id, channel="in_app", body=self.body(key, sentence),
+                                     created_at=at, read_at=at + timedelta(minutes=9)))
+
+
+def _language(key: str) -> str:
+    return "zh" if key in CHINESE_READERS else "en"
 
 
 def _add_users(b: _Build, centre: Centre) -> None:
@@ -108,10 +115,10 @@ def _add_users(b: _Build, centre: Centre) -> None:
     for rows, role in ((STAFF, "staff"), (VOLUNTEERS, "volunteer"), (FAMILY, "family"), (DONORS, "donor")):
         for key, name, email in rows:
             b.users[key] = User(centre_id=centre.id, role=role, name=name, email=email, secret_hash=password,
-                                is_demo=True, created_at=created)
+                                is_demo=True, created_at=created, language=_language(key))
     for spec in SENIORS:
         b.users[spec.key] = User(centre_id=centre.id, role="senior", name=spec.name, phone=spec.phone,
-                                 secret_hash=pin, is_demo=True, created_at=created)
+                                 secret_hash=pin, is_demo=True, created_at=created, language=_language(spec.key))
     b.session.add_all(b.users.values())
     b.session.flush()
     for spec in SENIORS:
@@ -232,8 +239,10 @@ def _history(b: _Build) -> None:
                  seen_well=True, note="Seen well. Was at the clinic and left his phone at home.",
                  completed_at=b.at(9, 12, 15))
     s.add(visit)
-    s.add(Message(user_id=b.users["weijie"].id, channel="in_app", body="New visit: Goh Kim Seng, "
-                  f"{_spec('goh').address}, by 13:05 today", created_at=b.at(9, 11, 5), read_at=b.at(9, 11, 20)))
+    notice = text("notice.new_task_by_today", kind=text("task_kind.visit"), name=_spec("goh").name,
+                  address=_spec("goh").address, time="13:05")
+    s.add(Message(user_id=b.users["weijie"].id, channel="in_app", body=b.body("weijie", notice),
+                  created_at=b.at(9, 11, 5), read_at=b.at(9, 11, 20)))
     s.flush()
     b.log(b.at(9, 11, 5), "priya", "task.created", "task", visit.id, kind="visit", volunteer_id=b.users["weijie"].id)
     b.log(b.at(9, 12, 15), "weijie", "task.done", "task", visit.id, seen_well=True)

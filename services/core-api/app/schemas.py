@@ -11,6 +11,7 @@ from app.domain.checkins import DayState
 
 Role = Literal["staff", "volunteer", "senior", "family", "donor"]
 DietFlag = Literal["soft", "less_oil_salt", "no_beef", "no_pork"]
+Language = Literal["en", "zh"]  # what a person reads; the server writes their messages in it
 
 _PHONE = re.compile(r"\+65\d{8}")
 
@@ -51,6 +52,13 @@ class UserOut(BaseModel):
     name: str
     role: Role
     centre_id: int
+    language: Language
+
+
+class UpdateMeIn(BaseModel):
+    """What a signed-in person may change about their own account: the language they read."""
+
+    language: Language
 
 
 class CentreOut(BaseModel):
@@ -84,6 +92,7 @@ class RegisterDonorIn(BaseModel):
     email: Email
     password: Password
     centre_id: int
+    language: Language = "en"
 
 
 class CreateUserIn(BaseModel):
@@ -91,6 +100,7 @@ class CreateUserIn(BaseModel):
     name: Name
     email: Email
     password: Password
+    language: Language = "en"
 
 
 class _SeniorFields(BaseModel):
@@ -117,6 +127,7 @@ class CreateSeniorIn(_SeniorFields):
     checkin_start: time = time(7, 0)
     checkin_end: time = time(10, 0)
     consent: bool
+    language: Language = "en"
 
     @model_validator(mode="after")
     def _window(self) -> Self:
@@ -135,6 +146,7 @@ class UpdateSeniorIn(BaseModel):
     y: float | None = Field(default=None, ge=21000, le=51000)
     staff_notes: str | None = None
     care_note: str | None = None
+    language: Language | None = None  # the senior's own account
 
     @model_validator(mode="after")
     def _no_nulls(self) -> Self:
@@ -190,6 +202,7 @@ class SeniorListOut(SeniorOut):
 
 class SeniorDetailOut(SeniorOut):
     contacts: list[ContactOut]
+    language: Language
 
 
 class AuditOut(BaseModel):

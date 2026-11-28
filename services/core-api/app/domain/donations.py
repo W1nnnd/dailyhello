@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from app.errors import Invalid
+from app.i18n import text
 
 MIN_SHELF_DAYS = 30
 PLEDGE_VOID_DAYS = 14  # a pledge not received this many days after its drop-off date is void
@@ -12,14 +13,14 @@ PLEDGE_VOID_DAYS = 14  # a pledge not received this many days after its drop-off
 def validate_pledge(category, qty: int, expiry_date: date | None, condition: str, drop_off_date: date) -> None:
     """`category` is an ItemCategory. Shelf life is counted from the drop-off date."""
     if qty < 1:
-        raise Invalid("bad_quantity", "Quantity must be at least 1")
+        raise Invalid("bad_quantity", text("error.bad_quantity"))
     if category.is_food:
         if expiry_date is None:
-            raise Invalid("expiry_required", "Food needs an expiry date")
+            raise Invalid("expiry_required", text("error.expiry_required"))
         if expiry_date < drop_off_date + timedelta(days=MIN_SHELF_DAYS):
-            raise Invalid("short_shelf_life", f"Food needs at least {MIN_SHELF_DAYS} days of shelf life")
+            raise Invalid("short_shelf_life", text("error.short_shelf_life", days=MIN_SHELF_DAYS))
     if category.is_appliance and condition != "new":
-        raise Invalid("appliance_must_be_new", "Appliances must be new")
+        raise Invalid("appliance_must_be_new", text("error.appliance_must_be_new"))
 
 
 def pledge_is_stale(drop_off_date: date, today: date) -> bool:

@@ -15,6 +15,7 @@ from app.clock import Clock
 from app.domain.checkins import (SETTLE_DAYS_BACK, DaySnapshot, TickAction, day_state, earlier_day_missed,
                                  tick_actions)
 from app.errors import Conflict, Invalid, NotFound
+from app.i18n import Text, text
 from app.models import Absence, Centre, Checkin, Escalation, Senior, SeniorContact, Task, User
 from app.schemas import CheckinDayOut, FamilyDayOut, FamilySeniorOut
 from app.security.access import family_senior_ids
@@ -88,12 +89,13 @@ def _load_snapshot(session: Session, senior: Senior, day: date) -> tuple[DaySnap
                          escalation=escalation), escalation
 
 
-def cancel_visits(session: Session, escalation: Escalation, senior_name: str, reason: str, now: datetime) -> None:
+def cancel_visits(session: Session, escalation: Escalation, senior_name: str, reason: Text, now: datetime) -> None:
     """Cancel the escalation's open or assigned visits and tell each assigned volunteer why."""
     for task in session.scalars(select(Task).where(Task.escalation_id == escalation.id, Task.kind == "visit",
                                                    Task.status.in_(("open", "assigned")))):
         if task.status == "assigned" and task.volunteer_id is not None:
-            send_message(session, task.volunteer_id, "in_app", f"Visit to {senior_name} is cancelled: {reason}.", now)
+            body = text("notice.visit_cancelled", name=senior_name, reason=reason)
+            send_message(session, task.volunteer_id, "in_app", body, now)
         task.status = "cancelled"
 
 
@@ -111,7 +113,7 @@ def close_escalation_seen_well(session: Session, escalation: Escalation, senior:
     escalation.closed_by = actor.id
     record_audit(session, actor_id=actor.id, centre_id=senior.user.centre_id, action="escalation.closed",
                  entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": escalation.outcome})
-    cancel_visits(session, escalation, senior.user.name, "they have checked in", now)
+    cancel_visits(session, escalation, senior.user.name, text("visit_cancel.checked_in"), now)
 
 
 def _record_checkin(session: Session, senior: Senior, *, source: str, mood: str | None, actor: User,
@@ -167,7 +169,7 @@ def check_in(session: Session, senior: Senior, *, source: str, mood: str | None,
 def get_escalation_for_family(session: Session, escalation_id: int, family: User) -> Escalation:
     escalation = session.get(Escalation, escalation_id)
     if family.role != "family" or escalation is None or escalation.senior_id not in family_senior_ids(session, family):
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     return escalation
 
 
@@ -175,7 +177,7 @@ def family_reply(session: Session, escalation: Escalation, family_user: User, re
     lock_senior(session, escalation.senior_id)  # first: a visit being finished right now is waited for
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
-        raise Conflict("escalation_closed", "This case is already closed")
+        raise Conflict("escalation_closed", text("error.escalation_closed"))
     senior = session.get(Senior, escalation.senior_id)
     escalation.family_reply = reply
     escalation.family_reply_at = now
@@ -186,7 +188,7 @@ def family_reply(session: Session, escalation: Escalation, family_user: User, re
         escalation.closed_at = now
         escalation.outcome = "family_confirmed_ok"
         escalation.closed_by = family_user.id
-        cancel_visits(session, escalation, senior.user.name, "the family has confirmed they are safe", now)
+        cancel_visits(session, escalation, senior.user.name, text("visit_cancel.family_safe"), now)
     else:
         alert_centre(session, escalation, senior, now)
     session.commit()
@@ -197,24 +199,24 @@ def get_escalation_for_staff(session: Session, escalation_id: int, staff: User) 
     escalation = session.get(Escalation, escalation_id)
     senior = session.get(Senior, escalation.senior_id) if escalation else None
     if staff.role != "staff" or senior is None or senior.user.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     return escalation
 
 
 def close_escalation(session: Session, escalation: Escalation, staff: User, outcome: str | None, note: str | None,
                      now: datetime) -> Escalation:
     if outcome not in STAFF_OUTCOMES:
-        raise Invalid("outcome_required", "Choose how this case ended: " + ", ".join(STAFF_OUTCOMES))
+        raise Invalid("outcome_required", text("error.outcome_required", outcomes=", ".join(STAFF_OUTCOMES)))
     lock_senior(session, escalation.senior_id)  # first: a visit being finished right now is waited for
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
-        raise Conflict("escalation_closed", "This case is already closed")
+        raise Conflict("escalation_closed", text("error.escalation_closed"))
     escalation.closed_at = now
     escalation.outcome = outcome
     escalation.closed_by = staff.id
     escalation.note = note
     cancel_visits(session, escalation, session.get(Senior, escalation.senior_id).user.name,
-                  "the case is closed", now)
+                  text("visit_cancel.case_closed"), now)
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="escalation.closed",
                  entity_type="escalation", entity_id=escalation.id, at=now, detail={"outcome": outcome})
     session.commit()

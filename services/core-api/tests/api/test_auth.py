@@ -11,7 +11,8 @@ def test_staff_logs_in_with_email_and_token_reaches_me(client, db):
     staff, _ = make_staff(db, centre)
     r = client.post("/api/auth/login", json={"email": f" {staff.email.upper()} ", "password": TEST_PASSWORD})
     assert r.status_code == 200 and r.json()["token_type"] == "bearer"
-    assert r.json()["user"] == {"id": staff.id, "name": staff.name, "role": "staff", "centre_id": centre.id}
+    assert r.json()["user"] == {"id": staff.id, "name": staff.name, "role": "staff", "centre_id": centre.id,
+                                "language": "en"}
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
     assert me.status_code == 200 and me.json() == r.json()["user"]
 
@@ -21,8 +22,8 @@ def test_senior_logs_in_with_phone_and_pin(client, db):
     r = client.post("/api/auth/senior-login", json={"phone": "+65 9123 4567", "pin": TEST_PIN})
     assert r.status_code == 200
     assert r.json()["user"] == {"id": senior.user_id, "name": senior.user.name, "role": "senior",
-                                "centre_id": senior.user.centre_id}
-    assert set(r.json()["user"]) == {"id", "name", "role", "centre_id"}  # never email, phone or secret
+                                "centre_id": senior.user.centre_id, "language": "en"}
+    assert set(r.json()["user"]) == {"id", "name", "role", "centre_id", "language"}  # never email, phone or secret
 
 
 def test_wrong_pin_and_unknown_phone_look_the_same(client, db):
@@ -85,7 +86,8 @@ def test_donor_can_register_but_no_other_role_can(client, db):
     body = {"name": "Dora", "email": " Dora@Example.com ", "password": "longenough", "centre_id": centre.id}
     r = client.post("/api/auth/register-donor", json=body)
     assert r.status_code == 201
-    assert r.json() == {"id": r.json()["id"], "name": "Dora", "role": "donor", "centre_id": centre.id}
+    assert r.json() == {"id": r.json()["id"], "name": "Dora", "role": "donor", "centre_id": centre.id,
+                        "language": "en"}
     user = db.scalars(select(User).where(User.email == "dora@example.com")).one()
     assert user.role == "donor" and user.secret_hash != "longenough"
     entry = db.scalars(select(AuditEntry)).one()

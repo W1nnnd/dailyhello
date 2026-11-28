@@ -38,6 +38,7 @@ class User(Base):
         CheckConstraint("role IN ('staff', 'volunteer', 'senior', 'family', 'donor')", name="ck_users_role"),
         CheckConstraint("role <> 'senior' OR phone IS NOT NULL", name="ck_users_senior_has_phone"),
         CheckConstraint("role = 'senior' OR email IS NOT NULL", name="ck_users_others_have_email"),
+        CheckConstraint("language IN ('en', 'zh')", name="ck_users_language"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -51,6 +52,7 @@ class User(Base):
     failed_attempts: Mapped[int] = mapped_column(server_default=text("0"))
     locked_until: Mapped[datetime | None]
     created_at: Mapped[datetime]
+    language: Mapped[str] = mapped_column(String(8), default="en", server_default=text("'en'"))  # en or zh
 
 
 class Senior(Base):

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (auth, checkins, demo, donations, follow_ups, health, internal, meals, messages, seniors, tasks,
@@ -6,7 +7,7 @@ from app.api import (auth, checkins, demo, donations, follow_ups, health, intern
 from app.clock import Clock, SystemClock
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
-from app.errors import DomainError, domain_error_handler
+from app.errors import DomainError, domain_error_handler, validation_error_handler
 from app.hawker_client import HawkerClient, HttpHawkerClient
 
 
@@ -23,9 +24,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None,
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "Accept-Language"],
     )
     app.add_exception_handler(DomainError, domain_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(auth.centres_router)

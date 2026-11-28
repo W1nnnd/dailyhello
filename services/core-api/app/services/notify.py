@@ -1,4 +1,6 @@
-"""Messages and the escalation notices. Everything here only adds to the session; the caller commits."""
+"""Messages and the escalation notices. Everything here only adds to the session; the caller commits.
+
+A message is written in its recipient's language at the moment it is sent, and stored as plain text."""
 
 from datetime import date, datetime
 
@@ -6,11 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
+from app.i18n import Text, render, text
 from app.models import Escalation, Message, Senior, SeniorContact, User
 
 
-def send_message(session: Session, user_id: int, channel: str, body: str, now: datetime) -> Message:
-    message = Message(user_id=user_id, channel=channel, body=body, created_at=now)
+def send_message(session: Session, user_id: int, channel: str, body: Text, now: datetime) -> Message:
+    language = session.get(User, user_id).language
+    message = Message(user_id=user_id, channel=channel, body=render(body, language), created_at=now)
     session.add(message)
     return message
 
@@ -27,8 +31,7 @@ def notify_family(session: Session, escalation: Escalation, senior: Senior, now:
     contacts = _contacts(session, senior.user_id)
     if not contacts:
         return False
-    body = (f"DailyHello: {senior.user.name} has not checked in today. "
-            "Please reply in the app once you have reached them.")
+    body = text("notice.family_missed", name=senior.user.name)
     send_message(session, contacts[0], "sms", body, now)
     send_message(session, contacts[0], "in_app", body, now)
     escalation.family_notified_at = now
@@ -37,7 +40,7 @@ def notify_family(session: Session, escalation: Escalation, senior: Senior, now:
     return True
 
 
-def _tell_centre(session: Session, escalation: Escalation, senior: Senior, body: str, now: datetime,
+def _tell_centre(session: Session, escalation: Escalation, senior: Senior, body: Text, now: datetime,
                  detail: dict | None = None) -> None:
     centre_id = senior.user.centre_id
     for staff_id in session.scalars(select(User.id).where(User.centre_id == centre_id, User.role == "staff")
@@ -54,9 +57,9 @@ def alert_centre(session: Session, escalation: Escalation, senior: Senior, now: 
         return False
     name = senior.user.name
     if _contacts(session, senior.user_id):
-        body = f"{name} has not checked in today and their family has not confirmed they are safe. Please follow up."
+        body = text("notice.centre_missed_family", name=name)
     else:
-        body = f"{name} has not checked in today and has no family contact. Please follow up."
+        body = text("notice.centre_missed_no_family", name=name)
     _tell_centre(session, escalation, senior, body, now)
     return True
 
@@ -65,6 +68,5 @@ def alert_centre_for_earlier_day(session: Session, escalation: Escalation, senio
                                  now: datetime) -> None:
     """The notice for a missed check-in found a day or more late (the tick did not run in time): the centre is told
     directly, and both the notice and the log entry name the day."""
-    body = (f"{senior.user.name} did not check in on {day:%a} {day.day} {day:%b} and no one was alerted that day. "
-            "Please follow up.")
+    body = text("notice.centre_missed_earlier_day", name=senior.user.name, day=day)
     _tell_centre(session, escalation, senior, body, now, detail={"day": day.isoformat()})

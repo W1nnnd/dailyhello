@@ -4,6 +4,7 @@ import jwt
 
 from app.config import Settings
 from app.errors import Unauthorized
+from app.i18n import text
 
 ALGORITHM = "HS256"
 
@@ -24,7 +25,7 @@ def decode_access_token(token: str, now: datetime, settings: Settings) -> int:
             options={"verify_exp": False, "verify_iat": False, "verify_nbf": False, "require": ["exp", "sub"]},
         )
         if now.timestamp() >= payload["exp"]:
-            raise Unauthorized("invalid_token", "Your session has expired. Please sign in again.")
+            raise Unauthorized("invalid_token", text("error.session_expired"))
         return int(payload["sub"])
     except (jwt.PyJWTError, ValueError) as exc:
-        raise Unauthorized("invalid_token", "Please sign in again.") from exc
+        raise Unauthorized("invalid_token", text("error.sign_in_again")) from exc

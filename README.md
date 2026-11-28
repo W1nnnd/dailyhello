@@ -46,9 +46,9 @@ rebuilds it, and sets the demo clock to 08:00 Singapore time today. It prints th
 |---|---|---|
 | Staff | `staff@example.com`, `staff2@example.com` | password `demo-pass-2026` |
 | Volunteers | `ahmad@example.com` (Ahmad Ismail), `weijie@`, `siti@`, `kumar@example.com` | password `demo-pass-2026` |
-| Family | `meiling@example.com` (Lim Mei Ling, Mr Lim's daughter), `weiming@`, `rachel@`, ... `@example.com` | password `demo-pass-2026` |
+| Family | `meiling@example.com` (Lim Mei Ling, Mr Lim's daughter), `weiming@`, `rachel@`, ... `huimin@example.com` (Ng Hui Min, Ng Poh Choo's family contact, reads Chinese) | password `demo-pass-2026` |
 | Donors | `donor@example.com`, `donor2@example.com` | password `demo-pass-2026` |
-| Seniors | `+6580000001` (Mdm Tan Ah Mei) ... `+6580000008`; Mr Lim Boon Huat is `+6580000002` | PIN `246810` |
+| Seniors | `+6580000001` (Mdm Tan Ah Mei) ... `+6580000008` (Ng Poh Choo, reads Chinese); Mr Lim Boon Huat is `+6580000002` | PIN `246810` |
 
 Today is nearly empty, so the demo script can run from the start: everyone except Mdm Tan and Mr Lim has already
 checked in (Chen Mei Hua is away in hospital), Mr Goh answered "not good" so there is one call-back for staff, no case is

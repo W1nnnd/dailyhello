@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain.checkins import validate_absence
 from app.errors import Conflict, NotFound
+from app.i18n import text
 from app.models import Absence, Escalation, Senior, User
 from app.schemas import AbsenceIn, AbsenceOut
 from app.sgt import sgt_day
@@ -41,12 +42,12 @@ def add_absence(session: Session, actor: User, senior: Senior, data: AbsenceIn, 
             Escalation.senior_id == senior.user_id, Escalation.day == today,
             Escalation.closed_at.is_(None))).first() is not None:
         session.rollback()
-        raise Conflict("case_open", "Today's missed check-in is still open. Close it first")
+        raise Conflict("case_open", text("error.case_open"))
     if session.scalars(select(Absence.id).where(Absence.senior_id == senior.user_id, Absence.end_day >= today,
                                                 Absence.start_day <= data.end_day,
                                                 Absence.end_day >= data.start_day)).first() is not None:
         session.rollback()
-        raise Conflict("overlaps", "These dates overlap an away period that is already saved")
+        raise Conflict("overlaps", text("error.overlaps"))
     absence = Absence(senior_id=senior.user_id, start_day=data.start_day, end_day=data.end_day, reason=data.reason,
                       created_by=actor.id)
     session.add(absence)
@@ -70,7 +71,7 @@ def remove_absence(session: Session, actor: User, senior: Senior, absence_id: in
     today = sgt_day(now)
     absence = session.get(Absence, absence_id)
     if absence is None or absence.senior_id != senior.user_id or absence.end_day < today:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     if absence.start_day > today:
         _audit(session, actor, senior, "absence.removed", absence, absence.end_day, now)
         session.delete(absence)

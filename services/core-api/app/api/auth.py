@@ -6,7 +6,7 @@ from app.clock import Clock, get_clock
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import Centre, User
-from app.schemas import CentreOut, LoginIn, RegisterDonorIn, SeniorLoginIn, TokenOut, UserOut
+from app.schemas import CentreOut, LoginIn, RegisterDonorIn, SeniorLoginIn, TokenOut, UpdateMeIn, UserOut
 from app.security.deps import get_current_user
 from app.security.tokens import create_access_token
 from app.services import auth as auth_service
@@ -48,3 +48,9 @@ def senior_login(data: SeniorLoginIn, session: Session = Depends(get_session),
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(data: UpdateMeIn, user: User = Depends(get_current_user), session: Session = Depends(get_session)):
+    """Any signed-in person sets the language they read. Not audited: a reading preference is not a care record."""
+    return auth_service.set_language(session, user, data.language)

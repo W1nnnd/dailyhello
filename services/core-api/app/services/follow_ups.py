@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, NotFound
+from app.i18n import text as sentence
 from app.models import FollowUp, Senior, User
 from app.schemas import ConcernOut
 from app.sgt import sgt_datetime
@@ -81,14 +82,14 @@ def get_for_staff(session: Session, follow_up_id: int, user: User) -> FollowUp:
     """Staff of the item's centre only. Anyone else, and another centre's item, is 404."""
     item = session.get(FollowUp, follow_up_id)
     if user.role != "staff" or item is None or item.centre_id != user.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", sentence("error.not_found"))
     return item
 
 
 def mark_done(session: Session, item: FollowUp, staff: User, note: str | None, now: datetime) -> FollowUp:
     session.refresh(item, with_for_update=True)
     if item.done_at is not None:
-        raise Conflict("already_done", "This call-back is already marked done")
+        raise Conflict("already_done", sentence("error.already_done"))
     item.done_at = now
     item.done_by = staff.id
     item.note = note

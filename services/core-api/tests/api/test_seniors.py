@@ -63,7 +63,8 @@ def test_staff_creates_volunteer_and_family_but_not_other_roles(client, db):
     body = {"role": "volunteer", "name": "Vic", "email": "Vic@Example.com", "password": "longenough"}
     r = client.post("/api/users", json=body, headers=h)
     assert r.status_code == 201
-    assert r.json() == {"id": r.json()["id"], "name": "Vic", "role": "volunteer", "centre_id": centre.id}
+    assert r.json() == {"id": r.json()["id"], "name": "Vic", "role": "volunteer", "centre_id": centre.id,
+                        "language": "en"}
     assert db.get(User, r.json()["id"]).email == "vic@example.com"
     assert client.post("/api/users", json=body | {"email": "f@example.com", "role": "family"}, headers=h).status_code == 201
     for role in ("staff", "donor", "senior"):

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain import meals as rules
 from app.errors import Conflict, Invalid, NotFound
+from app.i18n import text
 from app.hawker_client import HawkerClient
 from app.models import MealOrder, Senior, Task, User
 from app.schemas import MealOptionsOut, MealOrderOut, StaffMealOut
@@ -53,7 +54,7 @@ def options(session: Session, client: HawkerClient, user: User, meal: str, now: 
 def stalls(session: Session, client: HawkerClient, user: User, centre_id: str, now: datetime) -> list[dict]:
     senior = session.get(Senior, user.id)
     if centre_id not in {c["id"] for c in _nearby(client, senior, sgt_day(now))}:
-        raise Invalid("centre_not_nearby", "Choose one of the hawker centres near your home")
+        raise Invalid("centre_not_nearby", text("error.centre_not_nearby"))
     flags = list(senior.diet_flags)
     return [{**stall, "dishes": [{**dish, "diet_warnings": rules.diet_warnings(flags, dish["tags"])}
                                  for dish in stall["dishes"]]}
@@ -65,14 +66,14 @@ def place_order(session: Session, client: HawkerClient, user: User, dish_id: str
     day = sgt_day(now)
     found = client.dish(dish_id)  # network calls first, so no database lock is held while we wait
     if found["centre_id"] not in {c["id"] for c in _nearby(client, senior, day)}:
-        raise Invalid("centre_not_nearby", "Choose one of the hawker centres near your home")
+        raise Invalid("centre_not_nearby", text("error.centre_not_nearby"))
     # The senior lock makes "one order per meal" and "within the credit" safe against a second request.
     session.scalars(select(Senior.user_id).where(Senior.user_id == senior.user_id).with_for_update()).first()
     taken = session.scalar(select(MealOrder.id).where(MealOrder.senior_id == senior.user_id, MealOrder.day == day,
                                                       MealOrder.meal == meal, MealOrder.status != "cancelled"))
     if taken is not None:
         session.rollback()
-        raise Conflict("already_ordered", f"You have already ordered {meal} today")
+        raise Conflict("already_ordered", text("error.already_ordered", meal=text(f"meal.{meal}")))
     dish = found["dish"]
     try:
         rules.check_order(now, day, meal, dish["price_cents"], spent_cents(session, senior.user_id, day),
@@ -99,19 +100,18 @@ def place_order(session: Session, client: HawkerClient, user: User, dish_id: str
 def cancel_order(session: Session, user: User, order_id: int, now: datetime) -> MealOrder:
     order = session.get(MealOrder, order_id)
     if order is None or order.senior_id != user.id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     # Task first, then the order: the same order complete_task locks them in.
     task = session.scalars(select(Task).where(Task.meal_order_id == order.id).with_for_update()).first()
     session.refresh(order, with_for_update=True)
     if order.status != "placed" or not rules.can_cancel(now, order.day, order.meal):
         session.rollback()
-        raise Conflict("order_closed", "This order can no longer be cancelled")
+        raise Conflict("order_closed", text("error.order_not_cancellable"))
     order.status = "cancelled"
     order.cancelled_at = now
     if task is not None and task.status in ("open", "assigned"):
         if task.status == "assigned" and task.volunteer_id is not None:
-            send_message(session, task.volunteer_id, "in_app",
-                         f"Meal delivery for {user.name} is cancelled: the order was cancelled.", now)
+            send_message(session, task.volunteer_id, "in_app", text("notice.meal_cancelled", name=user.name), now)
         task.status = "cancelled"
     record_audit(session, actor_id=user.id, centre_id=user.centre_id, action="meal.cancelled",
                  entity_type="meal_order", entity_id=order.id, at=now, detail={"meal": order.meal})

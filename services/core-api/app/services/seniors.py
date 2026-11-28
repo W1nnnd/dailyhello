@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
+from app.i18n import Text, text
 from app.models import (AuditEntry, Centre, Checkin, Escalation, FollowUp, ItemCategory, ItemRequest, MealOrder,
                         Pledge, Senior, SeniorContact, StockLot, Task, User)
 from app.schemas import (AuditOut, ContactIn, ContactOut, CreateSeniorIn, CreateUserIn, SeniorDetailOut, SeniorListOut,
@@ -33,10 +34,11 @@ def _contacts(session: Session, senior_id: int) -> list[ContactOut]:
 
 
 def senior_detail_out(session: Session, senior: Senior) -> SeniorDetailOut:
-    return SeniorDetailOut(**senior_out(senior).model_dump(), contacts=_contacts(session, senior.user_id))
+    return SeniorDetailOut(**senior_out(senior).model_dump(), contacts=_contacts(session, senior.user_id),
+                           language=senior.user.language)
 
 
-def _commit_or_conflict(session: Session, code: str, message: str) -> None:
+def _commit_or_conflict(session: Session, code: str, message: Text) -> None:
     try:
         session.commit()
     except IntegrityError as exc:
@@ -46,14 +48,14 @@ def _commit_or_conflict(session: Session, code: str, message: str) -> None:
 
 def create_user(session: Session, staff: User, data: CreateUserIn, now: datetime) -> User:
     if session.scalars(select(User.id).where(User.email == data.email)).first():
-        raise Conflict("email_taken", "An account with this email already exists")
+        raise Conflict("email_taken", text("error.email_taken"))
     user = User(centre_id=staff.centre_id, role=data.role, name=data.name, email=data.email,
-                secret_hash=hash_password(data.password), created_at=now)
+                secret_hash=hash_password(data.password), language=data.language, created_at=now)
     session.add(user)
     session.flush()
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="user.created",
                  entity_type="user", entity_id=user.id, at=now, detail={"role": data.role})
-    _commit_or_conflict(session, "email_taken", "An account with this email already exists")
+    _commit_or_conflict(session, "email_taken", text("error.email_taken"))
     return user
 
 
@@ -65,11 +67,11 @@ def list_users(session: Session, staff: User, role: str) -> list[User]:
 
 def create_senior(session: Session, staff: User, data: CreateSeniorIn, now: datetime) -> Senior:
     if not data.consent:
-        raise Invalid("consent_required", "The senior's consent must be recorded before enrolment")
+        raise Invalid("consent_required", text("error.consent_required"))
     if session.scalars(select(User.id).where(User.phone == data.phone)).first():
-        raise Conflict("phone_taken", "An account with this phone number already exists")
+        raise Conflict("phone_taken", text("error.phone_taken"))
     user = User(centre_id=staff.centre_id, role="senior", name=data.name, phone=data.phone,
-                secret_hash=hash_password(data.pin), created_at=now)
+                secret_hash=hash_password(data.pin), language=data.language, created_at=now)
     session.add(user)
     session.flush()
     senior = Senior(user_id=user.id, address=data.address, x=data.x, y=data.y, checkin_start=data.checkin_start,
@@ -78,7 +80,7 @@ def create_senior(session: Session, staff: User, data: CreateSeniorIn, now: date
     session.add(senior)
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="senior.created",
                  entity_type="senior", entity_id=user.id, at=now)
-    _commit_or_conflict(session, "phone_taken", "An account with this phone number already exists")
+    _commit_or_conflict(session, "phone_taken", text("error.phone_taken"))
     senior.user = user
     return senior
 
@@ -111,9 +113,9 @@ def update_senior(session: Session, staff: User, senior_id: int, data: UpdateSen
     start = changes.get("checkin_start", senior.checkin_start)
     end = changes.get("checkin_end", senior.checkin_end)
     if start >= end:
-        raise Invalid("invalid_window", "The check-in window must end after it starts")
+        raise Invalid("invalid_window", text("error.invalid_window"))
     for field, value in changes.items():
-        setattr(senior, field, value)
+        setattr(senior.user if field == "language" else senior, field, value)
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="senior.updated",
                  entity_type="senior", entity_id=senior.user_id, at=now, detail={"fields": sorted(changes)})
     session.commit()
@@ -134,13 +136,12 @@ def add_contact(session: Session, staff: User, senior_id: int, data: ContactIn, 
     senior = get_senior_for_staff(session, senior_id, staff)
     family = session.get(User, data.family_id)
     if family is None or family.role != "family" or family.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     session.add(SeniorContact(senior_id=senior.user_id, family_id=family.id, priority=data.priority))
     record_audit(session, actor_id=staff.id, centre_id=staff.centre_id, action="senior.contact_added",
                  entity_type="senior", entity_id=senior.user_id, at=now,
                  detail={"family_id": family.id, "priority": data.priority})
-    _commit_or_conflict(session, "contact_conflict",
-                        "This priority is taken, or this person is already a contact")
+    _commit_or_conflict(session, "contact_conflict", text("error.contact_conflict"))
     return ContactOut(family_id=family.id, family_name=family.name, priority=data.priority)
 
 

@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import Literal
 
 from app.errors import Invalid
+from app.i18n import text
 
 FAMILY_GRACE = timedelta(minutes=60)
 MAX_AWAY_DAYS = 60  # the longest away period, first and last day included
@@ -106,8 +107,8 @@ def earlier_day_missed(*, checked_in: bool, away: bool, has_case: bool, enrolled
 def validate_absence(start_day: date, end_day: date, today: date) -> None:
     """An away period starts today or later, ends on or after its first day, and lasts at most MAX_AWAY_DAYS."""
     if start_day < today:
-        raise Invalid("start_in_past", "The first day cannot be in the past")
+        raise Invalid("start_in_past", text("error.start_in_past"))
     if end_day < start_day:
-        raise Invalid("bad_range", "The last day must be on or after the first day")
+        raise Invalid("bad_range", text("error.bad_range"))
     if (end_day - start_day).days + 1 > MAX_AWAY_DAYS:
-        raise Invalid("too_long", f"Choose {MAX_AWAY_DAYS} days or fewer")
+        raise Invalid("too_long", text("error.too_long", days=MAX_AWAY_DAYS))

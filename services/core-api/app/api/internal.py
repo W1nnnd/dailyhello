@@ -8,6 +8,7 @@ from app.clock import Clock, get_clock
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.errors import NotFound, Unauthorized
+from app.i18n import text
 from app.schemas import TickReportOut
 from app.seed.reset_demo import reset_demo
 from app.services import checkins as service
@@ -20,7 +21,7 @@ def _check_service_token(settings: Settings, x_service_token: str | None) -> Non
     expected = settings.service_token.encode()
     given = (x_service_token or "").encode()
     if not expected or not given or not hmac.compare_digest(given, expected):
-        raise Unauthorized("invalid_service_token", "Invalid service token")
+        raise Unauthorized("invalid_service_token", text("error.invalid_service_token"))
 
 
 @router.post("/tick", response_model=TickReportOut)
@@ -39,7 +40,7 @@ def reset_demo_data(x_service_token: str | None = Header(default=None), settings
     Not there at all (404) unless DEMO_MODE is on. Runs as the owner role, because the runtime role may not delete
     audit entries; only the demo centre is touched."""
     if not settings.demo_mode:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     _check_service_token(settings, x_service_token)
     engine = create_engine(settings.database_owner_url)
     try:

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.clock import Clock, get_clock
 from app.db import get_session
 from app.errors import Forbidden, Unauthorized
+from app.i18n import text
 from app.models import User
 from app.security.tokens import decode_access_token
 
@@ -23,14 +24,14 @@ def get_current_user(request: Request, session: Session = Depends(get_session),
     if token is not None:
         user = session.get(User, decode_access_token(token, clock.now(), request.app.state.settings))
     if user is None:
-        raise Unauthorized("invalid_token", "Please sign in.")
+        raise Unauthorized("invalid_token", text("error.sign_in"))
     return user
 
 
 def require_role(*roles: str):
     def dependency(user: User = Depends(get_current_user)) -> User:
         if user.role not in roles:
-            raise Forbidden("forbidden", "You do not have access to this.")
+            raise Forbidden("forbidden", text("error.forbidden"))
         return user
 
     return dependency

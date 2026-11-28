@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.errors import Conflict, Invalid, NotFound
+from app.i18n import text
 from app.models import Escalation, ItemRequest, MealOrder, Senior, SeniorContact, Task, User
 from app.schemas import EscalationDetailOut, EscalationVisitOut, StaffTaskOut, VolunteerTaskOut
 from app.services.checkins import close_escalation_seen_well, get_escalation_for_staff, lock_senior, record_checkin
@@ -101,18 +102,22 @@ def escalation_detail(session: Session, staff: User, escalation_id: int) -> Esca
 def _volunteer_of_centre(session: Session, volunteer_id: int, centre_id: int) -> User:
     volunteer = session.get(User, volunteer_id)
     if volunteer is None or volunteer.role != "volunteer" or volunteer.centre_id != centre_id:
-        raise Invalid("invalid_volunteer", "Choose a volunteer of this centre")
+        raise Invalid("invalid_volunteer", text("error.invalid_volunteer"))
     return volunteer
 
 
 def _tell_volunteer(session: Session, task: Task, volunteer: User, now: datetime) -> None:
     senior = session.get(Senior, task.senior_id)
-    body = f"New {task.kind}: {senior.user.name}, {senior.address}"
-    if task.window_end is not None:
+    about = dict(kind=text(f"task_kind.{task.kind}"), name=senior.user.name, address=senior.address)
+    if task.window_end is None:
+        body = text("notice.new_task", **about)
+    else:
         end = task.window_end.astimezone(SGT)
         # A goods task can run over days: name its last day unless that is today in Singapore.
-        on = "today" if sgt_day(task.window_end) == sgt_day(now) else f"on {end:%a} {end.day} {end:%b}"
-        body += f", by {end:%H:%M} {on}"
+        if sgt_day(task.window_end) == sgt_day(now):
+            body = text("notice.new_task_by_today", **about, time=f"{end:%H:%M}")
+        else:
+            body = text("notice.new_task_by_day", **about, time=f"{end:%H:%M}", day=end.date())
     send_message(session, volunteer.id, "in_app", body, now)
 
 
@@ -122,7 +127,7 @@ def create_visit(session: Session, staff: User, escalation_id: int, volunteer_id
     lock_senior(session, escalation.senior_id)  # the senior first, then the case (the lock order in checkins.py)
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
-        raise Conflict("escalation_closed", "This case is already closed")
+        raise Conflict("escalation_closed", text("error.escalation_closed"))
     task = Task(centre_id=staff.centre_id, kind="visit", senior_id=escalation.senior_id, escalation_id=escalation.id,
                 window_start=now, window_end=now + VISIT_WINDOW, volunteer_id=volunteer.id, status="assigned")
     session.add(task)
@@ -138,11 +143,11 @@ def create_visit(session: Session, staff: User, escalation_id: int, volunteer_id
 def assign_task(session: Session, staff: User, task_id: int, volunteer_id: int, now: datetime) -> Task:
     task = session.get(Task, task_id)
     if task is None or task.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     volunteer = _volunteer_of_centre(session, volunteer_id, staff.centre_id)
     session.refresh(task, with_for_update=True)
     if task.status not in ("open", "assigned"):
-        raise Conflict("task_not_assignable", "This task is already finished")
+        raise Conflict("task_not_assignable", text("error.task_not_assignable"))
     task.volunteer_id = volunteer.id
     task.status = "assigned"
     if task.senior_id is not None:
@@ -160,16 +165,16 @@ def _own_assigned_task(session: Session, volunteer: User, task_id: int) -> Task:
     cannot wait on each other."""
     task = session.get(Task, task_id)
     if task is None or task.volunteer_id != volunteer.id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     if task.senior_id is not None:
         lock_senior(session, task.senior_id)
     session.refresh(task, with_for_update=True)
     if task.volunteer_id != volunteer.id:
         session.rollback()
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     if task.status != "assigned":
         session.rollback()
-        raise Conflict("task_not_open", "This task is no longer waiting for you")
+        raise Conflict("task_not_open", text("error.task_not_open"))
     return task
 
 
@@ -199,7 +204,7 @@ def complete_task(session: Session, volunteer: User, task_id: int, seen_well: bo
     task = _own_assigned_task(session, volunteer, task_id)  # someone else's task is 404 before any other answer
     if not seen_well and note is None:
         session.rollback()
-        raise Invalid("note_required", "Say what you found")
+        raise Invalid("note_required", text("error.note_required"))
     task.status = "done"
     task.seen_well = seen_well
     task.note = note
@@ -236,7 +241,7 @@ def fail_task(session: Session, volunteer: User, task_id: int, reason: str | Non
     task = _own_assigned_task(session, volunteer, task_id)  # someone else's task is 404 before any other answer
     if not reason:
         session.rollback()
-        raise Invalid("reason_required", "Say why the task could not be completed")
+        raise Invalid("reason_required", text("error.task_reason_required"))
     task.status = "failed"
     task.note = reason
     task.completed_at = now
@@ -244,10 +249,11 @@ def fail_task(session: Session, volunteer: User, task_id: int, reason: str | Non
     if order is not None:
         order.status = "failed"
     senior = session.get(Senior, task.senior_id) if task.senior_id is not None else None
-    who = senior.user.name if senior else "unknown"
+    who = senior.user.name if senior else text("person.unknown")
+    body = text("notice.task_failed", kind=text(f"task_kind.{task.kind}"), who=who, reason=reason)
     for staff_id in session.scalars(select(User.id).where(User.centre_id == task.centre_id, User.role == "staff")
                                    .order_by(User.id)):
-        send_message(session, staff_id, "in_app", f"Task not completed: {task.kind} for {who}: {reason}", now)
+        send_message(session, staff_id, "in_app", body, now)
     record_audit(session, actor_id=volunteer.id, centre_id=task.centre_id, action="task.failed", entity_type="task",
                  entity_id=task.id, at=now, detail={"reason": reason})
     session.commit()

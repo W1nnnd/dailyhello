@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit
 from app.domain.donations import PLEDGE_VOID_DAYS, LotView, allocate_fefo, allowance_left, validate_pledge
 from app.errors import Conflict, Invalid, NotFound
+from app.i18n import text
 from app.models import Allocation, ItemCategory, ItemRequest, Pledge, Senior, StockLot, Task, User
 from app.schemas import (DonorPledgeOut, ItemOut, ItemRequestOut, PledgeIn, PledgeOut,
                          StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut, StockTotalOut)
@@ -21,7 +22,7 @@ COUNTED_AS_GIVEN = ("allocated", "delivered", "collected")
 def _category(session: Session, code: str) -> ItemCategory:
     category = session.get(ItemCategory, code)
     if category is None:
-        raise Invalid("unknown_category", "Choose one of the listed categories")
+        raise Invalid("unknown_category", text("error.unknown_category"))
     return category
 
 
@@ -38,7 +39,7 @@ def _names(session: Session) -> dict[str, str]:
 def create_pledge(session: Session, donor: User, data: PledgeIn, now: datetime) -> Pledge:
     category = _category(session, data.category)
     if data.drop_off_date < sgt_day(now):
-        raise Invalid("drop_off_in_past", "The drop-off date cannot be in the past")
+        raise Invalid("drop_off_in_past", text("error.drop_off_in_past"))
     validate_pledge(category, data.qty, data.expiry_date, data.condition, data.drop_off_date)
     pledge = Pledge(centre_id=donor.centre_id, donor_id=donor.id, category=category.code, qty=data.qty,
                     expiry_date=data.expiry_date, condition=data.condition, drop_off_date=data.drop_off_date,
@@ -60,14 +61,14 @@ def pledge_out(pledge: Pledge) -> PledgeOut:
 def receive_pledge(session: Session, staff: User, pledge_id: int, qty: int, now: datetime) -> Pledge:
     pledge = session.get(Pledge, pledge_id)
     if pledge is None or pledge.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     session.refresh(pledge, with_for_update=True)
     if pledge.status != "pledged":
         session.rollback()
-        raise Conflict("pledge_not_pending", "This pledge has already been dealt with")
+        raise Conflict("pledge_not_pending", text("error.pledge_not_pending"))
     if not 1 <= qty <= pledge.qty:
         session.rollback()
-        raise Invalid("bad_quantity", f"Count between 1 and {pledge.qty}")
+        raise Invalid("bad_quantity", text("error.receive_quantity", qty=pledge.qty))
     lot = StockLot(centre_id=pledge.centre_id, category=pledge.category, pledge_id=pledge.id, qty_received=qty,
                    qty_remaining=qty, expiry_date=pledge.expiry_date, received_at=now)
     session.add(lot)
@@ -185,7 +186,8 @@ def create_request(session: Session, user: User, category_code: str, qty: int, d
     used = _used_this_month(session, user.id, now).get(category.code, 0)
     if qty > allowance_left(category.monthly_limit, used):
         session.rollback()
-        raise Invalid("over_monthly_limit", f"You can ask for {category.monthly_limit} {category.name} a month")
+        raise Invalid("over_monthly_limit", text("error.over_monthly_limit", limit=category.monthly_limit,
+                                                  category=text(f"category.{category.code}")))
     request = ItemRequest(centre_id=user.centre_id, senior_id=user.id, category=category.code, qty=qty,
                           delivery=delivery, status="queued", created_at=now)
     session.add(request)
@@ -210,14 +212,14 @@ def my_items(session: Session, user: User, now: datetime) -> list[ItemOut]:
 def mark_collected(session: Session, staff: User, request_id: int, now: datetime) -> StaffItemRequestOut:
     request = session.get(ItemRequest, request_id)
     if request is None or request.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     # The senior's row first, then the request (the lock order in checkins.py): a volunteer finishing this delivery
     # at the same moment is waited for, and then found already delivered.
     session.scalars(select(Senior.user_id).where(Senior.user_id == request.senior_id).with_for_update()).first()
     session.refresh(request, with_for_update=True)
     if request.status != "allocated":
         session.rollback()
-        raise Conflict("not_allocated", "Only a request that is ready can be marked collected")
+        raise Conflict("not_allocated", text("error.not_allocated"))
     request.status = "collected"
     # A delivery that nobody has finished is no longer needed.
     for task in session.scalars(select(Task).where(Task.item_request_id == request.id,
@@ -234,14 +236,14 @@ def mark_collected(session: Session, staff: User, request_id: int, now: datetime
 def write_off(session: Session, staff: User, lot_id: int, qty: int, reason: str | None, now: datetime) -> StockLot:
     lot = session.get(StockLot, lot_id)
     if lot is None or lot.centre_id != staff.centre_id:
-        raise NotFound("not_found", "Not found")
+        raise NotFound("not_found", text("error.not_found"))
     reason = (reason or "").strip()
     if not reason:
-        raise Invalid("reason_required", "Say why the stock is written off")
+        raise Invalid("reason_required", text("error.write_off_reason_required"))
     session.refresh(lot, with_for_update=True)
     if not 1 <= qty <= lot.qty_remaining:
         session.rollback()
-        raise Invalid("bad_quantity", f"Write off between 1 and {lot.qty_remaining}")
+        raise Invalid("bad_quantity", text("error.write_off_quantity", qty=lot.qty_remaining))
     lot.qty_remaining -= qty
     lot.written_off_qty += qty
     lot.write_off_reason = reason

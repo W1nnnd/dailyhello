@@ -11,6 +11,7 @@ from urllib.parse import quote
 import httpx
 
 from app.errors import BadGateway, NotFound
+from app.i18n import text
 
 TIMEOUT_SECONDS = 5.0
 
@@ -27,7 +28,7 @@ class HawkerClient(Protocol):
 
 
 def _unavailable() -> BadGateway:
-    return BadGateway("hawker_directory_unavailable", "The hawker directory is not available right now")
+    return BadGateway("hawker_directory_unavailable", text("error.hawker_directory_unavailable"))
 
 
 _DISH_KEYS = ("id", "name", "price_cents", "tags")
@@ -51,7 +52,7 @@ class HttpHawkerClient:
         except (httpx.HTTPError, httpx.InvalidURL) as exc:  # connection errors, timeouts, a URL httpx will not send
             raise _unavailable() from exc
         if response.status_code == 404:
-            raise NotFound("not_found", "Not found")
+            raise NotFound("not_found", text("error.not_found"))
         if response.status_code != 200:  # 5xx, and a refused token is our misconfiguration, not the senior's
             raise _unavailable()
         try:

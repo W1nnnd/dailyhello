@@ -10,6 +10,7 @@ from app.centre_clock import centre_now
 from app.clock import Clock, get_clock
 from app.db import get_session
 from app.errors import Forbidden, Invalid
+from app.i18n import text
 from app.models import Centre, User
 from app.schemas import DemoClockIn, DemoClockOut
 from app.security.deps import get_current_user, require_staff
@@ -28,7 +29,7 @@ def _out(centre: Centre, clock: Clock) -> DemoClockOut:
 def _demo_centre(session: Session, staff: User) -> Centre:
     centre = session.get(Centre, staff.centre_id)
     if not centre.is_demo:
-        raise Forbidden("not_demo_centre", "The demo clock is only available in the demo centre.")
+        raise Forbidden("not_demo_centre", text("error.not_demo_centre"))
     return centre
 
 
@@ -59,7 +60,7 @@ def set_demo_clock(data: DemoClockIn, staff: User = Depends(require_staff), sess
     centre = _demo_centre(session, staff)
     real = clock.now()
     if data.set_to.tzinfo is None or abs(data.set_to - real) > MAX_SHIFT:
-        raise Invalid("demo_time_out_of_range", "Choose a time with a timezone, within 7 days of now.")
+        raise Invalid("demo_time_out_of_range", text("error.demo_time_out_of_range"))
     # The offset is whole minutes; rounded up, the centre's time is never behind the time staff chose (it runs up to
     # a minute ahead). The tick runs at exactly that time, so pressing 10:00 always reaches the 10:00 rules and
     # 11:00 always reaches the 60 minutes after a notice sent at 10:00, whatever the real clock's seconds.

@@ -3,6 +3,7 @@
 from datetime import date, datetime, time, timedelta
 
 from app.errors import Invalid
+from app.i18n import text
 from app.sgt import sgt_datetime
 
 MEALS = ("lunch", "dinner")
@@ -32,9 +33,9 @@ def can_cancel(now: datetime, day: date, meal: str) -> bool:
 
 def check_order(now: datetime, day: date, meal: str, price_cents: int, spent_cents: int, credit_cents: int) -> None:
     if not can_cancel(now, day, meal):  # the same moment closes ordering and cancelling
-        raise Invalid("order_closed", f"Orders for {meal} have closed")
+        raise Invalid("order_closed", text("error.order_closed", meal=text(f"meal.{meal}")))
     if spent_cents + price_cents > credit_cents:
-        raise Invalid("credit_exceeded", "This is more than the meal credit left this week")
+        raise Invalid("credit_exceeded", text("error.credit_exceeded"))
 
 
 # (diet note, dish tag, tag present?, warning): "no beef" warns when the dish has beef; "soft" warns when it is not
