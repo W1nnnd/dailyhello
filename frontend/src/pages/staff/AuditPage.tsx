@@ -76,14 +76,16 @@ export function auditSentence(e: AuditOut, t: Translate = screenT, lang: Lang = 
     case "absence.added": {
       const reason = text("reason");
       const days = awayFor(e, lang);
-      return reason
-        ? t("staff.audit.absence.added_reason", { who, days, reason: reasonLabel(reason, t) })
-        : t("staff.audit.absence.added", { who, days });
+      const said = reason ? reasonLabel(reason, t) : "";
+      if (!days) return reason ? t("staff.audit.absence.added_no_days_reason", { who, reason: said }) : t("staff.audit.absence.added_no_days", { who });
+      return reason ? t("staff.audit.absence.added_reason", { who, days, reason: said }) : t("staff.audit.absence.added", { who, days });
     }
     case "absence.ended":
       return t("staff.audit.absence.ended", { who });
-    case "absence.removed":
-      return t("staff.audit.absence.removed", { who, days: awayFor(e, lang) });
+    case "absence.removed": {
+      const days = awayFor(e, lang);
+      return days ? t("staff.audit.absence.removed", { who, days }) : t("staff.audit.absence.removed_no_days", { who });
+    }
     case "senior.pin_reset":
       return t("staff.audit.senior.pin_reset", { who });
     case "senior.contact_added":

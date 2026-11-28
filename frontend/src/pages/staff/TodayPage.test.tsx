@@ -8,7 +8,7 @@ import type {
   SeniorDetailOut,
   StaffUserOut,
   TodayRow,
-  } from "../../api/types";
+} from "../../api/types";
 import { renderAt, renderStrictAt, signedInAs } from "../../test/app";
 import { testUser } from "../../test/users";
 import { expectNoEnglish } from "../../test/chinese";

@@ -288,7 +288,7 @@ test("tasks in Chinese has no English left: each kind and status, the summary, t
   expect(visit).toHaveTextContent("跟进未报平安的长者");
   expect(within(visit).getByText("已安排")).toBeInTheDocument();
   expect(goods).toHaveTextContent("物资派送");
-  expect(goods).toHaveTextContent("12月1日 10:15 至12月3日 18:00");
+  expect(goods).toHaveTextContent("12月1日 10:15 至 12月3日 18:00");
   expect(late).toHaveTextContent("逾时");
   const headers = within(main().getByRole("table", { name: "任务" })).getAllByRole("columnheader").map((h) => h.textContent);
   expect(headers).toEqual(["任务", "长者和时间", "内容", "时间", "状态", "义工"]);

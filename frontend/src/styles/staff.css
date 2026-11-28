@@ -52,6 +52,7 @@
   color: var(--color-charcoal);
   font-size: var(--font-size-subtitle);
   line-height: 1.5;
+  text-wrap: balance; /* a wrapped sub-title never leaves one character alone on a line */
 }
 .staff-stamp {
   color: var(--color-slate);

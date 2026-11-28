@@ -56,12 +56,14 @@ _A_DATE = re.compile(r"\d+[年月]")
 def tidy_chinese(sentence: str) -> str:
     """Settle the spaces of a Chinese sentence once its values are filled in: none between Chinese and Chinese, exactly
     one between a Chinese character and an ASCII letter or digit, except inside a date (`2026年12月1日`,
-    `11月26日至12月3日`). Spaces between Latin words are never touched. The frontend's `tidyChinese` is the same rule."""
+    `11月26日至12月3日`, where 至 follows 日). Spaces between Latin words are never touched. The frontend's `tidyChinese` is the same rule."""
     sentence = _BETWEEN_CHINESE.sub(r"\1", sentence)
 
     def han_then_latin(m: re.Match) -> str:
         han, latin = m.group(1), m.group(2)
-        in_date = latin.isdigit() and (han in "年月" or (han == "至" and _A_DATE.match(m.string, m.start(2))))
+        # 至 joins two dates ("11月26日至12月3日") only straight after 日; anywhere else it keeps a space before a date
+        after_day = m.start(1) > 0 and m.string[m.start(1) - 1] == "日"
+        in_date = latin.isdigit() and (han in "年月" or (han == "至" and after_day and _A_DATE.match(m.string, m.start(2))))
         return han + ("" if in_date else " ") + latin
 
     def latin_then_han(m: re.Match) -> str:

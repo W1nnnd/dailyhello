@@ -6,6 +6,7 @@ import { renderAt, signedInAs } from "../../test/app";
 import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
 import { reply } from "../../test/mockApi";
+import { Key, translate } from "../../i18n";
 import { auditSentence } from "./AuditPage";
 
 afterEach(() => {
@@ -166,7 +167,7 @@ const SAME_DAY = { entity_type: "escalation", actor_name: null, at: "2026-12-01T
 const CODES: [string, AuditOut, string][] = [
   ["senior.viewed", entry("senior.viewed"), "打开了 Lim Boon Huat 的档案"],
   ["senior.created", entry("senior.created"), "登记了 Lim Boon Huat"],
-  ["senior.updated", entry("senior.updated", { detail: { fields: ["checkin_end", "checkin_start", "diet_flags"] } }), "修改了 Lim Boon Huat 的报平安时间和饮食备注"],
+  ["senior.updated", entry("senior.updated", { detail: { fields: ["checkin_end", "checkin_start", "diet_flags"] } }), "修改了 Lim Boon Huat 的报平安时段和饮食备注"],
   ["senior.updated (three kinds)", entry("senior.updated", { detail: { fields: ["address", "x", "staff_notes", "care_note"] } }), "修改了 Lim Boon Huat 的地址、职员备注和探访备注"],
   ["senior.updated (no fields)", entry("senior.updated", { detail: {} }), "修改了 Lim Boon Huat 的资料"],
   ["senior.pin_reset", entry("senior.pin_reset"), "重置了 Lim Boon Huat 的 6 位数字密码"],
@@ -179,7 +180,7 @@ const CODES: [string, AuditOut, string][] = [
   ["absence.added (typed reason)", entry("absence.added", { detail: { ...DAYS, reason: "Cousin's wedding" } }), "标记 Lim Boon Huat 外出，11月26日至12月3日：Cousin's wedding"],
   ["absence.added (no reason)", entry("absence.added", { detail: { ...DAYS, reason: null } }), "标记 Lim Boon Huat 外出，11月26日至12月3日"],
   ["absence.ended", entry("absence.ended", { detail: { ...DAYS, reason: null } }), "结束了 Lim Boon Huat 的外出时段"],
-  ["absence.removed", entry("absence.removed", { detail: { ...DAYS, reason: null } }), "删除了 Lim Boon Huat 的外出日期，11月26日至12月3日"],
+  ["absence.removed", entry("absence.removed", { detail: { ...DAYS, reason: null } }), "移除了 Lim Boon Huat 的外出日期，11月26日至12月3日"],
   ["checkin.recorded (self)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "self" } }), "Lim Boon Huat 报了平安"],
   ["checkin.recorded (volunteer)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "volunteer" } }), "探访时见到 Lim Boon Huat，算作报平安"],
   ["checkin.recorded (staff)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "staff" } }), "为 Lim Boon Huat 记录了报平安"],
@@ -190,8 +191,8 @@ const CODES: [string, AuditOut, string][] = [
   ["escalation.family_reply (not reached)", entry("escalation.family_reply", { entity_type: "escalation", detail: { reply: "not_reached" } }), "回复：联系不上 Lim Boon Huat"],
   ["escalation.centre_alerted", entry("escalation.centre_alerted", SAME_DAY), "已通知中心：没有 Lim Boon Huat 的消息"],
   ["escalation.centre_alerted (earlier day)", entry("escalation.centre_alerted", { ...LATE_TICK, detail: { day: "2026-11-30" } }), "已通知中心：Lim Boon Huat 在 11月30日未报平安"],
-  ["escalation.closed", entry("escalation.closed", { entity_type: "escalation", detail: { outcome: "volunteer_seen_well" } }), "关闭了个案：义工见到了长者，长者状况良好"],
-  ["escalation.closed (no outcome)", entry("escalation.closed", { entity_type: "escalation", detail: {} }), "关闭了个案"],
+  ["escalation.closed", entry("escalation.closed", { entity_type: "escalation", detail: { outcome: "volunteer_seen_well" } }), "为个案结了案：义工见到了长者，长者状况良好"],
+  ["escalation.closed (no outcome)", entry("escalation.closed", { entity_type: "escalation", detail: {} }), "为个案结了案"],
   ["task.created (visit)", entry("task.created", { entity_type: "task", detail: { kind: "visit" } }), "为 Lim Boon Huat 创建了上门探访任务"],
   ["task.created (meal)", entry("task.created", { entity_type: "task", detail: { kind: "meal" } }), "为 Lim Boon Huat 创建了送餐任务"],
   ["task.created (goods)", entry("task.created", { entity_type: "task", detail: { kind: "goods" } }), "为 Lim Boon Huat 创建了物资派送任务"],
@@ -212,7 +213,7 @@ const CODES: [string, AuditOut, string][] = [
   ["pledge.received (no count)", entry("pledge.received", { entity_type: "pledge", subject: "奶粉（罐） × 2，来自 Grace Chua", detail: {} }), "接收了捐赠"],
   ["item_request.created", entry("item_request.created", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "申请了物资"],
   ["item_request.allocated", entry("item_request.allocated", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "为一项申请留出了物资"],
-  ["item_request.collected", entry("item_request.collected", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "在中心交出了物资"],
+  ["item_request.collected", entry("item_request.collected", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "在中心交付了物资"],
   ["lot.written_off", entry("lot.written_off", { entity_type: "stock_lot", subject: "罐头食品（罐）", detail: { qty: 12, reason: "Expired" } }), "报废了 12 件：Expired"],
   ["lot.written_off (no count)", entry("lot.written_off", { entity_type: "stock_lot", subject: "罐头食品（罐）", detail: {} }), "报废了库存"],
   ["demo_clock.set", entry("demo_clock.set", { entity_type: "centre", subject: "Bukit Merah AAC" }), "把演示时钟调到了 10:00"],
@@ -315,4 +316,26 @@ test("an action code the dictionary does not know shows the code itself, in eith
   const table = await main().findByRole("table", { name: "操作记录" });
   expect(within(table).getByRole("rowheader")).toHaveTextContent("report.exported");
   expectNoEnglish(container, [...ZH_NAMES, "report.exported"]);
+});
+
+test("an outcome code the dictionary does not know shows the code, and the page still renders", async () => {
+  const odd = entry("escalation.closed", { entity_type: "escalation", detail: { outcome: "moved_house" } });
+  expect(auditSentence(odd, (k, p) => translate("en", k, p), "en")).toBe("Closed a case: moved_house");
+  signedInAs(STAFF, { "GET /api/audit?limit=50": [odd, entry("senior.viewed")] });
+  renderAt("/staff/audit");
+  const table = await main().findByRole("table", { name: "Activity" });
+  const rows = within(table).getAllByRole("row");
+  expect(rows[1]).toHaveTextContent("Closed a case: moved_house");
+  expect(rows[2]).toHaveTextContent("Opened Lim Boon Huat's record");
+});
+
+test("an away entry with no days leaves no dangling comma, in either language", () => {
+  const tr = (key: string, params?: Record<string, string | number>) => translate("zh", key as Key, params);
+  const te = (key: string, params?: Record<string, string | number>) => translate("en", key as Key, params);
+  expect(auditSentence(entry("absence.added", { detail: { reason: "In hospital" } }), te, "en")).toBe("Marked Lim Boon Huat as away: In hospital");
+  expect(auditSentence(entry("absence.added", { detail: {} }), te, "en")).toBe("Marked Lim Boon Huat as away");
+  expect(auditSentence(entry("absence.removed", { detail: {} }), te, "en")).toBe("Removed Lim Boon Huat's away dates");
+  expect(auditSentence(entry("absence.added", { detail: { reason: "In hospital" } }), tr, "zh")).toBe("标记 Lim Boon Huat 外出：住院");
+  expect(auditSentence(entry("absence.added", { detail: {} }), tr, "zh")).toBe("标记 Lim Boon Huat 外出");
+  expect(auditSentence(entry("absence.removed", { detail: {} }), tr, "zh")).toBe("移除了 Lim Boon Huat 的外出日期");
 });

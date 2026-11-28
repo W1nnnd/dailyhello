@@ -399,7 +399,7 @@ test("to receive in Chinese has no English left: the table, the receive form and
   await userEvent.clear(count);
   await userEvent.type(count, "abc");
   await userEvent.click(main().getByRole("button", { name: "确认" }));
-  expect(count).toHaveAccessibleDescription("请输入 1 至 10 之间的数字");
+  expect(count).toHaveAccessibleDescription("请输入 1 至 10 的数字");
   expectNoEnglish(container, ZH_NAMES);
   await userEvent.clear(count);
   await userEvent.type(count, "9");
@@ -442,7 +442,7 @@ test("in stock in Chinese has no English left: totals, lots, expiry words, the w
   await userEvent.clear(qty);
   await userEvent.type(qty, "99");
   await userEvent.click(main().getByRole("button", { name: "确认报废" }));
-  expect(qty).toHaveAccessibleDescription("请输入 1 至 12 之间的数字");
+  expect(qty).toHaveAccessibleDescription("请输入 1 至 12 的数字");
   expect(main().getByLabelText("原因")).toHaveAccessibleDescription("请说明报废原因");
   expectNoEnglish(container, ZH_NAMES);
   await userEvent.clear(qty);
@@ -493,7 +493,7 @@ test("requests in Chinese has no English left: every status, the delivery choice
   expectNoEnglish(container, ZH_NAMES);
   fail = false;
   await userEvent.click(main().getByRole("button", { name: "标记已自取：Rajan Pillai，食用油（2 升）" }));
-  await waitFor(() => expect(doneLine()).toHaveTextContent("已标记 Rajan Pillai 已自取食用油（2 升）"));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("已将 Rajan Pillai 的食用油（2 升）标记为已自取"));
   expectNoEnglish(container, ZH_NAMES);
 });
 

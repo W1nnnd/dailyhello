@@ -6,6 +6,7 @@ import { TOKEN_KEY } from "../api/client";
 import type { UserOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
 import { mockApi, reply, requestsTo } from "../test/mockApi";
+import { testUser } from "../test/users";
 import { en } from "./en";
 import { categoryName, LanguageProvider, localName, tidyChinese, translate, useI18n } from "./index";
 import { zh } from "./zh";
@@ -84,6 +85,8 @@ const TIDY_VECTORS: [string, string][] = [
   ["本周还剩 $21.50", "本周还剩 $21.50"],
   ["Tan Ah Mei 今天未报平安", "Tan Ah Mei 今天未报平安"],
   ["陈美华 今天未报平安", "陈美华今天未报平安"],
+  ["11月27日 10:15 至11月29日 18:00", "11月27日 10:15 至 11月29日 18:00"],
+  ["预计 12:00 至 13:00 送达", "预计 12:00 至 13:00 送达"],
 ];
 
 describe("spaces in a Chinese sentence", () => {
@@ -238,6 +241,18 @@ describe("which language the app speaks", () => {
 
     const sent = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Accept-Language"));
     expect(sent).toEqual(["zh", "en"]);
+  });
+
+  test("an account reading Chinese turns a browser that stored English Chinese", async () => {
+    localStorage.setItem("dh_lang", "en");
+    signedInAs(testUser({ id: 13, name: "Ahmad Ismail", role: "volunteer", centre_id: 1 }, "zh"), {
+      "GET /api/me/tasks": [],
+      "GET /api/me/messages": [],
+    });
+    renderAt("/volunteer"); // no `lang`: the account's own language stands
+    expect(await screen.findByRole("button", { name: "退出" })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe("zh-Hans");
+    expect(localStorage.getItem("dh_lang")).toBe("zh");
   });
 
   test("a stored token signs in with the account's language", async () => {

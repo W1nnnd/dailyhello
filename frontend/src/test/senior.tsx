@@ -2,6 +2,7 @@
 // meal cut-offs. The day is 1 Dec 2026; Singapore is UTC+8, so 08:30 SGT is 00:30 UTC.
 import { TOKEN_KEY } from "../api/client";
 import type { DemoClockOut, MealOptionsOut, SeniorTodayOut } from "../api/types";
+import { me } from "./app";
 import { mockApi } from "./mockApi";
 import { testUser } from "./users";
 
@@ -39,7 +40,7 @@ export const CHECKED_IN_DAY: SeniorTodayOut = { ...EMPTY_DAY, checked_in_at: sgt
 export function signedInAsSenior(time: string, routes: Record<string, unknown> = {}) {
   sessionStorage.setItem(TOKEN_KEY, "token");
   return mockApi({
-    "GET /api/auth/me": SENIOR,
+    "GET /api/auth/me": me(SENIOR),
     "GET /api/demo-clock": clockAt(time),
     "GET /api/me/meal-options?meal=lunch": mealOptions("lunch"),
     "GET /api/me/meal-options?meal=dinner": mealOptions("dinner"),

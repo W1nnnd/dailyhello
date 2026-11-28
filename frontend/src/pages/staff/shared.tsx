@@ -65,7 +65,9 @@ const OUTCOME_KEY: Record<Outcome, Key> = {
 
 /** "a volunteer saw them and they are well": the outcome inside a sentence (Chinese has no capitals to lower). */
 export function outcomeWords(outcome: Outcome, t: Translate = screenT): string {
-  const words = t(OUTCOME_KEY[outcome]);
+  const key = OUTCOME_KEY[outcome];
+  if (!key) return String(outcome); // a code this page does not know: shown as it is, never a blank page
+  const words = t(key);
   return `${words.charAt(0).toLowerCase()}${words.slice(1)}`;
 }
 
