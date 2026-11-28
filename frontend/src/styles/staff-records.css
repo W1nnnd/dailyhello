@@ -769,6 +769,9 @@ textarea[aria-invalid="true"] {
   .activity .col-at {
     width: 11.5rem;
   }
+  .activity:lang(zh) .col-at {
+    width: 13.5rem; /* 2026年11月28日 08:16 is longer than 28 Nov 2026, 08:16 */
+  }
   .activity .col-who {
     width: 13.5rem;
   }
@@ -782,6 +785,9 @@ textarea[aria-invalid="true"] {
   }
   .outbox .col-at {
     width: 11.5rem;
+  }
+  .outbox:lang(zh) .col-at {
+    width: 13.5rem;
   }
   .outbox .col-to {
     width: 12rem;

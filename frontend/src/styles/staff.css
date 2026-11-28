@@ -561,6 +561,10 @@
 .tasks .col-status {
   font-variant-numeric: tabular-nums;
 }
+/* Chinese: a window breaks only at a space, never inside a date such as 11月29日 */
+.tasks .when {
+  word-break: keep-all;
+}
 .col-when .stage,
 .task-reason {
   display: flex;

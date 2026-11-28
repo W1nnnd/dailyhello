@@ -165,7 +165,17 @@ function About({ subject }: { subject: string }) {
   if (!m) return <span className="nobreak">{subject}</span>;
   return (
     <>
-      <Keep text={m[1]} /> <span className="nobreak">{m[2].trimStart()}</span>
+      <Keep text={m[1]} />
+      {m[2].startsWith("，") ? (
+        <>
+          ，<span className="nobreak">{m[2].slice(1).trimStart()}</span>
+        </>
+      ) : (
+        <>
+          {" "}
+          <span className="nobreak">{m[2].trimStart()}</span>
+        </>
+      )}
     </>
   );
 }
