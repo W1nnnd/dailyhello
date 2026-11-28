@@ -10,16 +10,8 @@
 // unless the line carries `// i18n-ignore: <reason>`. Class names, `new Error(...)` for developers, imports, and
 // query strings and paths are recognised and skipped.
 //
-// PENDING names the files not yet converted. Tasks 4 to 7 take each file off as they convert it; a file on the list
-// that no longer holds a literal fails too, so the list cannot rot.
+// No file is exempt: every page and component is checked.
 import ts from "typescript";
-
-const PENDING = new Set<string>([
-  "pages/staff/AuditPage.tsx",
-  "pages/staff/OutboxPage.tsx",
-  "pages/staff/StockPage.tsx",
-  "pages/staff/TasksPage.tsx",
-]);
 
 // Every source file under src/, as text, read by Vite (like selfHosted.test.ts). Keys are relative to this folder:
 // "../pages/LoginPage.tsx", or "./en.ts" for a file in src/i18n/.
@@ -159,19 +151,23 @@ function scan(): Map<string, string[]> {
   return new Map(sourceFiles().map(([p, text]) => [p, literalsIn(p, text)]));
 }
 
-test("no converted file holds a literal a reader would meet", () => {
+test("no file is exempt from the literal check", () => {
   const files = scan();
-  // The scan sees the real tree: the entry, a page, a component; never a test, src/test/ or src/i18n/.
-  expect([...files.keys()]).toEqual(expect.arrayContaining(["main.tsx", "pages/LoginPage.tsx", "components/Layout.tsx"]));
+  // The scan sees the real tree: the entry, pages of every area, a component; never a test, src/test/ or src/i18n/.
+  expect([...files.keys()]).toEqual(
+    expect.arrayContaining([
+      "main.tsx",
+      "pages/LoginPage.tsx",
+      "components/Layout.tsx",
+      "pages/staff/TasksPage.tsx",
+      "pages/staff/StockPage.tsx",
+      "pages/staff/OutboxPage.tsx",
+      "pages/staff/AuditPage.tsx",
+    ]),
+  );
   expect([...files.keys()].filter((p) => /\.test\.|^test\/|^i18n\/|^api\/types\.ts$/.test(p))).toEqual([]);
-  const left = [...files].filter(([p]) => !PENDING.has(p)).flatMap(([, found]) => found);
+  const left = [...files].flatMap(([, found]) => found);
   expect(left).toEqual([]);
-});
-
-test("every file still on the PENDING list holds a literal, so the list shrinks as pages are converted", () => {
-  const files = scan();
-  const stale = [...PENDING].filter((p) => !files.has(p) || files.get(p)!.length === 0);
-  expect(stale, "take these off PENDING in src/i18n/literals.test.ts").toEqual([]);
 });
 
 describe("what the guard catches", () => {

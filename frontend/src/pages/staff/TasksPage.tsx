@@ -5,24 +5,24 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { apiFetch, postJson } from "../../api/client";
 import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
 import { errorText } from "../../components/ErrorMessage";
-import { IconAlert, IconClock, IconInbox } from "../../components/icons";
+import { IconAlert, IconClock } from "../../components/icons";
 import { TASK_KIND } from "../../components/taskKinds";
-import { useI18n } from "../../i18n";
+import { Key, Lang, Translate, useI18n } from "../../i18n";
 import { sgtDate } from "../../utils/time";
-import { Badge, formatWindow, Look, plural, TASK_LOOK } from "./shared";
+import { Badge, EmptyState, formatWindow, LoadFailed, Look, TASK_LOOK } from "./shared";
 
-const DONE_WITH_CONCERN: Look = { word: "Concern raised", tint: "state-family", icon: IconAlert };
+const DONE_WITH_CONCERN: Look = { key: "staff.tasks.concern", tint: "state-family", icon: IconAlert };
 
 type Scope = "todo" | "today";
 
-const TABS: [Scope, string][] = [
-  ["todo", "To do"],
-  ["today", "Today"],
+const TABS: [Scope, Key][] = [
+  ["todo", "staff.tasks.tab_todo"],
+  ["today", "staff.tasks.tab_today"],
 ];
 
-const EMPTY: Record<Scope, [string, string]> = {
-  todo: ["Nothing to do right now", "New meal orders, item deliveries and visits will appear here"],
-  today: ["No tasks today", "Tasks whose delivery window falls on today will appear here"],
+const EMPTY: Record<Scope, [Key, Key]> = {
+  todo: ["staff.tasks.empty_todo", "staff.tasks.empty_todo_text"],
+  today: ["staff.tasks.empty_today", "staff.tasks.empty_today_text"],
 };
 
 /** "Adult diapers (pack) × 2": the count never ends up alone on the next line. */
@@ -30,23 +30,27 @@ function keepCounts(what: string): string {
   return what.replace(/ × (\d+)/g, "\u00a0×\u00a0$1");
 }
 
-function summary(scope: Scope, tasks: StaffTaskOut[]): string {
-  const late = tasks.filter((t) => t.overdue).length;
+/** The parts of the summary line are joined with a comma of the reader's language. */
+const COMMA: Record<Lang, string> = { en: ", ", zh: "，" };
+
+function summary(scope: Scope, tasks: StaffTaskOut[], t: Translate, lang: Lang, tn: (base: "staff.tasks.sum.today", count: number) => string): string {
+  const late = tasks.filter((task) => task.overdue).length;
   if (scope === "todo") {
-    const open = tasks.filter((t) => t.status === "open").length;
-    const parts = [`${tasks.length} to do`, `${open} to assign`];
-    if (late > 0) parts.push(`${late} late`);
-    return parts.join(", ");
+    const open = tasks.filter((task) => task.status === "open").length;
+    const parts = [t("staff.tasks.sum.todo", { count: tasks.length }), t("staff.tasks.sum.to_assign", { count: open })];
+    if (late > 0) parts.push(t("staff.tasks.sum.late", { count: late }));
+    return parts.join(COMMA[lang]);
   }
-  const done = tasks.filter((t) => t.status === "done").length;
-  const failed = tasks.filter((t) => t.status === "failed").length;
-  const parts = [`${tasks.length} ${plural(tasks.length, "task", "tasks")} today`, `${done} done`];
-  if (failed > 0) parts.push(`${failed} not done`);
-  if (late > 0) parts.push(`${late} late`);
-  return parts.join(", ");
+  const done = tasks.filter((task) => task.status === "done").length;
+  const failed = tasks.filter((task) => task.status === "failed").length;
+  const parts = [tn("staff.tasks.sum.today", tasks.length), t("staff.tasks.sum.done", { count: done })];
+  if (failed > 0) parts.push(t("staff.tasks.sum.not_done", { count: failed }));
+  if (late > 0) parts.push(t("staff.tasks.sum.late", { count: late }));
+  return parts.join(COMMA[lang]);
 }
 
 export default function TasksPage() {
+  const { t, tn, lang } = useI18n();
   const [scope, setScope] = useState<Scope>("todo");
   const [tasks, setTasks] = useState<StaffTaskOut[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -92,54 +96,39 @@ export default function TasksPage() {
   let body: ReactNode;
   if (loadError != null) {
     body = (
-      <div className="staff-stack">
-        <p className="alert" role="alert">
-          We cannot load the tasks. {errorText(loadError)}
-        </p>
-        <button type="button" className="btn btn-secondary staff-retry" onClick={() => load(scope)}>
-          Try again
-        </button>
-      </div>
+      <LoadFailed what={t("staff.what.tasks")} error={loadError} onRetry={() => load(scope)} />
     );
   } else if (tasks === null) {
     body = (
       <p className="loading" role="status">
-        Loading tasks…
+        {t("staff.tasks.loading")}
       </p>
     );
   } else if (tasks.length === 0) {
     const [title, text] = EMPTY[scope];
-    body = (
-      <div className="staff-empty">
-        <span className="staff-empty-icon">
-          <IconInbox />
-        </span>
-        <p className="staff-empty-title">{title}</p>
-        <p className="staff-empty-text">{text}</p>
-      </div>
-    );
+    body = <EmptyState title={t(title)} text={t(text)} />;
   } else {
     body = (
-      <table className="table staff-table tasks" aria-label="Tasks">
+      <table className="table staff-table tasks" aria-label={t("shell.nav.tasks")}>
         <thead>
           <tr>
             <th scope="col" className="col-kind">
-              Task
+              {t("staff.tasks.col.task")}
             </th>
             <th scope="col" className="col-name">
-              Senior and time
+              {t("staff.tasks.col.senior_time")}
             </th>
             <th scope="col" className="col-what">
-              What
+              {t("staff.tasks.col.what")}
             </th>
             <th scope="col" className="col-when">
-              When
+              {t("staff.tasks.col.when")}
             </th>
             <th scope="col" className="col-status">
-              Status
+              {t("staff.tasks.col.status")}
             </th>
             <th scope="col" className="col-volunteer">
-              Volunteer
+              {t("staff.tasks.col.volunteer")}
             </th>
           </tr>
         </thead>
@@ -155,10 +144,10 @@ export default function TasksPage() {
   return (
     <div className="staff-page">
       <header className="staff-head">
-        <h1>Tasks</h1>
-        {tasks && tasks.length > 0 && <p className="staff-stamp">{summary(scope, tasks)}</p>}
+        <h1>{t("shell.nav.tasks")}</h1>
+        {tasks && tasks.length > 0 && <p className="staff-stamp">{summary(scope, tasks, t, lang, tn)}</p>}
       </header>
-      <div className="tab-row" role="tablist" aria-label="Which tasks">
+      <div className="tab-row" role="tablist" aria-label={t("staff.tasks.tabs")}>
         {TABS.map(([value, label]) => (
           <button
             key={value}
@@ -170,7 +159,7 @@ export default function TasksPage() {
             className="tab"
             onClick={() => setScope(value)}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -192,7 +181,7 @@ function TaskRow({
   volunteers: StaffUserOut[];
   onAssigned: (v: StaffUserOut) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const kind = TASK_KIND[task.kind];
   // Finished with "No. I did not see them, or they were not well": done, but not the green all-clear.
   const look = task.status === "done" && task.seen_well === false ? DONE_WITH_CONCERN : TASK_LOOK[task.status];
@@ -205,7 +194,7 @@ function TaskRow({
   async function assign(e: FormEvent) {
     e.preventDefault();
     const volunteer = volunteers.find((v) => String(v.id) === choice);
-    if (!volunteer) return setError("Choose a volunteer");
+    if (!volunteer) return setError(t("staff.tasks.choose_volunteer"));
     setError(null);
     setSaving(true);
     try {
@@ -215,7 +204,7 @@ function TaskRow({
       setChoice("");
       onAssigned(volunteer);
     } catch (err) {
-      setError(errorText(err));
+      setError(errorText(err, t));
     } finally {
       setSaving(false);
     }
@@ -235,21 +224,21 @@ function TaskRow({
         {task.senior_name || <span className="dash">—</span>}
       </th>
       <td className="col-what">
-        {task.kind === "visit" && task.escalation_id !== null ? "Follow-up on a missed check-in" : keepCounts(task.what)}
+        {task.kind === "visit" && task.escalation_id !== null ? t("staff.tasks.follow_up") : keepCounts(task.what)}
         {/* The volunteer's reason sits with what was to be done, where there is room to read it */}
         {task.status === "failed" && task.note && <span className="task-reason">{task.note}</span>}
         {task.status === "done" && task.seen_well === false && (
           <span className="task-reason">
-            Did not see them, or they were not well{task.note ? `: ${task.note}` : ""}
+            {task.note ? t("staff.tasks.not_seen_note", { note: task.note }) : t("staff.tasks.not_seen")}
           </span>
         )}
       </td>
       <td className="col-when">
-        <span className="when">{formatWindow(task.window_start, task.window_end, today)}</span>
+        <span className="when">{formatWindow(task.window_start, task.window_end, today, t, lang)}</span>
         {task.overdue && (
           <span className="stage stage-family">
             <IconClock />
-            Late
+            {t("staff.tasks.late")}
           </span>
         )}
       </td>
@@ -261,11 +250,11 @@ function TaskRow({
           <form className="assign" onSubmit={assign} noValidate>
             <select
               id={selectId}
-              aria-label={`Volunteer for ${task.senior_name}`}
+              aria-label={t("staff.tasks.volunteer_for", { name: task.senior_name })}
               value={choice}
               onChange={(e) => setChoice(e.target.value)}
             >
-              <option value="">Choose</option>
+              <option value="">{t("staff.contact.choose")}</option>
               {volunteers.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
@@ -273,7 +262,7 @@ function TaskRow({
               ))}
             </select>
             <button type="submit" className="btn btn-secondary btn-small" disabled={saving}>
-              {saving ? "Assigning…" : "Assign"}
+              {t(saving ? "staff.tasks.assigning" : "staff.tasks.assign")}
             </button>
             {changing && (
               <button
@@ -284,7 +273,7 @@ function TaskRow({
                   setError(null);
                 }}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             )}
             {error && (
@@ -298,7 +287,7 @@ function TaskRow({
             <span>{task.volunteer_name ?? <span className="dash">—</span>}</span>
             {task.status === "assigned" && (
               <button type="button" className="btn btn-ghost btn-small quiet" onClick={() => setChanging(true)}>
-                Change
+                {t("staff.tasks.change")}
               </button>
             )}
           </span>

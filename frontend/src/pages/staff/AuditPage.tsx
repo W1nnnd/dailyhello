@@ -5,150 +5,175 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { AuditOut, Outcome } from "../../api/types";
-import { awayDays, dayParts, formatSgt, formatSgtTime, sgtDate } from "../../utils/time";
-import { EmptyState, LoadFailed, outcomeWords } from "./shared";
+import Keep from "../../components/Keep";
+import { currentLang, Key, Lang, Translate, useI18n } from "../../i18n";
+import { awayDays, dayParts, formatSgtTime, sgtDate } from "../../utils/time";
+import { reasonLabel } from "../awayDates";
+import { EmptyState, LoadFailed, outcomeWords, screenT } from "./shared";
 
 const PAGE = 50;
 const MOST = 200; // the server's largest page
 
-const FIELD_WORDS: Record<string, string> = {
-  checkin_start: "check-in time",
-  checkin_end: "check-in time",
-  diet_flags: "diet notes",
-  address: "address",
-  x: "address",
-  y: "address",
-  staff_notes: "staff notes",
-  care_note: "visit note",
+const FIELD_WORDS: Record<string, Key> = {
+  checkin_start: "staff.audit.field.checkin_time",
+  checkin_end: "staff.audit.field.checkin_time",
+  diet_flags: "staff.audit.field.diet_notes",
+  address: "staff.audit.field.address",
+  x: "staff.audit.field.address",
+  y: "staff.audit.field.address",
+  staff_notes: "staff.audit.field.staff_notes",
+  care_note: "staff.audit.field.visit_note",
 };
 
+const LIST_COMMA: Record<Lang, string> = { en: ", ", zh: "、" };
+
 /** "a, b and c". */
-function listWords(items: string[]): string {
-  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+function listWords(items: string[], t: Translate, lang: Lang): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return t("staff.audit.list_and", { head: items.slice(0, -1).join(LIST_COMMA[lang]), last: items[items.length - 1] });
 }
 
-function changedWhat(detail: Record<string, unknown>): string {
+function changedWhat(detail: Record<string, unknown>, t: Translate, lang: Lang): string {
   const fields = Array.isArray(detail.fields) ? (detail.fields as string[]) : [];
-  const words = [...new Set(fields.map((f) => FIELD_WORDS[f] ?? f))];
-  return words.length ? listWords(words) : "details";
+  const words = [...new Set(fields.map((f) => (FIELD_WORDS[f] ? t(FIELD_WORDS[f]) : f)))];
+  return words.length ? listWords(words, t, lang) : t("staff.audit.field.details");
 }
 
 /** An away entry's days, with the year where it is not the year the entry was made. */
-function awayFor(e: AuditOut): string {
+function awayFor(e: AuditOut, lang: Lang): string {
   const { start_day: start, end_day: end } = e.detail;
-  return typeof start === "string" && typeof end === "string" ? awayDays(start, end, sgtDate(e.at)) : "";
+  return typeof start === "string" && typeof end === "string" ? awayDays(start, end, sgtDate(e.at), lang) : "";
 }
 
-/** " on 30 Nov" when the entry is about an earlier day than the one it was written on: a missed check-in the
- *  scheduled check reached a day or more late. Empty for an entry about its own day. */
-function onEarlierDay(e: AuditOut): string {
+/** The day, when the entry is about an earlier day than the one it was written on: a missed check-in the scheduled
+ *  check reached a day or more late. Null for an entry about its own day. */
+function earlierDay(e: AuditOut, lang: Lang): string | null {
   const day = e.detail.day;
-  return typeof day === "string" && day !== sgtDate(e.at) ? ` on ${dayParts(day).short}` : "";
+  return typeof day === "string" && day !== sgtDate(e.at) ? dayParts(day, lang).short : null;
 }
 
-const KIND_WORDS: Record<string, string> = { visit: "a home visit", meal: "a meal delivery", goods: "a goods delivery" };
+const TASK_CREATED: Record<string, Key> = {
+  visit: "staff.audit.task.created_visit",
+  meal: "staff.audit.task.created_meal",
+  goods: "staff.audit.task.created_goods",
+};
 
-/** One entry as a sentence. The subject (a name, or goods and their count) is written in where it reads naturally. */
-export function auditSentence(e: AuditOut): string {
-  const who = e.subject ?? "someone";
+/** One entry as a sentence, built from the action code and the entry's `detail` through the dictionary. The subject
+ *  (a name, or goods and their count) arrives in the reader's language and is written in where it reads naturally.
+ *  An action code the dictionary does not know is shown as the code. */
+export function auditSentence(e: AuditOut, t: Translate = screenT, lang: Lang = currentLang()): string {
+  const who = e.subject ?? t("staff.audit.someone");
   const d = e.detail;
   const text = (key: string) => (typeof d[key] === "string" ? (d[key] as string) : null);
+  const earlier = earlierDay(e, lang);
   switch (e.action) {
     case "senior.viewed":
-      return `Opened ${who}'s record`;
+      return t("staff.audit.senior.viewed", { who });
     case "senior.created":
-      return `Enrolled ${who}`;
+      return t("staff.audit.senior.created", { who });
     case "senior.updated":
-      return `Changed ${who}'s ${changedWhat(d)}`;
+      return t("staff.audit.senior.updated", { who, what: changedWhat(d, t, lang) });
     case "absence.added": {
       const reason = text("reason");
-      return `Marked ${who} as away, ${awayFor(e)}${reason ? `: ${reason}` : ""}`;
+      const days = awayFor(e, lang);
+      return reason
+        ? t("staff.audit.absence.added_reason", { who, days, reason: reasonLabel(reason, t) })
+        : t("staff.audit.absence.added", { who, days });
     }
     case "absence.ended":
-      return `Ended ${who}'s away period`;
+      return t("staff.audit.absence.ended", { who });
     case "absence.removed":
-      return `Removed ${who}'s away dates, ${awayFor(e)}`;
+      return t("staff.audit.absence.removed", { who, days: awayFor(e, lang) });
     case "senior.pin_reset":
-      return `Reset ${who}'s PIN`;
+      return t("staff.audit.senior.pin_reset", { who });
     case "senior.contact_added":
-      return `Added a ${d.priority === 2 ? "second" : "first"} family contact for ${who}`;
+      return t(d.priority === 2 ? "staff.audit.senior.contact_second" : "staff.audit.senior.contact_first", { who });
     case "user.created":
-      return `Added ${who} as a ${d.role === "volunteer" ? "volunteer" : "family member"}`;
+      return t(d.role === "volunteer" ? "staff.audit.user.created_volunteer" : "staff.audit.user.created_family", { who });
     case "user.registered":
-      return "Signed up as a donor";
+      return t("staff.audit.user.registered");
     case "checkin.recorded":
-      if (d.source === "self") return `${who} checked in`;
-      if (d.source === "volunteer") return `Saw ${who} on a visit, which counts as a check-in`;
-      return `Recorded a check-in for ${who}`;
+      if (d.source === "self") return t("staff.audit.checkin.self", { who });
+      if (d.source === "volunteer") return t("staff.audit.checkin.volunteer", { who });
+      return t("staff.audit.checkin.staff", { who });
     case "escalation.opened":
-      return `Opened a case: ${who} had not checked in${onEarlierDay(e)}`;
+      return earlier ? t("staff.audit.escalation.opened_earlier", { who, day: earlier }) : t("staff.audit.escalation.opened", { who });
     case "escalation.family_notified":
-      return `Texted ${who}'s family`;
+      return t("staff.audit.escalation.family_notified", { who });
     case "escalation.family_reply":
-      return d.reply === "reached_ok"
-        ? `Replied: reached ${who} and they are safe`
-        : `Replied: could not reach ${who}`;
+      return t(d.reply === "reached_ok" ? "staff.audit.escalation.reply_reached" : "staff.audit.escalation.reply_not_reached", { who });
     case "escalation.centre_alerted":
-      return onEarlierDay(e)
-        ? `Alerted the centre: ${who} did not check in${onEarlierDay(e)}`
-        : `Alerted the centre: no word from ${who}`;
-    case "escalation.closed":
-      return text("outcome") ? `Closed a case: ${outcomeWords(text("outcome") as Outcome)}` : "Closed a case";
+      return earlier
+        ? t("staff.audit.escalation.centre_alerted_earlier", { who, day: earlier })
+        : t("staff.audit.escalation.centre_alerted", { who });
+    case "escalation.closed": {
+      const outcome = text("outcome");
+      return outcome ? t("staff.audit.escalation.closed_with", { outcome: outcomeWords(outcome as Outcome, t) }) : t("staff.audit.escalation.closed");
+    }
     case "task.created":
-      return `Created ${KIND_WORDS[text("kind") ?? ""] ?? "a task"} for ${who}`;
+      return t(TASK_CREATED[text("kind") ?? ""] ?? "staff.audit.task.created", { who });
     case "task.assigned":
-      return `Assigned a volunteer to a task for ${who}`;
+      return t("staff.audit.task.assigned", { who });
     case "task.done":
-      return `Finished a task for ${who}`;
-    case "task.failed":
-      return text("reason") ? `Could not finish a task for ${who}: ${text("reason")}` : `Could not finish a task for ${who}`;
+      return t("staff.audit.task.done", { who });
+    case "task.failed": {
+      const reason = text("reason");
+      return reason ? t("staff.audit.task.failed_reason", { who, reason }) : t("staff.audit.task.failed", { who });
+    }
     case "follow_up.created":
-      return text("reason") === "volunteer_concern"
-        ? `A volunteer could not see ${who}, or found them unwell`
-        : `${who} said they do not feel well`;
+      return t(text("reason") === "volunteer_concern" ? "staff.audit.follow_up.concern" : "staff.audit.follow_up.unwell", { who });
     case "follow_up.done":
-      return `Called ${who} back`;
+      return t("staff.audit.follow_up.done", { who });
     case "meal.ordered":
-      return "Ordered a meal";
+      return t("staff.audit.meal.ordered");
     case "meal.cancelled":
-      return `Cancelled a ${d.meal === "dinner" ? "dinner" : "lunch"} order`;
+      return t(d.meal === "dinner" ? "staff.audit.meal.cancelled_dinner" : "staff.audit.meal.cancelled_lunch");
     case "pledge.created":
-      return "Pledged a donation";
+      return t("staff.audit.pledge.created");
     case "pledge.voided":
-      return "A pledge was not dropped off within 14 days and is now void";
+      return t("staff.audit.pledge.voided");
     case "pledge.received":
-      return typeof d.qty === "number" ? `Received a donation, ${d.qty} counted in` : "Received a donation";
+      return typeof d.qty === "number" ? t("staff.audit.pledge.received_qty", { qty: d.qty }) : t("staff.audit.pledge.received");
     case "item_request.created":
-      return "Asked for goods";
+      return t("staff.audit.item_request.created");
     case "item_request.allocated":
-      return "Set goods aside for a request";
+      return t("staff.audit.item_request.allocated");
     case "item_request.collected":
-      return "Handed over goods at the centre";
-    case "lot.written_off":
-      return `Wrote off ${typeof d.qty === "number" ? d.qty : "stock"}${text("reason") ? `: ${text("reason")}` : ""}`;
+      return t("staff.audit.item_request.collected");
+    case "lot.written_off": {
+      const what = typeof d.qty === "number" ? t("staff.audit.pieces", { count: d.qty }) : t("staff.audit.stock_word");
+      const reason = text("reason");
+      return reason ? t("staff.audit.lot.written_off_reason", { what, reason }) : t("staff.audit.lot.written_off", { what });
+    }
     case "demo_clock.set":
-      return `Moved the demo clock to ${formatSgtTime(e.at)}`; // the entry is stamped at the time chosen
+      return t("staff.audit.demo_clock.set", { time: formatSgtTime(e.at) }); // the entry is stamped at the time chosen
     case "demo_clock.reset":
-      return "Put the demo clock back to the real time";
+      return t("staff.audit.demo_clock.reset");
     default:
       return e.action;
   }
 }
 
+/** The server writes goods as "Cooking oil (2 L) × 1 for Tan Ah Mei" and, in Chinese, "食用油（2 升） × 1，给 Tan Ah Mei":
+ *  "for" or "from" (给 or 来自), then the person. */
+const FOR_PERSON = /^(.*?)( (?:for|from) .+|，(?:给|来自) ?.+)$/;
+const PERSON = / (?:for|from) (.+)$|，(?:给|来自) ?(.+)$/;
+
 /** "Cooking oil (2 L) × 1 for Tan Ah Mei": the line may break before "for", never inside the person's name. */
 function About({ subject }: { subject: string }) {
-  const m = /^(.*) ((?:for|from) .+)$/.exec(subject);
+  const m = FOR_PERSON.exec(subject);
   if (!m) return <span className="nobreak">{subject}</span>;
   return (
     <>
-      {m[1]} <span className="nobreak">{m[2]}</span>
+      <Keep text={m[1]} /> <span className="nobreak">{m[2].trimStart()}</span>
     </>
   );
 }
 
 /** The sentence, with the person's name in it kept on one line ("… for Mohd Yusof bin Hassan"). */
 function Sentence({ text, subject }: { text: string; subject: string | null }) {
-  const name = subject ? (/ (?:for|from) (.+)$/.exec(subject)?.[1] ?? subject) : null;
+  const found = subject ? PERSON.exec(subject) : null;
+  const name = subject ? (found?.[1] ?? found?.[2] ?? subject) : null;
   const at = name ? text.indexOf(name) : -1;
   if (!name || at < 0) return <>{text}</>;
   return (
@@ -161,6 +186,7 @@ function Sentence({ text, subject }: { text: string; subject: string | null }) {
 }
 
 export default function AuditPage() {
+  const { t, lang, fmt } = useI18n();
   const [entries, setEntries] = useState<AuditOut[] | null>(null);
   const [limit, setLimit] = useState(PAGE);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -195,32 +221,32 @@ export default function AuditPage() {
 
   let body: ReactNode;
   if (loadError != null && entries === null) {
-    body = <LoadFailed what="the activity" error={loadError} onRetry={() => load(limit)} />;
+    body = <LoadFailed what={t("staff.what.activity")} error={loadError} onRetry={() => load(limit)} />;
   } else if (entries === null) {
     body = (
       <p className="loading" role="status">
-        Loading activity…
+        {t("staff.audit.loading")}
       </p>
     );
   } else if (entries.length === 0) {
-    body = <EmptyState title="No activity yet" text="Every change, and every time a senior's record is opened, is noted here" />;
+    body = <EmptyState title={t("staff.audit.empty")} text={t("staff.audit.empty_text")} />;
   } else {
     body = (
       <div className="staff-stack">
-        <table className="table staff-table activity" aria-label="Activity">
+        <table className="table staff-table activity" aria-label={t("shell.nav.activity")}>
           <thead>
             <tr>
               <th scope="col" className="col-at">
-                When
+                {t("staff.audit.col.when")}
               </th>
               <th scope="col" className="col-who">
-                Who
+                {t("staff.audit.col.who")}
               </th>
               <th scope="col" className="col-what">
-                What happened
+                {t("staff.audit.col.what")}
               </th>
               <th scope="col" className="col-about">
-                About
+                {t("staff.audit.col.about")}
               </th>
             </tr>
           </thead>
@@ -228,31 +254,31 @@ export default function AuditPage() {
             {entries.map((e) => (
               <tr key={e.id}>
                 <td className="col-at">
-                  <time dateTime={e.at}>{formatSgt(e.at)}</time>
+                  <time dateTime={e.at}>{fmt.formatSgt(e.at)}</time>
                 </td>
                 <td className="col-who">
-                  {e.actor_name ? <span className="nobreak">{e.actor_name}</span> : <span className="system">System</span>}
+                  {e.actor_name ? <span className="nobreak">{e.actor_name}</span> : <span className="system">{t("staff.audit.system")}</span>}
                 </td>
                 <th scope="row" className="col-what">
-                  <Sentence text={auditSentence(e)} subject={e.subject} />
+                  <Sentence text={auditSentence(e, t, lang)} subject={e.subject} />
                 </th>
-                <td className="col-about">{e.subject ? <About subject={e.subject} /> : <span className="dash-word">None</span>}</td>
+                <td className="col-about">{e.subject ? <About subject={e.subject} /> : <span className="dash-word">{t("common.none")}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
         {loadError != null && (
           <p className="alert" role="alert">
-            We cannot load more entries. Try again in a moment
+            {t("staff.audit.more_failed")}
           </p>
         )}
         <div className="list-foot">
           <p className="staff-stamp">
-            {entries.length === limit ? `The latest ${entries.length} entries` : `All ${entries.length} entries`}
+            {t(entries.length === limit ? "staff.audit.latest" : "staff.audit.all", { count: entries.length })}
           </p>
           {hasMore && (
             <button type="button" className="btn btn-secondary" onClick={more} disabled={loadingMore}>
-              {loadingMore ? "Loading…" : "Show more"}
+              {t(loadingMore ? "common.loading" : "staff.audit.show_more")}
             </button>
           )}
         </div>
@@ -264,8 +290,8 @@ export default function AuditPage() {
     <div className="staff-page">
       <header className="staff-head">
         <div className="staff-answer">
-          <h1>Activity</h1>
-          <p className="staff-answer-rest">Entries cannot be changed or deleted</p>
+          <h1>{t("shell.nav.activity")}</h1>
+          <p className="staff-answer-rest">{t("staff.audit.sub")}</p>
         </div>
       </header>
       <div className="records-panel">{body}</div>

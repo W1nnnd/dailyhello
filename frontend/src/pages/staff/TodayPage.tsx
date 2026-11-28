@@ -499,9 +499,7 @@ export default function TodayPage() {
                           <Badge look={look}>
                             {r.state === "CHECKED_IN" && r.checked_in_at
                               ? t("staff.today.checked_in_at", { time: formatSgtTime(r.checked_in_at) })
-                              : look.key
-                                ? t(look.key)
-                                : look.word}
+                              : t(look.key)}
                           </Badge>
                         </td>
                         <td className={isQuiet(r) ? "col-stage is-empty" : "col-stage"}>{stageCell(r, i18n)}</td>

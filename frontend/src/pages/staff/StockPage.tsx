@@ -16,15 +16,17 @@ import type {
 } from "../../api/types";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconBox, IconCheck, IconClock, IconClose } from "../../components/icons";
-import { formatDay, formatSgtDay, sgtDate } from "../../utils/time";
-import { Badge, EmptyState, LoadFailed, Look, plural } from "./shared";
+import Keep from "../../components/Keep";
+import { categoryName, Key, Translate, useI18n } from "../../i18n";
+import { sgtDate } from "../../utils/time";
+import { Badge, EmptyState, LoadFailed, Look } from "./shared";
 
 type Tab = "receive" | "stock" | "requests";
 
-const TABS: [Tab, string][] = [
-  ["receive", "To receive"],
-  ["stock", "In stock"],
-  ["requests", "Requests"],
+const TABS: [Tab, Key][] = [
+  ["receive", "staff.stock.tab_receive"],
+  ["stock", "staff.stock.tab_stock"],
+  ["requests", "staff.stock.tab_requests"],
 ];
 
 interface Source<T> {
@@ -39,14 +41,14 @@ function daysUntil(day: string, today: string): number {
   return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
 
-const EXPIRED: Look = { word: "Expired", tint: "state-centre", icon: IconAlert };
-const SOON: Look = { word: "Expires soon", tint: "state-family", icon: IconClock };
+const EXPIRED: Look = { key: "staff.stock.expired", tint: "state-centre", icon: IconAlert };
+const SOON: Look = { key: "staff.stock.expires_soon", tint: "state-family", icon: IconClock };
 
-function soonWords(lot: StockLotOut, today: string | null): string {
-  if (!today || !lot.expiry_date) return SOON.word ?? "";
+function soonWords(lot: StockLotOut, today: string | null, t: Translate, tn: (base: "staff.stock.expires_in", count: number) => string): string {
+  if (!today || !lot.expiry_date) return t("staff.stock.expires_soon");
   const n = daysUntil(lot.expiry_date, today);
-  if (n <= 0) return "Expires today";
-  return `Expires in ${n} ${plural(n, "day", "days")}`;
+  if (n <= 0) return t("staff.stock.expires_today");
+  return tn("staff.stock.expires_in", n);
 }
 
 const needsLook = (l: StockLotOut) => l.expired || l.near_expiry;
@@ -56,17 +58,17 @@ const canCollect = (r: StaffItemRequestOut) => r.status === "allocated" && r.del
 function requestLook(r: StaffItemRequestOut): Look {
   switch (r.status) {
     case "queued":
-      return { word: "Waiting for stock", tint: "state-waiting", icon: IconClock };
+      return { key: "staff.stock.req.queued", tint: "state-waiting", icon: IconClock };
     case "allocated":
       return r.delivery === "collect"
-        ? { word: "Ready to collect", tint: "state-waiting", icon: IconBox }
-        : { word: "Set aside for delivery", tint: "state-waiting", icon: IconBox };
+        ? { key: "staff.stock.req.ready", tint: "state-waiting", icon: IconBox }
+        : { key: "staff.stock.req.set_aside", tint: "state-waiting", icon: IconBox };
     case "delivered":
-      return { word: "Delivered", tint: "state-ok", icon: IconCheck };
+      return { key: "staff.stock.req.delivered", tint: "state-ok", icon: IconCheck };
     case "collected":
-      return { word: "Collected", tint: "state-ok", icon: IconCheck };
+      return { key: "staff.stock.req.collected", tint: "state-ok", icon: IconCheck };
     default:
-      return { word: "Cancelled", tint: "state-away", icon: IconClose };
+      return { key: "staff.task.cancelled", tint: "state-away", icon: IconClose };
   }
 }
 
@@ -80,6 +82,8 @@ function requestOrder(list: StaffItemRequestOut[]): StaffItemRequestOut[] {
 type OpenRow = { kind: "receive" | "writeoff"; id: number } | null;
 
 export default function StockPage() {
+  const { t, tn, lang, fmt } = useI18n();
+  const itemOf = (code: string, name: string) => categoryName(lang, code, name);
   const [tab, setTab] = useState<Tab>("receive");
   const [pledges, setPledges] = useState<Source<StaffPledgeOut[]>>(none);
   const [stock, setStock] = useState<Source<StockOut>>(none);
@@ -147,9 +151,9 @@ export default function StockPage() {
     try {
       await postJson(`/api/item-requests/${r.id}/collected`, {});
       await loadAll();
-      setDone(`Marked ${r.name} as collected by ${r.senior_name}`);
+      setDone(t("staff.stock.marked_done", { item: itemOf(r.category, r.name), senior: r.senior_name }));
     } catch (err) {
-      setRowError(`We could not mark ${r.senior_name}'s ${r.name} as collected. ${errorText(err)}`);
+      setRowError(t("staff.stock.mark_failed", { senior: r.senior_name, item: itemOf(r.category, r.name), error: errorText(err, t) }));
     } finally {
       setCollecting(null);
     }
@@ -168,31 +172,31 @@ export default function StockPage() {
   let body: ReactNode;
   if (tab === "receive") {
     body = (
-      <Panel source={pledges} what="the pledges" onRetry={retry}>
+      <Panel source={pledges} what={t("staff.what.pledges")} onRetry={retry}>
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="Nothing to receive" text="Pledges appear here once a donor says what they will bring" />
+            <EmptyState title={t("staff.stock.empty_receive")} text={t("staff.stock.empty_receive_text")} />
           ) : (
-            <table className="table staff-table stock-table receive" aria-label="To receive">
+            <table className="table staff-table stock-table receive" aria-label={t("staff.stock.tab_receive")}>
               <thead>
                 <tr>
                   <th scope="col" className="col-donor">
-                    Donor
+                    {t("staff.stock.col.donor")}
                   </th>
                   <th scope="col" className="col-item">
-                    Item
+                    {t("staff.stock.col.item")}
                   </th>
                   <th scope="col" className="col-qty num">
-                    How many
+                    {t("staff.stock.col.how_many")}
                   </th>
                   <th scope="col" className="col-date">
-                    Expiry date
+                    {t("staff.stock.col.expiry_date")}
                   </th>
                   <th scope="col" className="col-date">
-                    Drop-off date
+                    {t("staff.stock.col.drop_off_date")}
                   </th>
                   <th scope="col" className="col-action">
-                    <span className="visually-hidden">Action</span>
+                    <span className="visually-hidden">{t("staff.stock.col.action")}</span>
                   </th>
                 </tr>
               </thead>
@@ -209,24 +213,26 @@ export default function StockPage() {
                           <th scope="row" className="col-donor">
                             {p.donor_name}
                           </th>
-                          <td className="col-item">{p.category_name}</td>
+                          <td className="col-item">
+                            <Keep text={itemOf(p.category, p.category_name)} />
+                          </td>
                           <td className="col-qty num">
                             <span className="cell-label" aria-hidden="true">
-                              How many
+                              {t("staff.stock.col.how_many")}
                             </span>
                             {p.qty}
                           </td>
                           <td className="col-date">
                             <span className="cell-label" aria-hidden="true">
-                              Expiry
+                              {t("staff.stock.col.expiry")}
                             </span>
-                            {p.expiry_date ? formatDay(p.expiry_date) : <span className="dash-word">No expiry date</span>}
+                            {p.expiry_date ? fmt.formatDay(p.expiry_date) : <span className="dash-word">{t("staff.stock.no_expiry")}</span>}
                           </td>
                           <td className="col-date">
                             <span className="cell-label" aria-hidden="true">
-                              Drop-off
+                              {t("staff.stock.col.drop_off")}
                             </span>
-                            {formatDay(p.drop_off_date)}
+                            {fmt.formatDay(p.drop_off_date)}
                           </td>
                           <td className="col-action">
                             {!open && (
@@ -235,7 +241,7 @@ export default function StockPage() {
                                 className="btn btn-secondary btn-small"
                                 onClick={() => openForm({ kind: "receive", id: p.id })}
                               >
-                                Receive
+                                {t("staff.stock.receive")}
                               </button>
                             )}
                           </td>
@@ -244,7 +250,7 @@ export default function StockPage() {
                       form={
                         <ReceiveForm
                           pledge={p}
-                          onDone={(n) => changed(`Received ${n} × ${p.category_name} into stock`)}
+                          onDone={(n) => changed(t("staff.stock.received_done", { count: n, item: itemOf(p.category, p.category_name) }))}
                           onCancel={() => setOpenRow(null)}
                         />
                       }
@@ -259,7 +265,7 @@ export default function StockPage() {
     );
   } else if (tab === "stock") {
     body = (
-      <Panel source={stock} what="the stock" onRetry={retry}>
+      <Panel source={stock} what={t("staff.what.stock")} onRetry={retry}>
         {(s) => {
           const attention = s.lots.filter(needsLook).sort((a, b) => (a.expiry_date ?? "").localeCompare(b.expiry_date ?? ""));
           const rest = s.lots.filter((l) => !needsLook(l));
@@ -273,29 +279,29 @@ export default function StockPage() {
                 row={
                   <>
                     <th scope="row" className="col-item">
-                      {l.name}
+                      <Keep text={itemOf(l.category, l.name)} />
                     </th>
                     <td className="col-qty num">
                       <span className="cell-label" aria-hidden="true">
-                        In stock
+                        {t("staff.stock.col.in_stock")}
                       </span>
                       {l.qty_remaining}
                     </td>
                     <td className="col-expiry">
                       <span className="expiry">
-                        {l.expiry_date ? formatDay(l.expiry_date) : <span className="dash-word">No expiry date</span>}
+                        {l.expiry_date ? fmt.formatDay(l.expiry_date) : <span className="dash-word">{t("staff.stock.no_expiry")}</span>}
                         {l.expired ? (
                           <Badge look={EXPIRED} />
                         ) : l.near_expiry ? (
-                          <Badge look={SOON}>{soonWords(l, today)}</Badge>
+                          <Badge look={SOON}>{soonWords(l, today, t, tn)}</Badge>
                         ) : null}
                       </span>
                     </td>
                     <td className="col-date">
                       <span className="cell-label" aria-hidden="true">
-                        Received on
+                        {t("staff.stock.col.received_on")}
                       </span>
-                      {formatSgtDay(l.received_at)}
+                      {fmt.formatSgtDay(l.received_at)}
                     </td>
                     <td className="col-action">
                       {!open && (
@@ -304,7 +310,7 @@ export default function StockPage() {
                           className="btn btn-secondary btn-small"
                           onClick={() => openForm({ kind: "writeoff", id: l.id })}
                         >
-                          Write off
+                          {t("staff.stock.write_off")}
                         </button>
                       )}
                     </td>
@@ -313,7 +319,7 @@ export default function StockPage() {
                 form={
                   <WriteOffForm
                     lot={l}
-                    onDone={(n) => changed(`Wrote off ${n} × ${l.name}`)}
+                    onDone={(n) => changed(t("staff.stock.wrote_off_done", { count: n, item: itemOf(l.category, l.name) }))}
                     onCancel={() => setOpenRow(null)}
                   />
                 }
@@ -322,49 +328,49 @@ export default function StockPage() {
           };
           return (
             <div className="staff-stack stock-stack">
-              <ul className="totals" aria-label="Totals by item">
-                {s.totals.map((t) => (
-                  <li key={t.category} className="total">
-                    <span className="total-name">{t.name}</span>
-                    <span className="total-value num">{t.qty_remaining}</span>
-                    {t.qty_remaining > t.qty_available && (
-                      <span className="total-note">{t.qty_remaining - t.qty_available} expired</span>
+              <ul className="totals" aria-label={t("staff.stock.totals")}>
+                {s.totals.map((total) => (
+                  <li key={total.category} className="total">
+                    <span className="total-name">{itemOf(total.category, total.name)}</span>
+                    <span className="total-value num">{total.qty_remaining}</span>
+                    {total.qty_remaining > total.qty_available && (
+                      <span className="total-note">{t("staff.stock.total_expired", { count: total.qty_remaining - total.qty_available })}</span>
                     )}
                   </li>
                 ))}
               </ul>
               {s.lots.length === 0 ? (
-                <EmptyState title="Nothing in stock" text="Received donations appear here as lots, with their expiry dates" />
+                <EmptyState title={t("staff.stock.empty_stock")} text={t("staff.stock.empty_stock_text")} />
               ) : (
-                <table className="table staff-table stock-table lots" aria-label="Stock lots">
+                <table className="table staff-table stock-table lots" aria-label={t("staff.stock.lots")}>
                   <thead>
                     <tr>
                       <th scope="col" className="col-item">
-                        Item
+                        {t("staff.stock.col.item")}
                       </th>
                       <th scope="col" className="col-qty num">
-                        In stock
+                        {t("staff.stock.col.in_stock")}
                       </th>
                       <th scope="col" className="col-expiry">
-                        Expiry
+                        {t("staff.stock.col.expiry")}
                       </th>
                       <th scope="col" className="col-date">
-                        Received on
+                        {t("staff.stock.col.received_on")}
                       </th>
                       <th scope="col" className="col-action">
-                        <span className="visually-hidden">Action</span>
+                        <span className="visually-hidden">{t("staff.stock.col.action")}</span>
                       </th>
                     </tr>
                   </thead>
                   {attention.length > 0 && (
                     <tbody className="lot-group attention">
-                      <GroupRow columns={5} title="Check these first" text="Expired lots cannot be given out; write them off" />
+                      <GroupRow columns={5} title={t("staff.stock.check_first")} text={t("staff.stock.check_first_text")} />
                       {attention.map(lotRow)}
                     </tbody>
                   )}
                   {rest.length > 0 && (
                     <tbody className="lot-group">
-                      {attention.length > 0 && <GroupRow columns={5} title="Other lots" />}
+                      {attention.length > 0 && <GroupRow columns={5} title={t("staff.stock.other_lots")} />}
                       {rest.map(lotRow)}
                     </tbody>
                   )}
@@ -377,10 +383,10 @@ export default function StockPage() {
     );
   } else {
     body = (
-      <Panel source={requests} what="the requests" onRetry={retry}>
+      <Panel source={requests} what={t("staff.what.requests")} onRetry={retry}>
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="No requests yet" text="Seniors ask for goods from their own page; the requests appear here" />
+            <EmptyState title={t("staff.stock.empty_requests")} text={t("staff.stock.empty_requests_text")} />
           ) : (
             <div className="staff-stack">
               {rowError && (
@@ -388,23 +394,23 @@ export default function StockPage() {
                   {rowError}
                 </p>
               )}
-              <table className="table staff-table stock-table requests" aria-label="Item requests">
+              <table className="table staff-table stock-table requests" aria-label={t("staff.stock.item_requests")}>
                 <thead>
                   <tr>
                     <th scope="col" className="col-name">
-                      Senior
+                      {t("staff.today.col.senior")}
                     </th>
                     <th scope="col" className="col-item">
-                      Item
+                      {t("staff.stock.col.item")}
                     </th>
                     <th scope="col" className="col-how">
-                      How it reaches them
+                      {t("staff.stock.col.how_it_reaches")}
                     </th>
                     <th scope="col" className="col-status">
-                      Status
+                      {t("staff.stock.col.status")}
                     </th>
                     <th scope="col" className="col-action">
-                      <span className="visually-hidden">Action</span>
+                      <span className="visually-hidden">{t("staff.stock.col.action")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -415,9 +421,11 @@ export default function StockPage() {
                         {r.senior_name}
                       </th>
                       <td className="col-item">
-                        {r.name}&nbsp;×&nbsp;{r.qty}
+                        <Keep text={itemOf(r.category, r.name)} />
+                        {"\u00a0×\u00a0"}
+                        {r.qty}
                       </td>
-                      <td className="col-how">{r.delivery === "collect" ? "Collects at the centre" : "Delivery"}</td>
+                      <td className="col-how">{t(r.delivery === "collect" ? "staff.stock.collects" : "staff.stock.delivery")}</td>
                       <td className="col-status">
                         <Badge look={requestLook(r)} />
                       </td>
@@ -426,11 +434,11 @@ export default function StockPage() {
                           <button
                             type="button"
                             className="btn btn-secondary btn-small"
-                            aria-label={`Mark collected: ${r.senior_name}, ${r.name}`}
+                            aria-label={t("staff.stock.mark_collected_for", { senior: r.senior_name, item: itemOf(r.category, r.name) })}
                             disabled={collecting === r.id}
                             onClick={() => markCollected(r)}
                           >
-                            {collecting === r.id ? "Marking…" : "Mark collected"}
+                            {t(collecting === r.id ? "staff.stock.marking" : "staff.stock.mark_collected")}
                           </button>
                         )}
                       </td>
@@ -449,11 +457,11 @@ export default function StockPage() {
     <div className="staff-page">
       <header className="staff-head">
         <div className="staff-answer">
-          <h1>Stock</h1>
-          <p className="staff-answer-rest">Donated goods, from the pledge to the senior who gets them</p>
+          <h1>{t("shell.nav.stock")}</h1>
+          <p className="staff-answer-rest">{t("staff.stock.sub")}</p>
         </div>
       </header>
-      <div className="tab-row stock-tabs" role="tablist" aria-label="Stock">
+      <div className="tab-row stock-tabs" role="tablist" aria-label={t("shell.nav.stock")}>
         {TABS.map(([value, label]) => (
           <button
             key={value}
@@ -470,7 +478,7 @@ export default function StockPage() {
               setDone(null);
             }}
           >
-            {label}
+            {t(label)}
             {counts[value] !== null && (
               <>
                 {" "}
@@ -505,11 +513,12 @@ function Panel<T>({
   onRetry: () => void;
   children: (data: T) => ReactNode;
 }) {
+  const { t } = useI18n();
   if (source.data === null && source.error != null) return <LoadFailed what={what} error={source.error} onRetry={onRetry} />;
   if (source.data === null) {
     return (
       <p className="loading" role="status">
-        Loading {what}…
+        {t("staff.stock.loading", { what })}
       </p>
     );
   }
@@ -517,7 +526,7 @@ function Panel<T>({
     <div className="staff-stack">
       {source.error != null && (
         <p className="alert" role="alert">
-          Could not refresh {what}. What is shown may be out of date
+          {t("staff.stock.refresh_failed", { what })}
         </p>
       )}
       {children(source.data)}
@@ -550,11 +559,12 @@ function RowWithForm({ open, columns, row, form }: { open: boolean; columns: num
   );
 }
 
-function quantityError(err: unknown, most: number): string | null {
-  return err instanceof ApiError && err.error === "bad_quantity" ? `Enter a number from 1 to ${most}` : null;
+function quantityError(err: unknown, most: number, t: Translate): string | null {
+  return err instanceof ApiError && err.error === "bad_quantity" ? t("staff.stock.range", { most }) : null;
 }
 
 function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onDone: (qty: number) => Promise<void>; onCancel: () => void }) {
+  const { t, lang } = useI18n();
   const [qty, setQty] = useState(String(pledge.qty));
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -570,7 +580,7 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
     setFormError(null);
     const n = Number(qty.trim() || NaN);
     if (!Number.isInteger(n)) {
-      setError(`Enter a number from 1 to ${pledge.qty}`);
+      setError(t("staff.stock.range", { most: pledge.qty }));
       inputRef.current?.focus();
       return;
     }
@@ -580,19 +590,24 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
       await postJson(`/api/pledges/${pledge.id}/receive`, body); // the server checks the range: 422 bad_quantity
       await onDone(n);
     } catch (err) {
-      const words = quantityError(err, pledge.qty);
+      const words = quantityError(err, pledge.qty, t);
       if (words) {
         setError(words);
         inputRef.current?.focus();
-      } else setFormError(errorText(err));
+      } else setFormError(errorText(err, t));
       setSaving(false);
     }
   }
 
   return (
-    <form className="row-form-body" onSubmit={submit} noValidate aria-label={`Receive ${pledge.category_name} from ${pledge.donor_name}`}>
+    <form
+      className="row-form-body"
+      onSubmit={submit}
+      noValidate
+      aria-label={t("staff.stock.receive_form", { item: categoryName(lang, pledge.category, pledge.category_name), donor: pledge.donor_name })}
+    >
       <div className="field qty-field">
-        <label htmlFor={id}>How many arrived</label>
+        <label htmlFor={id}>{t("staff.stock.how_many_arrived")}</label>
         <input
           ref={inputRef}
           id={id}
@@ -612,13 +627,13 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
       </div>
       <div className="form-buttons">
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Receiving…" : "Confirm"}
+          {t(saving ? "staff.stock.receiving" : "staff.stock.confirm")}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
-      <p className="row-form-note">Count what is in front of you. {pledge.qty} were pledged</p>
+      <p className="row-form-note">{t("staff.stock.receive_note", { qty: pledge.qty })}</p>
       {formError && (
         <p className="alert row-form-alert" role="alert">
           {formError}
@@ -629,6 +644,7 @@ function ReceiveForm({ pledge, onDone, onCancel }: { pledge: StaffPledgeOut; onD
 }
 
 function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qty: number) => Promise<void>; onCancel: () => void }) {
+  const { t, lang } = useI18n();
   const [qty, setQty] = useState(String(lot.qty_remaining));
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<{ qty?: string; reason?: string }>({});
@@ -637,7 +653,7 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qt
   const qtyId = useId();
   const reasonId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const range = `Enter a number from 1 to ${lot.qty_remaining}`;
+  const range = t("staff.stock.range", { most: lot.qty_remaining });
 
   useEffect(() => formRef.current?.querySelector<HTMLInputElement>("input")?.focus(), []);
 
@@ -651,7 +667,7 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qt
     const n = Number(qty.trim() || NaN);
     const found: { qty?: string; reason?: string } = {};
     if (!Number.isInteger(n) || n < 1 || n > lot.qty_remaining) found.qty = range;
-    if (!reason.trim()) found.reason = "Say why it is written off";
+    if (!reason.trim()) found.reason = t("staff.stock.reason_missing");
     setErrors(found);
     if (found.qty || found.reason) return focusError();
     setSaving(true);
@@ -660,18 +676,18 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qt
       await postJson(`/api/lots/${lot.id}/write-off`, body);
       await onDone(n);
     } catch (err) {
-      if (err instanceof ApiError && err.error === "reason_required") setErrors({ reason: "Say why it is written off" });
-      else if (quantityError(err, lot.qty_remaining)) setErrors({ qty: range });
-      else setFormError(errorText(err));
+      if (err instanceof ApiError && err.error === "reason_required") setErrors({ reason: t("staff.stock.reason_missing") });
+      else if (quantityError(err, lot.qty_remaining, t)) setErrors({ qty: range });
+      else setFormError(errorText(err, t));
       setSaving(false);
       focusError();
     }
   }
 
   return (
-    <form ref={formRef} className="row-form-body writeoff-form" onSubmit={submit} noValidate aria-label={`Write off ${lot.name}`}>
+    <form ref={formRef} className="row-form-body writeoff-form" onSubmit={submit} noValidate aria-label={t("staff.stock.write_off_form", { item: categoryName(lang, lot.category, lot.name) })}>
       <div className="field qty-field">
-        <label htmlFor={qtyId}>How many</label>
+        <label htmlFor={qtyId}>{t("staff.stock.col.how_many")}</label>
         <input
           id={qtyId}
           inputMode="numeric"
@@ -689,7 +705,7 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qt
         )}
       </div>
       <div className="field reason-field">
-        <label htmlFor={reasonId}>Reason</label>
+        <label htmlFor={reasonId}>{t("staff.stock.reason")}</label>
         <input
           id={reasonId}
           autoComplete="off"
@@ -706,10 +722,10 @@ function WriteOffForm({ lot, onDone, onCancel }: { lot: StockLotOut; onDone: (qt
       </div>
       <div className="form-buttons">
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Writing off…" : "Confirm write-off"}
+          {t(saving ? "staff.stock.writing_off" : "staff.stock.confirm_write_off")}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
       {formError && (

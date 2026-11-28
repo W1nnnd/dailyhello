@@ -4,10 +4,11 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { OutboxOut } from "../../api/types";
-import { formatSgt } from "../../utils/time";
-import { EmptyState, LoadFailed, plural } from "./shared";
+import { useI18n } from "../../i18n";
+import { EmptyState, LoadFailed } from "./shared";
 
 export default function OutboxPage() {
+  const { t, tn, fmt } = useI18n();
   const [messages, setMessages] = useState<OutboxOut[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const latest = useRef(0);
@@ -29,28 +30,28 @@ export default function OutboxPage() {
 
   let body: ReactNode;
   if (loadError != null) {
-    body = <LoadFailed what="the outbox" error={loadError} onRetry={load} />;
+    body = <LoadFailed what={t("staff.what.outbox")} error={loadError} onRetry={load} />;
   } else if (messages === null) {
     body = (
       <p className="loading" role="status">
-        Loading text messages…
+        {t("staff.outbox.loading")}
       </p>
     );
   } else if (messages.length === 0) {
-    body = <EmptyState title="No text messages yet" text="A family is texted when a senior has not checked in by the end of their time" />;
+    body = <EmptyState title={t("staff.outbox.empty")} text={t("staff.outbox.empty_text")} />;
   } else {
     body = (
-      <table className="table staff-table outbox" aria-label="Text messages">
+      <table className="table staff-table outbox" aria-label={t("staff.outbox.table")}>
         <thead>
           <tr>
             <th scope="col" className="col-at">
-              When
+              {t("staff.outbox.col.when")}
             </th>
             <th scope="col" className="col-to">
-              To
+              {t("staff.outbox.col.to")}
             </th>
             <th scope="col" className="col-body">
-              Message
+              {t("staff.outbox.col.message")}
             </th>
           </tr>
         </thead>
@@ -58,7 +59,7 @@ export default function OutboxPage() {
           {messages.map((m) => (
             <tr key={m.id}>
               <td className="col-at">
-                <time dateTime={m.created_at}>{formatSgt(m.created_at)}</time>
+                <time dateTime={m.created_at}>{fmt.formatSgt(m.created_at)}</time>
               </td>
               <th scope="row" className="col-to">
                 {m.recipient_name}
@@ -75,13 +76,11 @@ export default function OutboxPage() {
     <div className="staff-page">
       <header className="staff-head">
         <div className="staff-answer">
-          <h1>Outbox</h1>
-          <p className="staff-answer-rest">Simulated. Nothing is sent to a real phone</p>
+          <h1>{t("shell.nav.outbox")}</h1>
+          <p className="staff-answer-rest">{t("staff.outbox.sub")}</p>
         </div>
         {messages && messages.length > 0 && (
-          <p className="staff-stamp">
-            {messages.length} {plural(messages.length, "message", "messages")}
-          </p>
+          <p className="staff-stamp">{tn("staff.outbox.count", messages.length)}</p>
         )}
       </header>
       <div className="records-panel">{body}</div>

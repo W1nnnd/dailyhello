@@ -613,7 +613,7 @@ export default function EscalationPanel({
               {closed ? (
                 <Badge
                   look={{
-                    word: t("staff.case.closed"),
+                    key: "staff.case.closed",
                     tint: "state-away",
                     icon: IconSettled,
                   }}
@@ -621,7 +621,7 @@ export default function EscalationPanel({
               ) : detail.centre_alerted_at ? (
                 <Badge
                   look={{
-                    word: t("staff.state.centre_alerted"),
+                    key: "staff.state.centre_alerted",
                     tint: "state-centre",
                     icon: IconAlert,
                   }}
@@ -629,7 +629,7 @@ export default function EscalationPanel({
               ) : (
                 <Badge
                   look={{
-                    word: t("family.state.family_asked"),
+                    key: "family.state.family_asked",
                     tint: "state-family",
                     icon: IconPhone,
                   }}

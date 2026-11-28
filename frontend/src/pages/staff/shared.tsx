@@ -18,11 +18,10 @@ import { currentLang, Key, Lang, translate, Translate, useI18n } from "../../i18
 import { dayParts, formatSgtTime, sgtDate } from "../../utils/time";
 
 /** `t` for a helper called without one: the language on screen now. */
-const screenT: Translate = (key, params) => translate(currentLang(), key, params);
+export const screenT: Translate = (key, params) => translate(currentLang(), key, params);
 
 export interface Look {
-  key?: Key; // the word, through the dictionary
-  word?: string; // a word the page wrote itself (the pages not yet converted): shown as it is, until it has a `key`
+  key: Key; // the word, through the dictionary
   tint: string; // a care-state class from base.css
   icon: () => ReactNode;
 }
@@ -44,7 +43,7 @@ export function Badge({ look, children }: { look: Look; children?: ReactNode }) 
   return (
     <span className={`badge ${look.tint}`}>
       <look.icon />
-      {children ?? (look.key ? t(look.key) : look.word)}
+      {children ?? t(look.key)}
     </span>
   );
 }
@@ -116,10 +115,6 @@ export function formatWindow(
       : span(timeOn(start, null, lang), formatSgtTime(end));
   }
   return t("staff.window.across_days", { from: timeOn(start, null, lang), to: timeOn(end, null, lang) }); // breaks only after "to"
-}
-
-export function plural(n: number, one: string, many: string): string {
-  return n === 1 ? one : many;
 }
 
 /** The four diet notes, in the words staff and volunteers read, as dictionary keys. */

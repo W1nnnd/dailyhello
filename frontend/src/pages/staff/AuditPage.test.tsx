@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AuditOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
 import { reply } from "../../test/mockApi";
 import { auditSentence } from "./AuditPage";
@@ -153,4 +154,165 @@ test("a failed load says so", async () => {
   signedInAs(STAFF, { "GET /api/audit?limit=50": reply(500, { error: "boom", message: "Server error" }) });
   renderAt("/staff/audit");
   expect(await main().findByRole("alert")).toHaveTextContent("We cannot load the activity");
+});
+
+// In Chinese. Every action code the server writes (`grep -rhn "record_audit(" services/core-api/app`; the seed and the
+// tick write the same codes, and the absence and demo-clock ones go through a variable), with the `detail` values
+// each one reads. The subject arrives in the reader's language; a reason a person typed is shown as typed.
+const ABOUT = "Lim Boon Huat";
+const DAYS = { start_day: "2026-11-26", end_day: "2026-12-03" };
+const LATE_TICK = { entity_type: "escalation", actor_name: null, at: "2026-12-01T00:05:00Z" };
+const SAME_DAY = { entity_type: "escalation", actor_name: null, at: "2026-12-01T02:00:00Z" };
+const CODES: [string, AuditOut, string][] = [
+  ["senior.viewed", entry("senior.viewed"), "打开了 Lim Boon Huat 的档案"],
+  ["senior.created", entry("senior.created"), "登记了 Lim Boon Huat"],
+  ["senior.updated", entry("senior.updated", { detail: { fields: ["checkin_end", "checkin_start", "diet_flags"] } }), "修改了 Lim Boon Huat 的报平安时间和饮食备注"],
+  ["senior.updated (three kinds)", entry("senior.updated", { detail: { fields: ["address", "x", "staff_notes", "care_note"] } }), "修改了 Lim Boon Huat 的地址、职员备注和探访备注"],
+  ["senior.updated (no fields)", entry("senior.updated", { detail: {} }), "修改了 Lim Boon Huat 的资料"],
+  ["senior.pin_reset", entry("senior.pin_reset"), "重置了 Lim Boon Huat 的 6 位数字密码"],
+  ["senior.contact_added", entry("senior.contact_added", { detail: { family_id: 728, priority: 2 } }), "为 Lim Boon Huat 添加了第二位家属联系人"],
+  ["senior.contact_added (first)", entry("senior.contact_added", { detail: { family_id: 728, priority: 1 } }), "为 Lim Boon Huat 添加了第一位家属联系人"],
+  ["user.created (family)", entry("user.created", { entity_type: "user", subject: "Lim Wei Jie", detail: { role: "family" } }), "添加了家属 Lim Wei Jie"],
+  ["user.created (volunteer)", entry("user.created", { entity_type: "user", subject: "Ong Wei Jie", detail: { role: "volunteer" } }), "添加了义工 Ong Wei Jie"],
+  ["user.registered", entry("user.registered", { entity_type: "user", subject: "Grace Chua", actor_name: "Grace Chua" }), "注册成为捐赠者"],
+  ["absence.added", entry("absence.added", { detail: { ...DAYS, reason: "In hospital" } }), "标记 Lim Boon Huat 外出，11月26日至12月3日：住院"],
+  ["absence.added (typed reason)", entry("absence.added", { detail: { ...DAYS, reason: "Cousin's wedding" } }), "标记 Lim Boon Huat 外出，11月26日至12月3日：Cousin's wedding"],
+  ["absence.added (no reason)", entry("absence.added", { detail: { ...DAYS, reason: null } }), "标记 Lim Boon Huat 外出，11月26日至12月3日"],
+  ["absence.ended", entry("absence.ended", { detail: { ...DAYS, reason: null } }), "结束了 Lim Boon Huat 的外出时段"],
+  ["absence.removed", entry("absence.removed", { detail: { ...DAYS, reason: null } }), "删除了 Lim Boon Huat 的外出日期，11月26日至12月3日"],
+  ["checkin.recorded (self)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "self" } }), "Lim Boon Huat 报了平安"],
+  ["checkin.recorded (volunteer)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "volunteer" } }), "探访时见到 Lim Boon Huat，算作报平安"],
+  ["checkin.recorded (staff)", entry("checkin.recorded", { entity_type: "checkin", detail: { source: "staff" } }), "为 Lim Boon Huat 记录了报平安"],
+  ["escalation.opened", entry("escalation.opened", { ...SAME_DAY, detail: { senior_id: 739, day: "2026-12-01" } }), "新建个案：Lim Boon Huat 未报平安"],
+  ["escalation.opened (earlier day)", entry("escalation.opened", { ...LATE_TICK, detail: { senior_id: 739, day: "2026-11-30" } }), "新建个案：Lim Boon Huat 在 11月30日未报平安"],
+  ["escalation.family_notified", entry("escalation.family_notified", { entity_type: "escalation", actor_name: null }), "给 Lim Boon Huat 的家属发了短信"],
+  ["escalation.family_reply (reached)", entry("escalation.family_reply", { entity_type: "escalation", detail: { reply: "reached_ok" } }), "回复：已联系上 Lim Boon Huat，对方平安"],
+  ["escalation.family_reply (not reached)", entry("escalation.family_reply", { entity_type: "escalation", detail: { reply: "not_reached" } }), "回复：联系不上 Lim Boon Huat"],
+  ["escalation.centre_alerted", entry("escalation.centre_alerted", SAME_DAY), "已通知中心：没有 Lim Boon Huat 的消息"],
+  ["escalation.centre_alerted (earlier day)", entry("escalation.centre_alerted", { ...LATE_TICK, detail: { day: "2026-11-30" } }), "已通知中心：Lim Boon Huat 在 11月30日未报平安"],
+  ["escalation.closed", entry("escalation.closed", { entity_type: "escalation", detail: { outcome: "volunteer_seen_well" } }), "关闭了个案：义工见到了长者，长者状况良好"],
+  ["escalation.closed (no outcome)", entry("escalation.closed", { entity_type: "escalation", detail: {} }), "关闭了个案"],
+  ["task.created (visit)", entry("task.created", { entity_type: "task", detail: { kind: "visit" } }), "为 Lim Boon Huat 创建了上门探访任务"],
+  ["task.created (meal)", entry("task.created", { entity_type: "task", detail: { kind: "meal" } }), "为 Lim Boon Huat 创建了送餐任务"],
+  ["task.created (goods)", entry("task.created", { entity_type: "task", detail: { kind: "goods" } }), "为 Lim Boon Huat 创建了物资派送任务"],
+  ["task.created (other)", entry("task.created", { entity_type: "task", detail: {} }), "为 Lim Boon Huat 创建了任务"],
+  ["task.assigned", entry("task.assigned", { entity_type: "task" }), "为 Lim Boon Huat 的任务安排了义工"],
+  ["task.done", entry("task.done", { entity_type: "task", detail: { seen_well: true } }), "完成了 Lim Boon Huat 的任务"],
+  ["task.failed", entry("task.failed", { entity_type: "task", detail: { reason: "No one answered the door" } }), "没能完成 Lim Boon Huat 的任务：No one answered the door"],
+  ["task.failed (no reason)", entry("task.failed", { entity_type: "task", detail: {} }), "没能完成 Lim Boon Huat 的任务"],
+  ["follow_up.created (concern)", entry("follow_up.created", { entity_type: "follow_up", detail: { reason: "volunteer_concern" } }), "义工没见到 Lim Boon Huat，或发现对方身体不适"],
+  ["follow_up.created (mood)", entry("follow_up.created", { entity_type: "follow_up", detail: { reason: "mood_not_good" } }), "Lim Boon Huat 说自己不舒服"],
+  ["follow_up.done", entry("follow_up.done", { entity_type: "follow_up", detail: { reason: "mood_not_good" } }), "回电给 Lim Boon Huat"],
+  ["meal.ordered", entry("meal.ordered", { entity_type: "meal_order", detail: { meal: "lunch" } }), "订了餐食"],
+  ["meal.cancelled (lunch)", entry("meal.cancelled", { entity_type: "meal_order", detail: { meal: "lunch" } }), "取消了午餐订单"],
+  ["meal.cancelled (dinner)", entry("meal.cancelled", { entity_type: "meal_order", detail: { meal: "dinner" } }), "取消了晚餐订单"],
+  ["pledge.created", entry("pledge.created", { entity_type: "pledge", subject: "奶粉（罐） × 2，来自 Grace Chua", detail: { category: "milk_powder", qty: 2 } }), "认捐了一份捐赠"],
+  ["pledge.voided", entry("pledge.voided", { entity_type: "pledge", actor_name: null, subject: "奶粉（罐） × 2，来自 Grace Chua" }), "认捐超过 14 天未送交，已作废"],
+  ["pledge.received", entry("pledge.received", { entity_type: "pledge", subject: "奶粉（罐） × 2，来自 Grace Chua", detail: { qty: 8, lot_id: 12 } }), "接收了捐赠，清点入库 8 件"],
+  ["pledge.received (no count)", entry("pledge.received", { entity_type: "pledge", subject: "奶粉（罐） × 2，来自 Grace Chua", detail: {} }), "接收了捐赠"],
+  ["item_request.created", entry("item_request.created", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "申请了物资"],
+  ["item_request.allocated", entry("item_request.allocated", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "为一项申请留出了物资"],
+  ["item_request.collected", entry("item_request.collected", { entity_type: "item_request", subject: "食用油（2 升） × 1，给 Tan Ah Mei" }), "在中心交出了物资"],
+  ["lot.written_off", entry("lot.written_off", { entity_type: "stock_lot", subject: "罐头食品（罐）", detail: { qty: 12, reason: "Expired" } }), "报废了 12 件：Expired"],
+  ["lot.written_off (no count)", entry("lot.written_off", { entity_type: "stock_lot", subject: "罐头食品（罐）", detail: {} }), "报废了库存"],
+  ["demo_clock.set", entry("demo_clock.set", { entity_type: "centre", subject: "Bukit Merah AAC" }), "把演示时钟调到了 10:00"],
+  ["demo_clock.reset", entry("demo_clock.reset", { entity_type: "centre", subject: "Bukit Merah AAC" }), "把演示时钟恢复到实际时间"],
+];
+const ZH_NAMES = [ABOUT, "Priya Nair", "Lim Wei Jie", "Ong Wei Jie", "Grace Chua", "Tan Ah Mei", "Bukit Merah AAC", "Expired", "Cousin's wedding", "No one answered the door"];
+
+test("every action code the server writes is said in Chinese, with no English left", async () => {
+  const codes = new Set(CODES.map(([name]) => name.split(" ")[0]));
+  // the server's codes (the grep in the comment above) plus the absence and demo-clock ones
+  expect([...codes].sort()).toEqual(
+    [
+      "absence.added", "absence.ended", "absence.removed", "checkin.recorded", "demo_clock.reset", "demo_clock.set",
+      "escalation.centre_alerted", "escalation.closed", "escalation.family_notified", "escalation.family_reply", "escalation.opened",
+      "follow_up.created", "follow_up.done", "item_request.allocated", "item_request.collected", "item_request.created",
+      "lot.written_off", "meal.cancelled", "meal.ordered", "pledge.created", "pledge.received", "pledge.voided",
+      "senior.contact_added", "senior.created", "senior.pin_reset", "senior.updated", "senior.viewed",
+      "task.assigned", "task.created", "task.done", "task.failed", "user.created", "user.registered",
+    ].sort(),
+  );
+  signedInAs(STAFF, { "GET /api/audit?limit=50": CODES.map(([, e]) => e) });
+  const { container } = renderAt("/staff/audit", { lang: "zh" });
+  const table = await main().findByRole("table", { name: "操作记录" });
+  const rows = within(table).getAllByRole("row").slice(1);
+  expect(rows).toHaveLength(CODES.length);
+  CODES.forEach(([name, , sentence], i) => {
+    expect(within(rows[i]).getByRole("rowheader").textContent, name).toBe(sentence);
+  });
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("the log in Chinese: headings, the System actor, an entry with no subject and the foot line", async () => {
+  signedInAs(STAFF, {
+    "GET /api/audit?limit=50": [
+      entry("senior.viewed", { at: "2026-12-01T02:05:00Z" }),
+      entry("escalation.centre_alerted", { actor_id: null, actor_name: null, subject: null, at: "2026-12-01T02:00:00Z" }),
+    ],
+  });
+  const { container } = renderAt("/staff/audit", { lang: "zh" });
+  expect(await main().findByRole("heading", { level: 1, name: "操作记录" })).toBeInTheDocument();
+  expect(main().getByText("记录不能被修改或删除")).toBeInTheDocument();
+  const table = await main().findByRole("table", { name: "操作记录" });
+  const [head, viewed, alerted] = within(table).getAllByRole("row");
+  expect(within(head).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["时间", "操作人", "发生了什么", "涉及"]);
+  expect(viewed).toHaveTextContent("2026年12月1日 10:05");
+  expect(alerted).toHaveTextContent("系统");
+  expect(alerted).toHaveTextContent("无");
+  expect(main().getByText("全部 2 条记录")).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("Show more in Chinese: the foot line, the button and a failed second page", async () => {
+  const fifty = Array.from({ length: 50 }, () => entry("senior.viewed"));
+  let release: (() => void) | null = null;
+  signedInAs(STAFF, {
+    "GET /api/audit?limit=50": fifty,
+    "GET /api/audit?limit=100": async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return reply(500, { error: "boom", message: "服务器出错了" });
+    },
+  });
+  const { container } = renderAt("/staff/audit", { lang: "zh" });
+  expect(await main().findByText("最近 50 条记录")).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "显示更多" }));
+  expect(await main().findByRole("button", { name: "正在加载…" })).toBeDisabled();
+  await act(async () => release?.());
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载更多记录，请稍后再试");
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("the log in Chinese: loading, empty and failed states have no English left", async () => {
+  let release: (() => void) | null = null;
+  signedInAs(STAFF, {
+    "GET /api/audit?limit=50": async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return [];
+    },
+  });
+  const first = renderAt("/staff/audit", { lang: "zh" });
+  expect(await main().findByText("正在加载操作记录…")).toBeInTheDocument();
+  expectNoEnglish(first.container, ["Priya Nair"]);
+  await act(async () => release?.());
+  expect(await main().findByText("暂无操作记录")).toBeInTheDocument();
+  expect(main().getByText("每次修改，以及每次打开长者档案，都会记在这里")).toBeInTheDocument();
+  expectNoEnglish(first.container, ["Priya Nair"]);
+  first.unmount();
+  vi.unstubAllGlobals();
+
+  signedInAs(STAFF, { "GET /api/audit?limit=50": reply(500, { error: "boom", message: "服务器出错了" }) });
+  const failed = renderAt("/staff/audit", { lang: "zh" });
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载操作记录。服务器出错了");
+  expectNoEnglish(failed.container, ["Priya Nair"]);
+});
+
+test("an action code the dictionary does not know shows the code itself, in either language", async () => {
+  const unknown = entry("report.exported");
+  expect(auditSentence(unknown)).toBe("report.exported");
+  signedInAs(STAFF, { "GET /api/audit?limit=50": [unknown] });
+  const { container } = renderAt("/staff/audit", { lang: "zh" });
+  const table = await main().findByRole("table", { name: "操作记录" });
+  expect(within(table).getByRole("rowheader")).toHaveTextContent("report.exported");
+  expectNoEnglish(container, [...ZH_NAMES, "report.exported"]);
 });

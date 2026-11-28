@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { StaffTaskOut, StaffUserOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
 import { reply, requestsTo } from "../../test/mockApi";
 
@@ -90,8 +91,8 @@ function main() {
   return within(screen.getByRole("main"));
 }
 
-async function rowsOf() {
-  const table = await main().findByRole("table", { name: "Tasks" });
+async function rowsOf(label = "Tasks") {
+  const table = await main().findByRole("table", { name: label });
   return within(table).getAllByRole("row").slice(1);
 }
 
@@ -255,4 +256,102 @@ test("a task done with 'No' reads 'Concern raised' in the caution style; 'Yes' k
   expect(caution).toHaveClass("state-family");
   expect(caution.querySelector("svg")).not.toBeNull();
   expect(within(second).getByText("Done")).toHaveClass("state-ok");
+});
+
+// In Chinese. A task's `what`, a volunteer's note and the server's refusals arrive as data (in the reader's language
+// or as typed), so the fixtures here write them in Chinese or allow them by name.
+const ZH_NAMES = ["Nur Aisyah", "Tan Ah Mei", "Lim Boon Huat", "Goh Kim Seng", "Ahmad Ismail", "Ong Wei Jie", "Siti Rahman", "Ah Seng", "Redhill Food Centre"];
+const ZH_MEAL = task(31, { what: "鱼丸面，Ah Seng，Redhill Food Centre" });
+const ZH_GOODS = { ...GOODS, what: "成人纸尿片（包） × 2" };
+const ZH_VISIT = { ...VISIT, what: "上门探访" };
+const ZH_LATE = { ...LATE, what: "鱼丸面，Ah Seng，Redhill Food Centre" };
+const ZH_DONE_OK = task(41, { status: "done", seen_well: true, volunteer_id: 340, volunteer_name: "Ahmad Ismail", what: "鱼丸面，Ah Seng，Redhill Food Centre" });
+const ZH_DONE_CONCERN = { ...ZH_DONE_OK, id: 42, seen_well: false, note: "Feverish, could not stand" };
+const ZH_FAILED = { ...FAILED, what: "鱼丸面，Ah Seng，Redhill Food Centre", note: "No one answered the door" };
+const ZH_CANCELLED = task(43, { status: "cancelled", what: "鱼丸面，Ah Seng，Redhill Food Centre" });
+
+test("tasks in Chinese has no English left: each kind and status, the summary, the assign form and its messages", async () => {
+  tasksApi(
+    () => [ZH_LATE, ZH_MEAL, ZH_VISIT, ZH_GOODS],
+    () => [ZH_FAILED, ZH_DONE_CONCERN, ZH_DONE_OK, ZH_CANCELLED],
+    { "POST /api/tasks/31/assign": reply(409, { error: "task_not_assignable", message: "这项任务已经结束" }) },
+  );
+  const { container } = renderAt("/staff/tasks", { lang: "zh" });
+  expect(await main().findByRole("heading", { level: 1, name: "任务" })).toBeInTheDocument();
+  const [late, meal, visit, goods] = await rowsOf("任务");
+  expect(main().getByText("4 项待办，2 项待安排，1 项逾时")).toBeInTheDocument();
+  expect(main().getByRole("tablist", { name: "查看哪些任务" })).toBeInTheDocument();
+  expect(meal).toHaveTextContent("送餐");
+  expect(within(meal).getByText("待安排")).toHaveClass("state-waiting");
+  expect(meal).toHaveTextContent("12:00 至 13:00");
+  expect(visit).toHaveTextContent("上门探访");
+  expect(visit).toHaveTextContent("跟进未报平安的长者");
+  expect(within(visit).getByText("已安排")).toBeInTheDocument();
+  expect(goods).toHaveTextContent("物资派送");
+  expect(goods).toHaveTextContent("12月1日 10:15 至12月3日 18:00");
+  expect(late).toHaveTextContent("逾时");
+  const headers = within(main().getByRole("table", { name: "任务" })).getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual(["任务", "长者和时间", "内容", "时间", "状态", "义工"]);
+  expectNoEnglish(container, ZH_NAMES);
+
+  // the assign form: its own message, then the server's
+  const select = within(meal).getByRole("combobox", { name: "为 Tan Ah Mei 选择义工" });
+  expect(within(select).getByRole("option", { name: "请选择" })).toBeInTheDocument();
+  await userEvent.click(within(meal).getByRole("button", { name: "安排" }));
+  expect(within(meal).getByRole("alert")).toHaveTextContent("请选择义工");
+  expectNoEnglish(container, ZH_NAMES);
+  await userEvent.selectOptions(select, "Ahmad Ismail");
+  await userEvent.click(within(meal).getByRole("button", { name: "安排" }));
+  expect(await within(meal).findByRole("alert")).toHaveTextContent("这项任务已经结束");
+  expectNoEnglish(container, ZH_NAMES);
+  await userEvent.click(within(visit).getByRole("button", { name: "更换" }));
+  expect(within(visit).getByRole("button", { name: "取消" })).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+
+  // the Today tab: failed, done with a concern, done, cancelled
+  await userEvent.click(main().getByRole("tab", { name: "今天" }));
+  const [failed, concern, done, cancelled] = await rowsOf("任务");
+  expect(main().getByText("今天 4 项任务，2 项已完成，1 项未完成")).toBeInTheDocument();
+  expect(within(failed).getByText("未完成")).toBeInTheDocument();
+  expect(failed).toHaveTextContent("No one answered the door");
+  expect(within(concern).getByText("有担忧")).toHaveClass("state-family");
+  expect(concern).toHaveTextContent("没见到长者，或长者身体不适：Feverish, could not stand");
+  expect(within(done).getByText("已完成")).toHaveClass("state-ok");
+  expect(within(cancelled).getByText("已取消")).toBeInTheDocument();
+  expectNoEnglish(container, [...ZH_NAMES, "No one answered the door", "Feverish, could not stand"]);
+});
+
+test("tasks in Chinese: the empty states, a held load and a failed load have no English left", async () => {
+  let release: (() => void) | null = null;
+  tasksApi(
+    () => [],
+    () => [],
+    {
+      "GET /api/tasks?scope=todo": async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return [];
+      },
+      "GET /api/tasks?scope=today": reply(500, { error: "boom", message: "服务器出错了" }),
+    },
+  );
+  const { container } = renderAt("/staff/tasks", { lang: "zh" });
+  expect(await main().findByText("正在加载任务…")).toBeInTheDocument();
+  expectNoEnglish(container, ["Nur Aisyah"]);
+  await act(async () => release?.());
+  expect(await main().findByText("暂时没有待办任务")).toBeInTheDocument();
+  expect(main().getByText("新的订餐、物资派送和探访任务会显示在这里")).toBeInTheDocument();
+  expectNoEnglish(container, ["Nur Aisyah"]);
+  await userEvent.click(main().getByRole("tab", { name: "今天" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载任务列表。服务器出错了");
+  expect(main().getByRole("button", { name: "再试一次" })).toBeInTheDocument();
+  expectNoEnglish(container, ["Nur Aisyah"]);
+});
+
+test("tasks in Chinese: an empty Today tab has no English left", async () => {
+  tasksApi(() => [], () => []);
+  const { container } = renderAt("/staff/tasks", { lang: "zh" });
+  await userEvent.click(await main().findByRole("tab", { name: "今天" }));
+  expect(await main().findByText("今天没有任务")).toBeInTheDocument();
+  expect(main().getByText("送达时段在今天的任务会显示在这里")).toBeInTheDocument();
+  expectNoEnglish(container, ["Nur Aisyah"]);
 });

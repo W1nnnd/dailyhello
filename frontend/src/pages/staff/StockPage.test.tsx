@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
+import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
 import { reply, requestsTo } from "../../test/mockApi";
 
@@ -358,4 +359,189 @@ test("opening the next action's form clears the last status line", async () => {
   const [milk] = await rowsOf("To receive");
   await userEvent.click(within(milk).getByRole("button", { name: "Receive" }));
   expect(main().queryByText(/Received 10/)).not.toBeInTheDocument();
+});
+
+// In Chinese. Category names come from the dictionary by their code (the fixtures' English `name`s are not shown);
+// a donor's or senior's name is data.
+const ZH_NAMES = ["Grace Chua", "Heng Brothers", "Tan Ah Mei", "Rajan Pillai", "Goh Kim Seng", "Wong Siew Lan", "Priya Nair", "Chen Mei Hua", "Ng Soo Hoon"];
+const TODAY_LOT = lot(156, { category: "rice", name: "Rice (5 kg bag)", expiry_date: "2026-12-06", near_expiry: true });
+const TOMORROW_LOT = lot(157, { category: "fan", name: "Fan", expiry_date: "2026-12-07", near_expiry: true });
+const DELIVERED = request(383, { status: "delivered", delivery: "deliver", category: "kettle", name: "Electric kettle", senior_name: "Chen Mei Hua" });
+const CANCELLED = request(384, { status: "cancelled", category: "wet_wipes", name: "Wet wipes (pack)", senior_name: "Ng Soo Hoon" });
+
+test("to receive in Chinese has no English left: the table, the receive form and its messages", async () => {
+  let fail = false;
+  stockApi({
+    "GET /api/pledges?status=pledged": [WIPES, MILK],
+    "POST /api/pledges/189/receive": () => (fail ? reply(500, { error: "boom", message: "服务器出错了" }) : { ...WIPES, status: "received" }),
+  });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  expect(await main().findByRole("heading", { level: 1, name: "库存" })).toBeInTheDocument();
+  expect(main().getByText("捐赠物资，从认捐到交到长者手中")).toBeInTheDocument();
+  expect(await tab(/^待接收 2$/)).toHaveAttribute("aria-selected", "true");
+  expect(await tab(/^库存中 3$/)).toBeInTheDocument();
+  expect(await tab(/^申请 3$/)).toBeInTheDocument();
+  const [wipes, milk] = await rowsOf("待接收");
+  expect(wipes).toHaveTextContent("Grace Chua");
+  expect(wipes).toHaveTextContent("湿纸巾（包）");
+  expect(wipes).toHaveTextContent("无到期日");
+  expect(wipes).toHaveTextContent("2026年11月30日");
+  expect(milk).toHaveTextContent("奶粉（罐）");
+  expect(milk).toHaveTextContent("2027年5月1日");
+  const headers = within(main().getByRole("table", { name: "待接收" })).getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual(["捐赠者", "物资", "数量", "到期日", "送交日期", "操作"]);
+  expectNoEnglish(container, ZH_NAMES);
+
+  await userEvent.click(within(wipes).getByRole("button", { name: "接收" }));
+  expect(main().getByRole("form", { name: "接收 Grace Chua 的湿纸巾（包）" })).toBeInTheDocument();
+  expect(main().getByText("请清点眼前的实物。认捐数量为 10")).toBeInTheDocument();
+  const count = main().getByLabelText("到货数量");
+  await userEvent.clear(count);
+  await userEvent.type(count, "abc");
+  await userEvent.click(main().getByRole("button", { name: "确认" }));
+  expect(count).toHaveAccessibleDescription("请输入 1 至 10 之间的数字");
+  expectNoEnglish(container, ZH_NAMES);
+  await userEvent.clear(count);
+  await userEvent.type(count, "9");
+  fail = true;
+  await userEvent.click(main().getByRole("button", { name: "确认" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("服务器出错了");
+  expectNoEnglish(container, ZH_NAMES);
+  fail = false;
+  await userEvent.click(main().getByRole("button", { name: "确认" }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("已将 9 × 湿纸巾（包）收入库存"));
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("in stock in Chinese has no English left: totals, lots, expiry words, the write-off form and its messages", async () => {
+  stockApi({
+    "GET /api/stock": { ...STOCK, lots: [...STOCK.lots, TODAY_LOT, TOMORROW_LOT] },
+    "POST /api/lots/155/write-off": reply(500, { error: "boom", message: "服务器出错了" }),
+  });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  await userEvent.click(await tab(/^库存中/));
+  const totals = await main().findByRole("list", { name: "各物资总量" });
+  const items = within(totals).getAllByRole("listitem");
+  expect(items[0]).toHaveTextContent("成人纸尿片（包）");
+  expect(items[1]).toHaveTextContent("12 件已过期");
+  const rows = await rowsOf("库存批次");
+  expect(rows[0]).toHaveTextContent("请先处理这些");
+  expect(rows[0]).toHaveTextContent("已过期的批次不能发放，请报废");
+  expect(within(rows[1]).getByText("已过期")).toBeInTheDocument();
+  expect(main().getByText("今天到期")).toBeInTheDocument();
+  expect(main().getByText("1 天后到期")).toBeInTheDocument();
+  expect(main().getByText("12 天后到期")).toBeInTheDocument();
+  expect(rows.some((r) => r.textContent?.includes("其他批次"))).toBe(true);
+  const headers = within(main().getByRole("table", { name: "库存批次" })).getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual(["物资", "库存", "到期", "接收日期", "操作"]);
+  expectNoEnglish(container, ZH_NAMES);
+
+  await userEvent.click(within(rows[1]).getByRole("button", { name: "报废" }));
+  expect(main().getByRole("form", { name: "报废罐头食品（罐）" })).toBeInTheDocument();
+  const qty = main().getByLabelText("数量");
+  await userEvent.clear(qty);
+  await userEvent.type(qty, "99");
+  await userEvent.click(main().getByRole("button", { name: "确认报废" }));
+  expect(qty).toHaveAccessibleDescription("请输入 1 至 12 之间的数字");
+  expect(main().getByLabelText("原因")).toHaveAccessibleDescription("请说明报废原因");
+  expectNoEnglish(container, ZH_NAMES);
+  await userEvent.clear(qty);
+  await userEvent.type(qty, "12");
+  await userEvent.type(main().getByLabelText("原因"), "Past its expiry date");
+  await userEvent.click(main().getByRole("button", { name: "确认报废" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("服务器出错了");
+  expectNoEnglish(container, [...ZH_NAMES, "Past its expiry date"]);
+});
+
+test("a write-off in Chinese says what was written off", async () => {
+  stockApi({ "POST /api/lots/155/write-off": { ...CANNED, qty_remaining: 0 } });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  await userEvent.click(await tab(/^库存中/));
+  const [, canned] = await rowsOf("库存批次");
+  await userEvent.click(within(canned).getByRole("button", { name: "报废" }));
+  await userEvent.type(main().getByLabelText("原因"), "Past its expiry date");
+  await userEvent.click(main().getByRole("button", { name: "确认报废" }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("已报废 12 × 罐头食品（罐）"));
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("requests in Chinese has no English left: every status, the delivery choices and the mark-collected messages", async () => {
+  let fail = true;
+  stockApi({
+    "GET /api/item-requests": [COLLECTED, QUEUED, READY, DELIVERING, DELIVERED, CANCELLED],
+    "POST /api/item-requests/381/collected": () => (fail ? reply(500, { error: "boom", message: "服务器出错了" }) : { ...READY, status: "collected" }),
+  });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  await userEvent.click(await tab(/^申请/));
+  const rows = await rowsOf("物资申请");
+  const byName = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
+  expect(byName("Tan Ah Mei")).toHaveTextContent("白米（5 公斤） × 1");
+  expect(byName("Tan Ah Mei")).toHaveTextContent("派送");
+  expect(byName("Tan Ah Mei")).toHaveTextContent("等待库存");
+  expect(byName("Rajan Pillai")).toHaveTextContent("到中心自取");
+  expect(byName("Rajan Pillai")).toHaveTextContent("可自取");
+  expect(byName("Goh Kim Seng")).toHaveTextContent("已留出待派送");
+  expect(byName("电热水壶")).toHaveTextContent("已送达");
+  expect(byName("湿纸巾")).toHaveTextContent("已取消");
+  expect(within(byName("Wong Siew Lan")).getByText("已自取")).toBeInTheDocument();
+  const headers = within(main().getByRole("table", { name: "物资申请" })).getAllByRole("columnheader").map((h) => h.textContent);
+  expect(headers).toEqual(["长者", "物资", "领取方式", "状态", "操作"]);
+  expectNoEnglish(container, ZH_NAMES);
+
+  await userEvent.click(main().getByRole("button", { name: "标记已自取：Rajan Pillai，食用油（2 升）" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("没能将 Rajan Pillai 的食用油（2 升）标记为已自取。服务器出错了");
+  expectNoEnglish(container, ZH_NAMES);
+  fail = false;
+  await userEvent.click(main().getByRole("button", { name: "标记已自取：Rajan Pillai，食用油（2 升）" }));
+  await waitFor(() => expect(doneLine()).toHaveTextContent("已标记 Rajan Pillai 已自取食用油（2 升）"));
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("stock in Chinese: a held load and the three empty tabs have no English left", async () => {
+  let release: (() => void) | null = null;
+  stockApi({
+    "GET /api/pledges?status=pledged": async () => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return [];
+    },
+    "GET /api/stock": { lots: [], totals: [] },
+    "GET /api/item-requests": [],
+  });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  expect(await main().findByText("正在加载认捐记录…")).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+  await act(async () => release?.());
+  expect(await main().findByText("没有待接收的物资")).toBeInTheDocument();
+  expect(main().getByText("捐赠者说明要送来什么后，认捐会显示在这里")).toBeInTheDocument();
+  await userEvent.click(await tab(/^库存中/));
+  expect(await main().findByText("库存为空")).toBeInTheDocument();
+  expect(main().getByText("接收的捐赠会按批次显示在这里，并注明到期日")).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+  await userEvent.click(await tab(/^申请/));
+  expect(await main().findByText("暂无申请")).toBeInTheDocument();
+  expect(main().getByText("长者在自己的页面申请物资，申请会显示在这里")).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("stock in Chinese: a tab that cannot load has no English left", async () => {
+  stockApi({ "GET /api/item-requests": reply(500, { error: "boom", message: "服务器出错了" }) });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  await userEvent.click(await tab(/^申请/));
+  expect(await main().findByRole("alert")).toHaveTextContent("没能加载申请记录。服务器出错了");
+  expect(main().getByRole("button", { name: "再试一次" })).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("a refresh that fails keeps the old list and says it may be out of date, in Chinese", async () => {
+  let calls = 0;
+  stockApi({
+    "GET /api/pledges?status=pledged": () => (++calls > 1 ? reply(500, { error: "boom", message: "服务器出错了" }) : [WIPES]),
+    "POST /api/pledges/189/receive": reply(200, { ...WIPES, status: "received" }),
+  });
+  const { container } = renderAt("/staff/stock", { lang: "zh" });
+  const [wipes] = await rowsOf("待接收");
+  await userEvent.click(within(wipes).getByRole("button", { name: "接收" }));
+  await userEvent.click(main().getByRole("button", { name: "确认" }));
+  expect(await main().findByText("没能刷新认捐记录。显示的内容可能已过时")).toBeInTheDocument();
+  expectNoEnglish(container, ZH_NAMES);
 });
