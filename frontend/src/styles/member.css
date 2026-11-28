@@ -26,7 +26,7 @@
 }
 .member-head .sub {
   margin-top: 0;
-  text-wrap: pretty; /* no word alone on the last line */
+  text-wrap: balance; /* no word alone on the last line: the lines come out even */
 }
 /* A status badge's icon is the badge's size, and the badge sits on its row's text baseline */
 .member-page .badge {

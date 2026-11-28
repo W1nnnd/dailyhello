@@ -395,7 +395,7 @@ test("the volunteer page in Chinese has no English left: a visit, a meal deliver
   expect(visit).toHaveTextContent("今天 12:10 前");
   expect(visit).toHaveTextContent("敲门前请留意");
   expect(meal).toHaveTextContent("送餐");
-  expect(meal).toHaveTextContent("取餐并送上");
+  expect(meal).toHaveTextContent("取餐并送去");
   expect(meal).toHaveTextContent("12:00 至 13:00");
   expect(goods).toHaveTextContent("物资派送");
   expect(goods).toHaveTextContent("需带上");

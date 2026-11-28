@@ -381,7 +381,7 @@ test("the donor page in Chinese has no English left: a pledge goes through, and 
     "已认捐",
     "状态",
     "已收到",
-    "已发出",
+    "已派发",
     "库存中",
     "已报废",
   ]);
@@ -393,7 +393,7 @@ test("the donor page in Chinese has no English left: a pledge goes through, and 
     ["白米（5 公斤）", "已收到"],
   ]);
   expect(rows[0]).toHaveTextContent("送交日期后 14 天内未送到");
-  expect(main().getByText("我们绝不会显示谁领取了您的物资")).toBeInTheDocument();
+  expect(main().getByText("我们不会显示谁领取了您的物资")).toBeInTheDocument();
   expectNoEnglish(container, NAMES);
 
   const f = await zhForm();

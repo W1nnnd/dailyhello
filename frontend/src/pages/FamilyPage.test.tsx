@@ -545,7 +545,7 @@ test("the family page in Chinese has no English left: nobody linked, and a load 
   familyApi({ "GET /api/family/seniors": [], "GET /api/me/messages": [] });
   const first = renderAt("/family", ZH);
   expect(await main().findByText("您的账户还没有关联任何长者")).toBeInTheDocument();
-  expect(main().getByText("长者同意后，中心会为您添加")).toBeInTheDocument();
+  expect(main().getByText("长者同意后，中心会为您添加这位长者")).toBeInTheDocument();
   expectNoEnglish(first.container, NAMES);
   first.unmount();
 
@@ -577,4 +577,15 @@ test("the family page in Chinese has no English left: away dates, empty, listed,
   const first = card.getByLabelText("外出第一天");
   await waitFor(() => expect(first).toHaveAccessibleDescription("请先回复今天未报平安的询问"));
   expectNoEnglish(container, NAMES);
+});
+
+test("the family page in Chinese says 尚未报平安 on the pending day and its legend entry, not the missed-check-in word", async () => {
+  familyApi({ "GET /api/family/seniors": [senior("NOT_YET")], "GET /api/me/messages": [] });
+  renderAt("/family", ZH);
+  const card = within(await main().findByRole("region", { name: "Lim Boon Huat" }));
+  const cells = within(card.getByRole("list", { name: "最近 14 天" })).getAllByRole("listitem");
+  expect(cells[13]).toHaveTextContent("尚未报平安");
+  expect(cells[13]).not.toHaveTextContent(/(?<!尚)未报平安/);
+  const legend = card.getByRole("list", { name: "各日的含义" });
+  expect(legend).toHaveTextContent("尚未报平安");
 });
