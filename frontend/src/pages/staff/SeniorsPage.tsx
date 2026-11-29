@@ -1,13 +1,17 @@
 // The register of seniors: the count in a sentence, a name filter that narrows the table as staff type, and one dense
 // table. Listing is not opening a record: this page never calls the detail endpoint, so it writes no audit entry.
+// With no senior yet, Enrol a senior moves from the header to where the list will be (the screen keeps one primary).
 import { ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { apiFetch } from "../../api/client";
 import type { SeniorListOut } from "../../api/types";
 import { IconPlus } from "../../components/icons";
+import { EmptyState } from "../../components/MemberPage";
+import { Door } from "../../components/pictures";
 import { useI18n } from "../../i18n";
-import { checkinWindow, dietWord, EmptyState, formatPhone, LoadFailed } from "./shared";
+import { checkinWindow, dietWord, formatPhone, LoadFailed } from "./shared";
+import StaffHead from "./StaffHead";
 
 /** Matches every word typed, in any order, at the start of a word of the name: "li" finds Lim, "bo hu" Boon Huat. */
 function matches(name: string, query: string): boolean {
@@ -45,6 +49,13 @@ export default function SeniorsPage() {
 
   const shown = seniors?.filter((s) => matches(s.name, query)) ?? [];
   const total = seniors?.length ?? 0;
+  const none = seniors !== null && seniors.length === 0;
+  const enrol = (
+    <Link to="/staff/seniors/new" className="btn btn-primary">
+      <IconPlus />
+      {t("staff.enrol.title")}
+    </Link>
+  );
 
   let body: ReactNode;
   if (loadError != null) {
@@ -56,21 +67,29 @@ export default function SeniorsPage() {
       </p>
     );
   } else if (seniors.length === 0) {
-    body = <EmptyState title={t("staff.seniors.none_title")} text={t("staff.seniors.none_text")} />;
+    body = (
+      <EmptyState picture={<Door className="empty-state-picture" />} title={t("staff.seniors.none_title")} action={enrol}>
+        {t("staff.seniors.none_text")}
+      </EmptyState>
+    );
   } else if (shown.length === 0) {
     body = (
-      <EmptyState title={t("staff.seniors.no_match", { query: query.trim() })}>
-        <button
-          type="button"
-          className="btn btn-secondary btn-small"
-          onClick={() => {
-            setQuery("");
-            filterRef.current?.focus();
-          }}
-        >
-          {t("staff.seniors.clear_filter")}
-        </button>
-      </EmptyState>
+      <EmptyState
+        picture={<Door className="empty-state-picture" />}
+        title={t("staff.seniors.no_match", { query: query.trim() })}
+        action={
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setQuery("");
+              filterRef.current?.focus();
+            }}
+          >
+            {t("staff.seniors.clear_filter")}
+          </button>
+        }
+      />
     );
   } else {
     body = (
@@ -146,18 +165,12 @@ export default function SeniorsPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-head records-head">
-        <div className="staff-answer">
-          <h1>{t("shell.nav.seniors")}</h1>
-          <p className="staff-answer-rest">
-            {seniors ? tn("staff.seniors.count", total) : ""}
-          </p>
-        </div>
-        <Link to="/staff/seniors/new" className="btn btn-primary">
-          <IconPlus />
-          {t("staff.enrol.title")}
-        </Link>
-      </header>
+      <StaffHead
+        title={t("shell.nav.seniors")}
+        line={seniors ? tn("staff.seniors.count", total) : undefined}
+        aside={!none && enrol}
+        asideIsAction
+      />
       {seniors && seniors.length > 0 && (
         <div className="filter-row">
           <div className="field filter-field">

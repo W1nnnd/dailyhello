@@ -1,0 +1,374 @@
+/* A senior's record (pages/staff/SeniorPage, RecordHead and its cards), on the age-friendly standard scale: the object
+   header with today's check-in, then the cards in rows of two on one grid. Loaded after staff-records.css, whose form
+   pieces (fields, choice groups, the form buttons) its cards use. */
+
+/* ---------- a senior's record ----------
+   The object header (the taste skill's dealt `detail` pattern): the senior as one card. The name is the page's h1 at
+   the staff heading size; under it the meta (the phone, a link that calls; the address; the check-in time), one to a
+   line, and the note that opening is logged. At its right, behind a hairline, today's check-in: the record's main
+   action under today's state. 1100 = 1 + 24 + 546 + 24 + 480 + 24 + 1 (the card's edge and padding, the senior, the
+   gap, Today's column of 1 + 24 + 455, the padding and the edge). Under 52rem of page (a tablet, a phone) Today
+   stands under the senior, behind a hairline. */
+.record-page {
+  container: record / inline-size;
+}
+.record-head {
+  display: grid;
+  gap: var(--space-xl); /* both columns run the card's height, so the hairline between them does too */
+}
+.record-who {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.record-meta {
+  display: flex;
+  flex-direction: column; /* one fact a line: the phone, the address, the check-in time */
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-charcoal);
+  line-height: 1.5;
+}
+.record-meta li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.staff-page .record-meta .icon {
+  margin-top: 0.25em; /* on the first line's centre: (1.5em - 1em) / 2 */
+  color: var(--color-slate);
+}
+.record-meta a {
+  color: var(--color-link-blue-pressed); /* 6.8:1 on white */
+  font-weight: 500;
+  text-decoration: none;
+}
+.record-meta a:hover {
+  text-decoration: underline;
+}
+.record-meta-label {
+  color: var(--color-slate);
+}
+.record-address {
+  text-wrap: balance; /* wrapped, it breaks at a space, not after the hyphen of its unit number ("#02- / 75") */
+}
+.record-audit {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+.record-today {
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+  min-width: 0;
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--color-hairline-soft);
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+}
+.record-today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-height: calc(var(--text-h1) * var(--lh-h1)); /* as tall as the name's line: "Today" stands on its centre line */
+}
+/* Chinese: the line breaks between words (Words) and after its comma, never inside 长者, with even lines */
+:lang(zh-Hans) .record-today-text {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.record-today .choice-group,
+.record-today .segment {
+  font-size: var(--font-size-body-md); /* form text stays at reading size */
+}
+@container record (min-width: 52rem) {
+  .record-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  }
+  .record-today {
+    padding-top: 0;
+    padding-left: var(--space-xl);
+    border-top: 0;
+    border-left: 1px solid var(--color-hairline-soft);
+  }
+}
+/* The cards: rows of two on one grid, every card the grid's own child, so the two cards of a row share its top and
+   bottom lines and the columns share theirs down the page: 1100 = 538 + 24 + 538. The history spans both. A card
+   shorter than its row-mate keeps its content at the top; its one action (Add a family contact, Reset PIN) stands at
+   its foot. While a card is being edited, it and its row-mate keep their own heights, so the mate is not stretched to
+   the form's (a row is an odd card and the even one after it; the history, last, spans its own row). */
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xl);
+}
+.record-grid > .is-editing,
+.record-grid > :nth-child(odd).is-editing + .record-card,
+.record-grid > :nth-child(odd):has(+ .is-editing) {
+  align-self: start;
+}
+.record-wide {
+  grid-column: 1 / -1;
+}
+.record-card {
+  container: card / inline-size; /* its facts stack when the card itself is narrow */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  font-size: var(--font-size-body-sm);
+  line-height: 1.5;
+}
+.record-card > * {
+  min-width: 0;
+}
+/* An empty list in a card: the grey step at the 16 / 20 of the away box it replaced, so a card with one (no away date,
+   no family contact) stays the height of its row-mate */
+.record-card .empty-state {
+  padding: var(--space-md) var(--space-lg);
+}
+.record-card > .form-buttons:last-child {
+  margin-top: auto; /* the card's one action at its foot when the row is taller than the card */
+}
+.record-card.is-editing {
+  border-color: var(--color-hairline-strong);
+  box-shadow: var(--shadow-1); /* taste-skill-ignore: the one card being edited lifts a step */
+}
+.record-card .field,
+.record-card .choice-group,
+.record-card .answer,
+.record-card .segment {
+  font-size: var(--font-size-body-md); /* form text stays at reading size */
+}
+.record-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+/* The ghost button's 44px box overhangs the title line so the card keeps equal padding on all four sides, and its
+   label, not its hover box, ends on the card's inner edge. */
+.edit-button {
+  margin-block: calc((var(--text-h2) * var(--lh-h2) - var(--button-compact-height)) / 2);
+  margin-right: calc(-1 * var(--space-sm));
+}
+.card-form {
+  display: grid;
+  gap: var(--space-lg);
+}
+.card-text {
+  color: var(--color-slate);
+  text-wrap: pretty;
+}
+.facts {
+  display: grid;
+  gap: var(--space-sm);
+}
+.fact {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.fact dt {
+  color: var(--color-slate);
+}
+/* A value and its note on one line where they fit ("26420, 29780  SVY21, from OneMap"), the note under it where not */
+.fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xxs) var(--space-sm);
+  min-width: 0;
+}
+/* A narrow card (a phone, or a large text size): the label sits above its value, which gets the full width */
+@container card (max-width: 22rem) {
+  .fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+.fact-note {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+}
+.notes {
+  display: grid;
+  gap: var(--space-md);
+}
+.note {
+  display: grid;
+  gap: var(--space-xs);
+}
+.note + .note {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-hairline-soft);
+}
+/* A card of 24rem or more inside (half the record's grid at 1440 and 1280, also with the text at 125%; a tablet's full
+   width): the two notes side by side, a hairline between */
+@container card (min-width: 24rem) {
+  .notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-xl);
+  }
+  .note + .note {
+    padding-top: 0;
+    padding-left: var(--space-xl);
+    border-top: 0;
+    border-left: 1px solid var(--color-hairline-soft);
+  }
+}
+.note-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
+}
+.note-head h3 {
+  margin: 0;
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.note-text {
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+/* Today, in the record's header: its line, the moods across the column, Record check-in under them */
+.record-today .card-form {
+  gap: var(--space-md);
+}
+.moods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.today-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--state-ok-ink);
+  font-weight: 600;
+}
+.today-done-icon {
+  display: inline-flex;
+}
+.contacts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contacts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--space-md);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-hairline-soft);
+}
+.contacts li:first-child {
+  padding-top: 0;
+}
+.contact-name {
+  font-weight: 500;
+}
+.contact-place {
+  color: var(--color-slate);
+}
+/* The check-in history: one line a day, newest first. The date, the day's state as the board's chip, the time (with
+   who recorded it when it was not the senior) and the mood in words. Read only, so no row has a control; every row
+   is the standard 60px, with a rule between two rows.
+   A wide card (the record's full width) lays the four out as columns, so times and moods read down the list. A
+   narrow one (a phone, a large text size) gives a day two lines: the date and the chip, then the time and the mood. */
+.checkin-days {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkin-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-xxs) var(--space-sm);
+  min-height: var(--row-min-height);
+  padding: var(--space-sm) 0;
+}
+.checkin-day + .checkin-day {
+  border-top: 1px solid var(--color-hairline-soft);
+}
+.checkin-date {
+  flex: 0 0 6.5rem; /* the longest date, "Wed 25 Nov", so every chip starts on one x */
+}
+.checkin-detail {
+  display: flex;
+  flex: 1 0 100%; /* the day's second line */
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  min-width: 0;
+}
+.checkin-mood {
+  color: var(--color-slate);
+}
+.checkin-mood.mood-low {
+  color: var(--color-ink); /* "Did not feel well" stands out by its words and its weight, never by colour alone */
+  font-weight: 600;
+}
+@container card (min-width: 44rem) {
+  .checkin-day {
+    display: grid;
+    grid-template-columns: 7.5rem 10.5rem 13rem minmax(0, 1fr); /* date, chip ("Window not open"), time and who, mood */
+    column-gap: var(--space-md);
+    justify-items: start;
+  }
+  .checkin-detail {
+    display: contents; /* its two parts are the row's third and fourth columns */
+  }
+  .checkin-when {
+    grid-column: 3;
+  }
+  .checkin-mood {
+    grid-column: 4;
+  }
+}
+.add-contact .segmented {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); /* "New family member" on one line */
+}
+.pin-input {
+  max-width: 12rem;
+  letter-spacing: 0.1em;
+}
+.pin-show {
+  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.confirm-text {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--state-family-bg);
+  color: var(--state-family-ink);
+  font-weight: 600;
+}
+
+/* ---------- tablet and phone ---------- */
+@media (max-width: 1024px) {
+  .record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .moods {
+    grid-template-columns: minmax(0, 1fr); /* "Not good" stays one line: three full-width rows */
+  }
+}

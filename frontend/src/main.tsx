@@ -17,6 +17,7 @@ import "./styles/member.css";
 import "./styles/donor.css";
 import "./styles/staff.css";
 import "./styles/staff-records.css";
+import "./styles/senior-record.css"; // after the form pieces it uses
 import "./styles/callback.css";
 
 // Development only (dropped from production builds): `?devtoken=<token>` signs this tab in, so the design

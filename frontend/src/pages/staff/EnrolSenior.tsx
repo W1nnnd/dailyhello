@@ -9,6 +9,7 @@ import type { CreateSeniorIn, SeniorOut, UpdateSeniorIn } from "../../api/types"
 import { IconBack } from "../../components/icons";
 import { useI18n } from "../../i18n";
 import { Field, FieldErrors, FormButtons, placeErrors } from "./forms";
+import StaffHead from "./StaffHead";
 import {
   AddressFields,
   coordinate,
@@ -107,12 +108,7 @@ export default function EnrolSenior() {
         <IconBack />
         {t("staff.enrol.back")}
       </Link>
-      <header className="staff-head">
-        <div className="staff-answer">
-          <h1>{t("staff.enrol.title")}</h1>
-          <p className="staff-answer-rest">{t("staff.enrol.sub")}</p>
-        </div>
-      </header>
+      <StaffHead title={t("staff.enrol.title")} line={t("staff.enrol.sub")} />
       <form ref={formRef} className="record-form" aria-label={t("staff.enrol.title")} onSubmit={submit} noValidate>
         <Group title={t("staff.enrol.who")} text={t("staff.enrol.who_text")}>
           <Field label={t("staff.field.name")} error={errors.name}>

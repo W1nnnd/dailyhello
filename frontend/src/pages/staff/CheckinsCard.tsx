@@ -1,12 +1,15 @@
-// The record's "Check-ins" card: the senior's last 14 days, newest first, one line a day. Read only. The date, the
-// day's state as the board's chip, the time (and who recorded it when it was not the senior), and the mood in words:
-// mood is for staff. It has its own route, so it refreshes freely (after a check-in, when the demo clock moves)
-// without the record being asked for again: each request for the record is logged as a view.
+// The record's "Check-ins" card: the senior's last 14 days, newest first, one line a day, across the record's grid.
+// Read only. The date, the day's state as the board's chip, the time (and who recorded it when it was not the
+// senior), and the mood in words: mood is for staff. It has its own route, so it refreshes freely (after a check-in,
+// when the demo clock moves) without the record being asked for again: each request for the record is logged as a
+// view. No day yet: the card says what will appear, beside the door.
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { CheckinDayOut, Mood } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
+import { EmptyState } from "../../components/MemberPage";
+import { Door } from "../../components/pictures";
 import { Key, Translate, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";
 import { Card } from "./RecordCard";
@@ -70,10 +73,9 @@ export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: numbe
     );
   } else if (days.length === 0) {
     body = (
-      <div className="away-empty">
-        <p className="away-empty-title">{t("family.state.none")}</p>
-        <p className="card-text">{t("staff.checkins.empty_text")}</p>
-      </div>
+      <EmptyState picture={<Door className="empty-state-picture" />} title={t("family.state.none")}>
+        {t("staff.checkins.empty_text")}
+      </EmptyState>
     );
   } else {
     body = (
@@ -103,5 +105,9 @@ export default function CheckinsCard({ seniorId, refreshKey }: { seniorId: numbe
     );
   }
 
-  return <Card title={t("staff.checkins.title")}>{body}</Card>;
+  return (
+    <Card title={t("staff.checkins.title")} className="record-wide">
+      {body}
+    </Card>
+  );
 }

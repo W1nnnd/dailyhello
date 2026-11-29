@@ -6,10 +6,13 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { AuditOut, Outcome } from "../../api/types";
 import Keep from "../../components/Keep";
+import { EmptyState } from "../../components/MemberPage";
+import { Door } from "../../components/pictures";
 import { currentLang, Key, Lang, Translate, useI18n } from "../../i18n";
 import { awayDays, dayParts, formatSgtTime, sgtDate } from "../../utils/time";
 import { reasonLabel } from "../awayDates";
-import { EmptyState, LoadFailed, outcomeWords, screenT } from "./shared";
+import { LoadFailed, outcomeWords, screenT } from "./shared";
+import StaffHead from "./StaffHead";
 
 const PAGE = 50;
 const MOST = 200; // the server's largest page
@@ -241,7 +244,11 @@ export default function AuditPage() {
       </p>
     );
   } else if (entries.length === 0) {
-    body = <EmptyState title={t("staff.audit.empty")} text={t("staff.audit.empty_text")} />;
+    body = (
+      <EmptyState picture={<Door className="empty-state-picture" />} title={t("staff.audit.empty")}>
+        {t("staff.audit.empty_text")}
+      </EmptyState>
+    );
   } else {
     body = (
       <div className="staff-stack">
@@ -300,12 +307,7 @@ export default function AuditPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-head">
-        <div className="staff-answer">
-          <h1>{t("shell.nav.activity")}</h1>
-          <p className="staff-answer-rest">{t("staff.audit.sub")}</p>
-        </div>
-      </header>
+      <StaffHead title={t("shell.nav.activity")} line={t("staff.audit.sub")} />
       <div className="records-panel">{body}</div>
     </div>
   );

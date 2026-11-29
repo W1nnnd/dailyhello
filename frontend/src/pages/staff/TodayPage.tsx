@@ -20,6 +20,7 @@ import { categoryName, Key, Lang, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate } from "../../utils/time";
 import CallBackForm from "./CallBackForm";
 import { Badge, CHECKIN_LOOK, timeOn } from "./shared";
+import StaffHead from "./StaffHead";
 
 /** The two marks a sentence is put together with in code: the line under the headline joins its parts, and a goods
  *  line ends its item with a pause before the status. */
@@ -722,18 +723,13 @@ export default function TodayPage() {
 
   return (
     <div className="staff-page today-page">
-      <header className="staff-head">
-        <div className="staff-answer">
-          <h1 ref={headingRef} tabIndex={-1}>
-            {said ? said.lead : t("shell.nav.today")}
-          </h1>
-          {/* Always there, so the strip and the board never jump when the line has nothing to say */}
-          <p className="staff-answer-rest" aria-hidden={said?.rest ? undefined : true}>
-            {said?.rest ?? ""}
-          </p>
-        </div>
-        {stamp && <p className="staff-stamp">{stamp}</p>}
-      </header>
+      {/* The line is always there, so the cards and the board never jump when it has nothing to say */}
+      <StaffHead
+        title={said ? said.lead : t("shell.nav.today")}
+        line={said?.rest}
+        aside={stamp && <p className="staff-stamp">{stamp}</p>}
+        headingRef={headingRef}
+      />
       {board && (
         // Today in numbers: the five groups, then the counts that are not a group of their own
         <ul className="count-numbers" aria-label={t("staff.today.numbers")}>

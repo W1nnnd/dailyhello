@@ -104,6 +104,10 @@ h2 {
   padding: var(--space-xxl);
 }
 
+.nobreak {
+  white-space: nowrap; /* a name, a unit or a date kept on one line: senior, member and staff pages all use it */
+}
+
 .side-note {
   text-wrap: pretty; /* no character or word alone on the last line */
   color: var(--text-secondary);

@@ -1,9 +1,12 @@
 // The record's "Away dates" card: the periods that have not ended, "Add" in its header. Adding, removing and ending
 // a period count as this card's edit mode, so another card's Edit closes them. Saving uses the absences routes only:
-// the record itself is never asked for again (each request for it is logged as a view).
+// the record itself is never asked for again (each request for it is logged as a view). With no period, the card says
+// so beside the suitcase, the away service's picture; Add, in its header, fills it.
 import { useState } from "react";
 
 import { AwayForm, AwayList, useAbsences } from "../../components/AwayDates";
+import { EmptyState } from "../../components/MemberPage";
+import { Suitcase } from "../../components/pictures";
 import { useI18n } from "../../i18n";
 import { todayOn } from "../awayDates";
 import { useCentreClock } from "../senior/shared";
@@ -48,14 +51,20 @@ export default function AwayCard({
     const today = todayOn(clock);
     body = (
       <>
-        <AwayList
-          seniorId={seniorId}
-          absences={absences}
-          today={today}
-          asking={shown?.kind === "ask" ? shown.id : null}
-          onAsk={(id) => start(id === null ? null : { kind: "ask", id })}
-          onChanged={load}
-        />
+        {absences.length === 0 ? (
+          <EmptyState picture={<Suitcase className="empty-state-picture" />} title={t("common.away.empty")}>
+            {t("common.away.empty_text")}
+          </EmptyState>
+        ) : (
+          <AwayList
+            seniorId={seniorId}
+            absences={absences}
+            today={today}
+            asking={shown?.kind === "ask" ? shown.id : null}
+            onAsk={(id) => start(id === null ? null : { kind: "ask", id })}
+            onChanged={load}
+          />
+        )}
         {shown?.kind === "add" && (
           <AwayForm
             seniorId={seniorId}

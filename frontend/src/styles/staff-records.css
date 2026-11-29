@@ -1,4 +1,5 @@
-/* Staff record pages: the seniors register, enrolment, a senior's record, stock, the outbox and the activity log.
+/* Staff record pages: the seniors register, enrolment, stock, the outbox and the activity log (a senior's record has
+   its own file, senior-record.css).
    The age-friendly standard scale (design-system.md): tables at 16px, form text at 18px, labels and captions at 15px,
    nothing under 14px; 48px inputs and buttons, 44px buttons inside rows, rows of 60px or more; sizes in rem so the
    browser's text size scales it all. 8px control corners, 12px cards, 6px chips; pills only for the tab row.
@@ -10,9 +11,6 @@
 .records-panel {
   min-width: 0;
   container: records / inline-size;
-}
-.records-head {
-  align-items: center; /* the one primary button sits on the title block's centre line */
 }
 .back-link {
   display: inline-flex;
@@ -266,256 +264,14 @@ textarea[aria-invalid="true"] {
   gap: var(--space-xs);
 }
 
-/* ---------- a senior's record ---------- */
-.record-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-md);
-}
-.record-audit {
-  color: var(--color-slate);
-  font-size: var(--font-size-caption);
-  line-height: 1.4;
-}
-/* Two equal columns of cards: 1100 = 538 + 24 + 538 */
-.record-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-xl);
-  align-items: start;
-}
-.record-col {
-  display: grid;
-  gap: var(--space-xl);
-  min-width: 0;
-}
-.record-card {
-  container: card / inline-size; /* its facts stack when the card itself is narrow */
-  display: grid;
-  align-content: start;
-  gap: var(--space-md);
-  font-size: var(--font-size-body-sm);
-  line-height: 1.5;
-}
-.record-card.is-editing {
-  border-color: var(--color-hairline-strong);
-  box-shadow: var(--shadow-1); /* taste-skill-ignore: the one card being edited lifts a step */
-}
-.record-card .field,
-.record-card .choice-group,
-.record-card .answer,
-.record-card .segment {
-  font-size: var(--font-size-body-md); /* form text stays at reading size */
-}
-.record-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-/* The ghost button's 44px box overhangs the title line so the card keeps equal padding on all four sides, and its
-   label, not its hover box, ends on the card's inner edge. */
-.edit-button {
-  margin-block: calc((var(--text-h2) * var(--lh-h2) - var(--button-compact-height)) / 2);
-  margin-right: calc(-1 * var(--space-sm));
-}
-.card-form {
-  display: grid;
-  gap: var(--space-lg);
-}
-.card-text {
-  color: var(--color-slate);
-  text-wrap: pretty;
-}
-.facts {
-  display: grid;
-  gap: var(--space-sm);
-}
-.fact {
-  display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
-  gap: var(--space-sm);
-}
-.fact dt {
-  color: var(--color-slate);
-}
-.fact dd {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-xxs);
-  min-width: 0;
-}
-/* A narrow card (a phone, or a large text size): the label sits above its value, which gets the full width */
-@container card (max-width: 22rem) {
-  .fact {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-}
-.fact-note {
-  color: var(--color-slate);
-  font-size: var(--font-size-caption);
-  line-height: 1.4;
-}
-.notes {
-  display: grid;
-  gap: var(--space-md);
-}
-.note {
-  display: grid;
-  gap: var(--space-xs);
-}
-.note + .note {
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--color-hairline-soft);
-}
-.note-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-xxs);
-}
-.note-head h3 {
-  margin: 0;
-  font-size: var(--font-size-body-sm);
-  font-weight: 600;
-  line-height: 1.5;
-}
-.note-text {
-  white-space: pre-line;
-  text-wrap: pretty;
-}
-/* Today: the most frequent job on this page, across the full width above the cards */
-.today-card .card-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-lg) var(--space-xl);
-}
-.today-card .card-form > .card-text,
-.today-card .card-form > .alert {
-  flex-basis: 100%;
-}
-.moods {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 9.5rem));
-  gap: var(--space-xs);
-}
-.today-done {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  color: var(--state-ok-ink);
-  font-weight: 600;
-}
-.today-done-icon {
-  display: inline-flex;
-}
-.contacts {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.contacts li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-xxs) var(--space-md);
-  padding: var(--space-sm) 0;
-  border-bottom: 1px solid var(--color-hairline-soft);
-}
-.contacts li:first-child {
-  padding-top: 0;
-}
-.contact-name {
-  font-weight: 500;
-}
-.contact-place {
-  color: var(--color-slate);
-}
-/* The check-in history: one line a day, newest first. The date, the day's state as the board's chip, the time (with
-   who recorded it when it was not the senior) and the mood in words. Read only, so no row has a control; every row
-   is the standard 60px, with a rule between two rows.
-   A wide card (the record's full width) lays the four out as columns, so times and moods read down the list. A
-   narrow one (a phone, a large text size) gives a day two lines: the date and the chip, then the time and the mood. */
-.checkin-days {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.checkin-day {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-content: center;
-  gap: var(--space-xxs) var(--space-sm);
-  min-height: var(--row-min-height);
-  padding: var(--space-sm) 0;
-}
-.checkin-day + .checkin-day {
-  border-top: 1px solid var(--color-hairline-soft);
-}
-.checkin-date {
-  flex: 0 0 6.5rem; /* the longest date, "Wed 25 Nov", so every chip starts on one x */
-}
-.checkin-detail {
-  display: flex;
-  flex: 1 0 100%; /* the day's second line */
-  flex-wrap: wrap;
-  gap: 0 var(--space-md);
-  min-width: 0;
-}
-.checkin-mood {
-  color: var(--color-slate);
-}
-.checkin-mood.mood-low {
-  color: var(--color-ink); /* "Did not feel well" stands out by its words and its weight, never by colour alone */
-  font-weight: 600;
-}
-@container card (min-width: 44rem) {
-  .checkin-day {
-    display: grid;
-    grid-template-columns: 7.5rem 10.5rem 13rem minmax(0, 1fr); /* date, chip ("Window not open"), time and who, mood */
-    column-gap: var(--space-md);
-    justify-items: start;
-  }
-  .checkin-detail {
-    display: contents; /* its two parts are the row's third and fourth columns */
-  }
-  .checkin-when {
-    grid-column: 3;
-  }
-  .checkin-mood {
-    grid-column: 4;
-  }
-}
-.add-contact .segmented {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); /* "New family member" on one line */
-}
-.pin-input {
-  max-width: 12rem;
-  letter-spacing: 0.1em;
-}
-.pin-show {
-  color: var(--color-ink);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
-.confirm-text {
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--state-family-bg);
-  color: var(--state-family-ink);
-  font-weight: 600;
-}
-
 /* ---------- stock ---------- */
 .stock-stack {
-  gap: var(--space-xl);
+  gap: var(--space-xl); /* 24 between the sections, as between the board's blocks */
+}
+.stock-section {
+  display: grid;
+  gap: var(--space-sm); /* 12 from a section's h2 to its block, as from the board's list heading to its rows */
+  min-width: 0;
 }
 /* Totals: one container split by hairlines, label over value, four across */
 .totals {
@@ -673,9 +429,6 @@ textarea[aria-invalid="true"] {
 .activity tbody .col-about {
   color: var(--color-charcoal);
   text-wrap: pretty;
-}
-.nobreak {
-  white-space: nowrap; /* a person's name, or "for" and the name after it, stays on one line */
 }
 .system {
   color: var(--color-slate);
@@ -1014,9 +767,6 @@ textarea[aria-invalid="true"] {
 
 /* ---------- tablet and phone ---------- */
 @media (max-width: 1024px) {
-  .record-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .form-section {
     grid-template-columns: minmax(0, 1fr);
     padding: var(--space-xl) 0;
@@ -1035,13 +785,6 @@ textarea[aria-invalid="true"] {
   .choices {
     grid-template-columns: minmax(0, 1fr);
   }
-  .today-card .choice-group,
-  .today-card .form-buttons {
-    flex-basis: 100%;
-  }
-  .moods {
-    grid-template-columns: minmax(0, 1fr); /* "Not good" stays one line: three full-width rows */
-  }
   .total {
     padding: var(--space-sm) var(--space-md);
   }
@@ -1056,9 +799,6 @@ textarea[aria-invalid="true"] {
   }
   .stock-tabs .tab {
     padding: 0 var(--space-sm); /* the three tabs fit one row at 390 */
-  }
-  .records-head .btn {
-    width: 100%;
   }
 }
 

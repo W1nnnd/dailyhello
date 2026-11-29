@@ -6,10 +6,13 @@ import { apiFetch, postJson } from "../../api/client";
 import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconClock } from "../../components/icons";
+import { EmptyState } from "../../components/MemberPage";
+import { Door } from "../../components/pictures";
 import { TASK_KIND } from "../../components/taskKinds";
 import { Key, Lang, Translate, useI18n } from "../../i18n";
 import { sgtDate } from "../../utils/time";
-import { Badge, EmptyState, formatWindow, LoadFailed, Look, TASK_LOOK } from "./shared";
+import { Badge, formatWindow, LoadFailed, Look, TASK_LOOK } from "./shared";
+import StaffHead from "./StaffHead";
 
 const DONE_WITH_CONCERN: Look = { key: "staff.tasks.concern", tint: "state-family", icon: IconAlert };
 
@@ -106,7 +109,12 @@ export default function TasksPage() {
     );
   } else if (tasks.length === 0) {
     const [title, text] = EMPTY[scope];
-    body = <EmptyState title={t(title)} text={t(text)} />;
+    // No action fills it: tasks come from meal orders, goods requests and follow-up visits
+    body = (
+      <EmptyState picture={<Door className="empty-state-picture" />} title={t(title)}>
+        {t(text)}
+      </EmptyState>
+    );
   } else {
     body = (
       <table className="table staff-table tasks" aria-label={t("shell.nav.tasks")}>
@@ -143,10 +151,10 @@ export default function TasksPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-head">
-        <h1>{t("shell.nav.tasks")}</h1>
-        {tasks && tasks.length > 0 && <p className="staff-stamp">{summary(scope, tasks, t, lang, tn)}</p>}
-      </header>
+      <StaffHead
+        title={t("shell.nav.tasks")}
+        line={tasks ? summary(scope, tasks, t, lang, tn) : undefined /* an empty list says its zeros: "0 to do, 0 to assign" */}
+      />
       <div className="tab-row" role="tablist" aria-label={t("staff.tasks.tabs")}>
         {TABS.map(([value, label]) => (
           <button

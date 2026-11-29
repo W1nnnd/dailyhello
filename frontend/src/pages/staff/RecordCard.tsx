@@ -21,9 +21,11 @@ export function Card({
 }) {
   const { t } = useI18n();
   const id = useId();
-  const classes = ["card record-card", editing ? "is-editing" : "", className ?? ""].filter(Boolean).join(" "); // i18n-ignore: class names
   return (
-    <section className={classes} aria-labelledby={id}>
+    <section
+      className={["card record-card", editing ? "is-editing" : "", className ?? ""].filter(Boolean).join(" ")}
+      aria-labelledby={id}
+    >
       <div className="record-card-head">
         <h2 id={id}>{title}</h2>
         {onEdit && !editing && (

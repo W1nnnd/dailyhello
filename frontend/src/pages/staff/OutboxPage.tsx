@@ -4,8 +4,11 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { OutboxOut } from "../../api/types";
+import { EmptyState } from "../../components/MemberPage";
+import { Telephone } from "../../components/pictures";
 import { useI18n } from "../../i18n";
-import { EmptyState, LoadFailed } from "./shared";
+import { LoadFailed } from "./shared";
+import StaffHead from "./StaffHead";
 
 export default function OutboxPage() {
   const { t, tn, fmt } = useI18n();
@@ -38,7 +41,11 @@ export default function OutboxPage() {
       </p>
     );
   } else if (messages.length === 0) {
-    body = <EmptyState title={t("staff.outbox.empty")} text={t("staff.outbox.empty_text")} />;
+    body = (
+      <EmptyState picture={<Telephone className="empty-state-picture" />} title={t("staff.outbox.empty")}>
+        {t("staff.outbox.empty_text")}
+      </EmptyState>
+    );
   } else {
     body = (
       <table className="table staff-table outbox" aria-label={t("staff.outbox.table")}>
@@ -74,15 +81,11 @@ export default function OutboxPage() {
 
   return (
     <div className="staff-page">
-      <header className="staff-head">
-        <div className="staff-answer">
-          <h1>{t("shell.nav.outbox")}</h1>
-          <p className="staff-answer-rest">{t("staff.outbox.sub")}</p>
-        </div>
-        {messages && messages.length > 0 && (
-          <p className="staff-stamp">{tn("staff.outbox.count", messages.length)}</p>
-        )}
-      </header>
+      <StaffHead
+        title={t("shell.nav.outbox")}
+        line={t("staff.outbox.sub")}
+        aside={messages && messages.length > 0 && <p className="staff-stamp">{tn("staff.outbox.count", messages.length)}</p>}
+      />
       <div className="records-panel">{body}</div>
     </div>
   );

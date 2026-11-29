@@ -9,7 +9,6 @@ import {
   IconCheck,
   IconClock,
   IconClose,
-  IconInbox,
   IconPerson,
   IconPhone,
   IconSettled,
@@ -153,20 +152,6 @@ export function LoadFailed({ what, error, onRetry }: { what: string; error: unkn
       <button type="button" className="btn btn-secondary staff-retry" onClick={onRetry}>
         {t("common.try_again")}
       </button>
-    </div>
-  );
-}
-
-/** An empty list keeps a frame: an icon, one line saying what is empty, one saying what will appear. */
-export function EmptyState({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
-  return (
-    <div className="staff-empty">
-      <span className="staff-empty-icon">
-        <IconInbox />
-      </span>
-      <p className="staff-empty-title">{title}</p>
-      {text && <p className="staff-empty-text">{text}</p>}
-      {children}
     </div>
   );
 }

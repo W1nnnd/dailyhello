@@ -28,7 +28,9 @@
   color: var(--color-slate);
 }
 
-/* ---------- the title row ---------- */
+/* ---------- the title row: every staff page's header (StaffHead) ----------
+   The h1 and the line under it; at the right the page's stamp, on the title's line, or its main action, on the title
+   block's centre line (and the screen's full width on a phone). */
 .staff-head {
   display: flex;
   flex-wrap: wrap;
@@ -58,6 +60,9 @@
 :lang(zh-Hans) .staff-answer-rest {
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+.staff-head-action {
+  align-items: center;
 }
 .staff-stamp {
   color: var(--color-slate);
@@ -866,35 +871,6 @@
   }
 }
 
-/* ---------- designed empty state: keeps the table's frame ---------- */
-.staff-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xxxl) var(--space-xl);
-  border: 1px dashed var(--color-hairline-strong);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
-.staff-empty-icon {
-  display: flex;
-  margin-bottom: var(--space-xxs);
-  color: var(--color-slate);
-}
-.staff-page .staff-empty-icon .icon {
-  width: 2em;
-  height: 2em;
-}
-.staff-empty-title {
-  font-weight: 600;
-}
-.staff-empty-text {
-  max-width: 44ch;
-  text-wrap: balance;
-  color: var(--color-slate);
-  font-size: var(--font-size-body-sm);
-}
-
 /* ---------- the count cards on a narrower page ----------
    Five across need each label on one line: the longest, "Needs follow-up" with its mark, is 140px at 100% (8.75rem),
    so a card needs 8.75rem + 2 x 12 + 3 and five need 54.2rem at 100% and 1042px with the text at 125% (the column is
@@ -964,6 +940,9 @@
   .tasks .assign {
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
+  }
+  .staff-head-action .btn {
+    width: 100%;
   }
 }
 
