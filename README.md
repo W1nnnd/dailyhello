@@ -95,17 +95,30 @@ others read English.
   `en.ts`; the type checker fails otherwise). The server: the catalogue in `services/core-api/app/i18n.py`, one
   entry per sentence with an `en` and a `zh` text.
 - **Adding a language.** Write a new dictionary file beside `en.ts`, and give every catalogue entry in `i18n.py` a
-  text for it. Then name the language in every place that lists or branches on the pair `en`/`zh` (found by
-  searching the code for `"zh"`):
-  - frontend: `LANGS`, `Lang`, `DICTIONARIES`, the browser-language detection (it only tells `zh` from the rest) and
-    the check that a saved value is a language, all in `frontend/src/i18n/index.tsx`; the `?lang=` check in
-    `frontend/src/main.tsx`; the `Language` type in `frontend/src/api/types.ts`; the date and time wording in
-    `frontend/src/utils/time.ts`; and the line-break helpers in `frontend/src/components/Keep.tsx` if the new
-    language needs its own rules.
-  - core-api: `Lang`, `request_lang`, the date wording and the spacing rule in `services/core-api/app/i18n.py`; the
-    `Language` type in `app/schemas.py`; the validation-error wording in `app/errors.py`; the check constraint
-    `ck_users_language` in `app/models.py`, with a new migration that widens it.
-  - Names of stalls and dishes need one more column each (see above).
+  text for it. Then name the language in every place that lists or branches on the pair `en`/`zh`. The list comes
+  from searching `frontend/src`, `services/core-api/app` and `services/hawker-directory/app` (not the tests, not
+  the dictionaries) for `"zh"` compared with `==`, `===`, `!=` or `!==`, `Record<Lang`, `: Lang`, `: Language`,
+  `lang ==`, `name_zh` and `_zh`, and for `"en"` branches. It holds what that search shows, no more.
+  - **Types and lists of languages.** Frontend: `Lang`, `LANGS` and `DICTIONARIES` in `frontend/src/i18n/index.tsx`,
+    and `Language` in `frontend/src/api/types.ts`. core-api: `Lang` in `app/i18n.py` and `Language` in
+    `app/schemas.py`. The language switch and the language fields read `LANGS`, so they need nothing more.
+  - **Tables keyed by language.** `SWITCH_TO` in `frontend/src/components/LanguageSwitch.tsx`; `LIST_COMMA` in
+    `frontend/src/pages/staff/AuditPage.tsx`; `COMMA` in `frontend/src/pages/staff/TasksPage.tsx`; `MARKS` in
+    `frontend/src/pages/staff/TodayPage.tsx`. TypeScript fails to compile until each has the new language.
+  - **Branches on one language.** These fall back to English for a language they do not name, and the compiler
+    does not warn:
+    - frontend: `tidyChinese` in `translate`, `localName`, the saved-value check `isLang` and the browser-language
+      detection `browserLang` (all in `i18n/index.tsx`); the `?lang=` check in `frontend/src/main.tsx`; the date
+      and time wording in `frontend/src/utils/time.ts`; the line-break helpers in
+      `frontend/src/components/Keep.tsx`; the space after the comma in `TodayPage.tsx` (`lang === "en"`).
+    - core-api: `request_lang`, `_date` and the spacing rule in `app/i18n.py`; `meal_label` in
+      `app/services/meals.py`; the validation-error wording in `app/errors.py` (English is FastAPI's own answer,
+      every other language is translated).
+  - **Database.** The check constraint `ck_users_language` (`app/models.py`) needs a new migration that widens
+    it. A stall's or a dish's name in the new language needs one more column each: `name_zh` in
+    hawker-directory (`data/stalls.json`, `app/schemas.py`, `app/main.py`) and its copies on a meal order
+    (`stall_name_zh`, `dish_name_zh`: `app/models.py`, `app/schemas.py`, `app/services/meals.py`,
+    `app/services/today.py`, the frontend's `api/types.ts` and `localName`), and the demo seed.
 
   This is more than a dictionary, a catalogue column and a `LANGS` entry.
 
