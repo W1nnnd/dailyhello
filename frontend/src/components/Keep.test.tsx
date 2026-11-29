@@ -117,3 +117,31 @@ test("Words keeps a date whole, in either language, and leaves the words unchang
     unmount();
   }
 });
+
+// --- Final review: a heading's words in spans, so its name has no spaces -------------------------------------------
+
+test("for a heading, Words keeps each word in a span that does not break, with no <wbr>; English is left as it is", () => {
+  const heading = (lang: Lang, text: string) => {
+    const { container, unmount } = render(
+      <LanguageProvider initial={lang}>
+        <h1>
+          <Words text={text} heading />
+        </h1>
+      </LanguageProvider>,
+    );
+    const h1 = container.querySelector("h1")!;
+    const result = {
+      text: h1.textContent,
+      wbr: h1.querySelectorAll("wbr").length,
+      words: Array.from(h1.querySelectorAll(":scope > .nobreak")).map((w) => w.textContent),
+    };
+    unmount();
+    return result;
+  };
+  const zh = heading("zh", "现在有 1 位长者需要跟进");
+  expect(zh.text).toBe("现在有 1 位长者需要跟进");
+  expect(zh.wbr).toBe(0);
+  expect(zh.words.join("")).toBe("现在有 1 位长者需要跟进");
+  expect(zh.words).toContain("长者");
+  expect(heading("en", "1 senior needs follow-up now")).toEqual({ text: "1 senior needs follow-up now", wbr: 0, words: [] });
+});

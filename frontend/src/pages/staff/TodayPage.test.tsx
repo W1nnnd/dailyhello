@@ -1604,16 +1604,20 @@ test("a meal line in Chinese keeps one space between the meal and its time, and 
   expect(lines.map((l) => l.textContent)).toEqual(["午餐 12:00 至 13:00", "晚餐已送达", "晚餐未送达"]);
 });
 
-test("the board's Chinese heading may break only between words, never inside 报平安", async () => {
+test("the board's Chinese heading may break only between words, never inside 报平安, and its name reads whole", async () => {
   inChinese();
   board(() => [GOH, CHEN_AWAY, HAL_CLOSED]); // a quiet day: "所有长者都已报平安或已有安排"
   renderAt("/staff", ZH);
+  // Each word is kept on one line in its own span, with no <wbr>: in Chrome a <wbr> puts spaces into the heading's
+  // name ("现在 有 1 位"), spans do not. (The tests' DOM spaces any two elements in a name, so the text is read here.)
   await boardRows();
   const h1 = main().getByRole("heading", { level: 1 });
-  expect(h1.textContent).toBe("所有长者都已报平安或已有安排"); // the words themselves are untouched
-  const pieces = h1.innerHTML.split("<wbr>");
-  expect(pieces.length).toBeGreaterThan(2);
-  expect(pieces.some((p) => p.includes("报平安"))).toBe(true);
+  expect(h1.textContent).toBe("所有长者都已报平安或已有安排");
+  expect(h1.querySelector("wbr")).toBeNull();
+  const words = Array.from(h1.querySelectorAll(":scope > .nobreak")).map((w) => w.textContent);
+  expect(words.join("")).toBe("所有长者都已报平安或已有安排");
+  expect(words.length).toBeGreaterThan(2);
+  expect(words.some((w) => w?.includes("报平安"))).toBe(true);
 });
 
 test("with no seniors enrolled the page's heading says so, in either language", async () => {

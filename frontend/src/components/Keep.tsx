@@ -74,8 +74,11 @@ function wordBreaks(segmenter: Intl.Segmenter, text: string): number[] {
  * The words themselves are unchanged (a test reads them whole). English, and a browser without a word segmenter, get
  * the text as it is (with its units kept, in Chinese). `whole`, a part of the text such as a date, is kept on one line
  * in either language.
+ * `heading`: for a heading's text, each word is kept on one line in its own span instead (no `keep-all` on it), and a
+ * line breaks between two spans. A <wbr> would put a space between the words of the heading's accessible name (in
+ * Chrome and in the tests' DOM: "现在 有 1 位 长者"); spans leave it whole.
  */
-export function Words({ text, whole }: { text: string; whole?: string }) {
+export function Words({ text, whole, heading = false }: { text: string; whole?: string; heading?: boolean }) {
   const { lang } = useI18n();
   const at = whole ? text.indexOf(whole) : -1;
   if (whole && at !== -1) {
@@ -97,6 +100,16 @@ export function Words({ text, whole }: { text: string; whole?: string }) {
   if (lang !== "zh") return <>{text}</>;
   if (!SEGMENTER) return <Units text={text} />;
   const cuts = [0, ...wordBreaks(SEGMENTER, text), text.length];
+  if (heading)
+    return (
+      <>
+        {cuts.slice(1).map((end, i) => (
+          <span key={i} className="nobreak">
+            <Units text={text.slice(cuts[i], end)} />
+          </span>
+        ))}
+      </>
+    );
   return (
     <>
       {cuts.slice(1).map((end, i) => (

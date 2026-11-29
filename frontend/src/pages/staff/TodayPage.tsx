@@ -739,7 +739,7 @@ export default function TodayPage() {
     <div className="staff-page today-page">
       {/* The line is always there, so the cards and the board never jump when it has nothing to say */}
       <StaffHead
-        title={said ? <Words text={said.lead} /> : t("shell.nav.today")}
+        title={said ? <Words text={said.lead} heading /> : t("shell.nav.today")}
         line={said?.rest}
         aside={stamp && <p className="staff-stamp">{stamp}</p>}
         headingRef={headingRef}
