@@ -2,7 +2,8 @@
    controls, 44px targets, 60px rows, 8px control corners, 12px cards). Family and volunteers read a phone-first single column of 640px that the top bar shares, so the
    wordmark, band and cards start and end on the same two edges; the donor page uses the full 1100px grid. Each page
    opens with its band (pictures.css); a service's tint and picture mark that service wherever it appears
-   (docs/design-system.md, "Warmth and pictures"). */
+   (docs/design-system.md, "Warmth and pictures"). This file holds what the three pages share, the family's and the
+   volunteer's own parts, and the away list the staff record shares; the donor's form and list are in donor.css. */
 
 .shell.member:has(.member-narrow) {
   --column: 640px;
@@ -25,6 +26,16 @@
 }
 .member-page .card {
   padding: var(--card-pad);
+}
+/* A line said through Words in Chinese (a status line, an alert, a rule under a form): it breaks between words, never
+   inside one, and its lines are balanced, so no word stands alone on the last ("…送交当 / 天" before) */
+:lang(zh-Hans) .member-page .by-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.member-page .page-band-lead {
+  text-wrap: balance; /* "Your visits and deliveries, / the earliest first", never "…the / earliest first" */
 }
 /* The family's and the volunteer's band holds the scene in a 640px column. With the reader's text at 125% the scene's
    rem grow and the column does not, so the scene gives way first: the words keep 14rem beside it (the title on one
@@ -126,9 +137,9 @@
 }
 .empty-state-text {
   color: var(--color-slate);
-  text-wrap: pretty;
+  text-wrap: balance; /* even lines: with keep-all, pretty still left "给您" alone */
 }
-:lang(zh-Hans) .empty-state-words {
+:lang(zh-Hans) :is(.empty-state-words, .notice-body, .care-note-text, .away-empty) {
   word-break: keep-all; /* the lines break between words (Words), never inside one */
   overflow-wrap: anywhere;
 }
@@ -182,6 +193,8 @@
 /* The one question, first after the band, on the most urgent surface of the screen (the bold yellow), its words a
    step above the cards' at 24px, the telephone beside them: the loudest block while the family is asked */
 .ask-banner {
+  container: ask / inline-size; /* where the question is narrow for its words (a phone with the text at 125%), the
+                                   telephone goes under them */
   display: grid;
   gap: var(--space-lg);
   padding: var(--space-xl);
@@ -205,6 +218,17 @@
 .ask-picture {
   width: 4.5rem; /* 72 */
   height: 4.5rem;
+}
+/* Under 16rem (a 390 phone with the text at 125%, or narrower) the question takes the banner's whole width and the
+   telephone stands under it, on its text edge, so a Chinese clause ("您说联系不上长者。") keeps one line */
+@container ask (max-width: 16rem) {
+  .ask-head {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-sm);
+  }
+  .ask-picture {
+    justify-self: start;
+  }
 }
 /* Two answers side by side where each has 15rem, else one under the other; a single answer takes the whole row.
    An answer's words may take two balanced lines inside a taller button (a 390 phone with the text at 125%) rather
@@ -535,165 +559,23 @@
   outline: none; /* the ring is drawn round the whole row */
 }
 
-/* ---------- donor ---------- */
-/* The pledge form is a band above the list: its controls share one row and one bottom edge at desktop, two
-   full rows at tablet width, one column on a phone. The list card below spans the same two edges. */
-.donor-grid {
-  display: grid;
-  gap: var(--space-md);
-}
-.donor-form,
-.donor-list {
-  display: grid;
-  align-content: start;
-  gap: var(--space-lg);
-}
-.pledge-form {
-  display: grid;
-  gap: var(--space-sm);
-  container: pledge / inline-size; /* the row folds by its own width in rem: a larger text size folds it sooner */
-}
-.pledge-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) auto;
-  align-items: end; /* labels above, controls and the button on one bottom edge */
-  gap: var(--space-md);
-}
-.pledge-row.has-extra {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) auto;
-}
-/* The item's field: its label over the select, the chosen item's picture beside the select (the carton until one is
-   chosen); the picture stands on the controls' bottom edge, so the row keeps one bottom edge at any text size */
-.pledge-item-field {
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-sm);
-}
-.pledge-item-field label {
-  grid-column: 2;
-  grid-row: 1;
-}
-.pledge-choice-picture {
-  grid-column: 1;
-  grid-row: 1 / 3;
-  align-self: end;
-  width: 3rem; /* 48: the control's height at 100% */
-  height: 3rem;
-}
-.pledge-item-field select {
-  grid-column: 2;
-  grid-row: 2;
-}
-.pledge-notes {
-  display: grid;
-  gap: var(--space-xxs);
-}
-.card-head {
-  display: grid;
-  gap: var(--space-xxs);
-}
-.condition-field .segment {
-  padding: 0 var(--space-sm);
-}
-.pledge-table th,
-.pledge-table td {
-  padding: var(--space-sm) var(--space-xs);
-  vertical-align: baseline; /* a status badge, a name and the numbers share one baseline */
-}
-.pledge-table th:first-child,
-.pledge-table td:first-child {
-  padding-left: var(--space-md);
-}
-.pledge-table th:last-child,
-.pledge-table td:last-child {
-  padding-right: var(--space-md);
-}
-.pledge-table .n {
-  font-variant-numeric: tabular-nums; /* the counts line up digit for digit */
-  text-align: right;
-  white-space: nowrap;
-}
-.pledge-item {
-  font-weight: 500;
-}
-.pledge-table th:first-child {
-  width: 40%; /* the item's name, its picture and why it is void take the widest column (the counts are short) */
-}
-/* A pledge leads with its item's picture (48); the name sits on the picture's centre line and gives the row its
-   baseline, so the status and the counts stand on the name's line */
-.pledge-thing {
-  position: relative;
-  min-height: 3rem;
-  padding: calc((3rem - 1.5em) / 2) 0 0 calc(3rem + var(--space-sm));
-}
-.pledge-picture {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 3rem;
-  height: 3rem;
-}
-:lang(zh-Hans) :is(.pledge-words, .notice-body, .care-note-text, .away-empty, .card-head .side-note) {
-  word-break: keep-all; /* Chinese breaks between words (Words), never inside one */
-  overflow-wrap: anywhere;
-}
-/* Why a pledge is void: under its name, icon and words, in the dense size; the icon on the first line's centre. The
-   words are one inline run (a block, not a flex row), so the pieces Chinese is kept in (a unit, a word) flow as one
-   sentence instead of standing side by side as columns. */
-.pledge-why {
-  position: relative;
-  display: block;
-  margin-top: var(--space-xxs);
-  padding-left: calc(1em + var(--space-xs));
-  color: var(--color-slate);
-  font-size: var(--font-size-body-sm);
-  font-weight: 400;
-  line-height: 1.5;
-  text-wrap: pretty; /* no word alone on its last line */
-}
-.pledge-why .icon {
-  position: absolute;
-  top: 0.25em; /* (1.5em - 1em) / 2: on the first line's centre */
-  left: 0;
-  width: 1em;
-  height: 1em;
-}
-.cell-label {
-  display: none;
-}
-
-@media (max-width: 1024px) {
-  /* Two full rows: item and quantity, then the date and the button; with a fifth control, three and two */
-  .pledge-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pledge-row.has-extra {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .pledge-row.has-extra > :nth-child(4) {
-    grid-column: span 2;
-  }
-}
-/* The same two rows wherever the form is narrower than its controls need at the reader's text size: four controls
-   need 50rem in one row, five (with the expiry date or the condition) 60rem. At 1440 with the text at 125% the five
-   fold and the four keep their row. (Safari before 16, without container queries, keeps the rule above.) */
-@container pledge (max-width: 50rem) {
-  .pledge-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container pledge (max-width: 60rem) {
-  .pledge-row.has-extra {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .pledge-row.has-extra > :nth-child(4) {
-    grid-column: span 2;
-  }
-}
-
 @media (max-width: 640px) {
   .member-page {
     --card-pad: var(--space-lg);
     gap: var(--space-xl);
+  }
+  /* A page whose first card carries an action (the family's question while it is asked, the volunteer's first task)
+     gives the band's scene up on a phone: the band keeps its title and lead, and the card starts near the top */
+  .member-page .page-band.action-first .page-band-picture:has(.picture-scene) {
+    display: none;
+  }
+  /* The strip's day cells are 40px or so on a phone: a smaller weekday (14px, the floor) and a 4px gap leave each
+     label inner space ("周三" was edge to edge at 125%) */
+  .day-strip {
+    gap: var(--space-xxs);
+  }
+  .day-weekday {
+    font-size: var(--font-size-min);
   }
   .ask-banner {
     padding: var(--space-lg);
@@ -719,133 +601,12 @@
   .task-actions {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* One column, with the rules and any message above the button rather than under it */
-  .pledge-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-md);
-  }
-  .pledge-row,
-  .pledge-row.has-extra {
-    display: contents;
-  }
-  .pledge-row > .btn {
-    order: 1;
-  }
-  /* On a phone the select keeps the field's whole width (a long name with the text at 125% would be cut beside the
-     picture): the chosen item's picture stands at the form card's top right, beside its title, over the field */
-  .donor-form {
-    position: relative;
-  }
-  .pledge-form {
-    container-type: normal; /* not a container here, so the card, not the form, frames the picture */
-  }
-  .donor-form .card-head {
-    min-height: 3rem;
-    padding-right: calc(3rem + var(--space-md));
-  }
-  .pledge-item-field {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .pledge-item-field label,
-  .pledge-item-field select {
-    grid-column: 1;
-  }
-  .pledge-choice-picture {
-    position: absolute;
-    top: var(--card-pad);
-    right: var(--card-pad);
-  }
   .notice-row {
     padding: var(--space-md);
   }
   .empty-state {
     column-gap: var(--space-md);
     padding: var(--space-lg);
-  }
-}
-
-/* My donations as stacked rows below 860px: at tablet width seven columns leave the item name three lines tall, so
-   each pledge becomes its picture with its name, its status and why it is void (if it is) on one text edge beside it,
-   then each count with its label across the row's whole width, two to a line. */
-@media (max-width: 860px) {
-  .pledge-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .pledge-table tbody,
-  .pledge-table tr {
-    display: block;
-  }
-  .pledge-table tr {
-    position: relative; /* the picture's frame */
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-xs) var(--space-lg);
-    padding: var(--space-md);
-    border-bottom: 1px solid var(--color-hairline-soft);
-  }
-  .pledge-table tr:last-child {
-    border-bottom: 0;
-  }
-  .pledge-table td,
-  .pledge-table td:first-child,
-  .pledge-table td:last-child {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-xs);
-    height: auto; /* the row, not each cell, holds the 60px floor here */
-    padding: 0;
-    border: 0;
-  }
-  /* The item's cell gives its name and its reason to the row's grid; its picture stands at the row's top left, with the
-     name, the status and the reason beside it */
-  .pledge-table td.pledge-item,
-  .pledge-table .pledge-thing,
-  .pledge-table .pledge-words {
-    display: contents;
-  }
-  .pledge-table .pledge-picture {
-    top: var(--space-md);
-    left: var(--space-md);
-  }
-  .pledge-table .pledge-words > .cell-value,
-  .pledge-table .pledge-status,
-  .pledge-table .pledge-why {
-    padding-left: calc(3rem + var(--space-sm)); /* beside the picture: one text edge for the pledge's head */
-  }
-  .pledge-table .pledge-words > .cell-value {
-    order: 1;
-    grid-column: 1 / -1;
-  }
-  .pledge-table .pledge-status {
-    order: 2;
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
-  .pledge-table .pledge-why {
-    order: 3;
-    grid-column: 1 / -1;
-    margin-top: 0;
-    padding-left: calc(3rem + var(--space-sm) + 1em + var(--space-xs)); /* its icon on the head's text edge */
-  }
-  .pledge-table .pledge-why .icon {
-    left: calc(3rem + var(--space-sm));
-  }
-  .pledge-table td:nth-child(2) {
-    order: 4;
-    grid-column: 1 / -1;
-  }
-  .pledge-table td:nth-child(n + 4) {
-    order: 5;
-  }
-  .pledge-table .cell-label {
-    display: inline; /* scoped: staff-records.css, loaded later, hides .cell-label outside its own stacked tables */
-    color: var(--color-slate);
   }
 }
 

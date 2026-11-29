@@ -1,0 +1,323 @@
+/* The donor's page, "Give to the centre", on the standard scale: the pledge form, then My donations. What the family,
+   volunteer and donor pages share (the frame, the band's place, cards, empty panels, notices, radio answers) is in
+   member.css. */
+
+/* ---------- the form ---------- */
+/* The pledge form is a band above the list: its controls share one row and one bottom edge at desktop, two
+   full rows where the card is narrower than they need, one column on a phone. The list card below spans the same two
+   edges. */
+.donor-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+.donor-form,
+.donor-list {
+  display: grid;
+  align-content: start;
+  gap: var(--space-lg);
+}
+.donor-form {
+  position: relative; /* once the row folds, the chosen item's picture stands at the card's top right */
+  container: pledge / inline-size; /* the row folds by the card's width in rem: a larger text size folds it sooner */
+}
+.pledge-form {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pledge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: end; /* labels above, controls and the button on one bottom edge */
+  gap: var(--space-md);
+}
+.pledge-row.has-extra {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) auto;
+}
+/* The item's field in one row: its label over the select, the chosen item's picture beside the select (the carton
+   until one is chosen); the picture stands on the controls' bottom edge, so the row keeps one bottom edge at any text
+   size */
+.pledge-item-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-sm);
+}
+.pledge-item-field label {
+  grid-column: 2;
+  grid-row: 1;
+}
+.pledge-choice-picture {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: end;
+  width: 3rem; /* 48: the control's height at 100% */
+  height: 3rem;
+}
+.pledge-item-field select {
+  grid-column: 2;
+  grid-row: 2;
+}
+.pledge-notes {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.card-head {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.condition-field .segment {
+  padding: 0 var(--space-sm);
+}
+:lang(zh-Hans) :is(.pledge-words, .card-head .side-note) {
+  word-break: keep-all; /* Chinese breaks between words (Words), never inside one */
+  overflow-wrap: anywhere;
+}
+
+/* ---------- My donations ---------- */
+.pledge-table th,
+.pledge-table td {
+  padding: var(--space-sm) var(--space-xs);
+  vertical-align: baseline; /* a status badge, a name and the numbers share one baseline */
+}
+.pledge-table th:first-child,
+.pledge-table td:first-child {
+  padding-left: var(--space-md);
+}
+.pledge-table th:last-child,
+.pledge-table td:last-child {
+  padding-right: var(--space-md);
+}
+.pledge-table .n {
+  font-variant-numeric: tabular-nums; /* the counts line up digit for digit */
+  text-align: right;
+  white-space: nowrap;
+}
+.pledge-item {
+  font-weight: 500;
+}
+.pledge-table th:first-child {
+  width: 40%; /* the item's name, its picture and why it is void take the widest column (the counts are short) */
+}
+/* A pledge leads with its item's picture (48); the name sits on the picture's centre line and gives the row its
+   baseline, so the status and the counts stand on the name's line */
+.pledge-thing {
+  position: relative;
+  min-height: 3rem;
+  padding: calc((3rem - 1.5em) / 2) 0 0 calc(3rem + var(--space-sm));
+}
+.pledge-picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3rem;
+  height: 3rem;
+}
+/* Why a pledge is void: under its name, icon and words, in the dense size; the icon on the first line's centre. The
+   words are one inline run (a block, not a flex row), so the pieces Chinese is kept in (a unit, a word) flow as one
+   sentence instead of standing side by side as columns. */
+.pledge-why {
+  position: relative;
+  display: block;
+  margin-top: var(--space-xxs);
+  padding-left: calc(1em + var(--space-xs));
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  font-weight: 400;
+  line-height: 1.5;
+  text-wrap: pretty; /* no word alone on its last line */
+}
+.pledge-why .icon {
+  position: absolute;
+  top: 0.25em; /* (1.5em - 1em) / 2: on the first line's centre */
+  left: 0;
+  width: 1em;
+  height: 1em;
+}
+.cell-label {
+  display: none;
+}
+
+/* ---------- the form's row folds ---------- */
+/* Two full rows where the card is narrower than its controls need: item and quantity, then the date and the button;
+   with a fifth control, three and two. Folded, every input in a column starts on the card's text edge: the select
+   takes its field's whole width and the chosen item's picture stands at the card's top right, beside its title.
+   Below 1024px always; and by the card's own width in rem (four controls need 50rem in one row, five, with the
+   expiry date or the condition, 60rem), so at 1440 with the text at 125% the five fold and the four keep their row.
+   (Safari before 16, without container queries, keeps the media query.) */
+@media (max-width: 1024px) {
+  .pledge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra > :nth-child(4) {
+    grid-column: span 2;
+  }
+  .donor-form .card-head {
+    min-height: 3rem;
+    padding-right: calc(3rem + var(--space-md));
+  }
+  .pledge-item-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pledge-item-field label,
+  .pledge-item-field select {
+    grid-column: 1;
+  }
+  .pledge-choice-picture {
+    position: absolute;
+    top: var(--card-pad);
+    right: var(--card-pad);
+  }
+}
+@container pledge (max-width: 50rem) {
+  .pledge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .donor-form .card-head {
+    min-height: 3rem;
+    padding-right: calc(3rem + var(--space-md));
+  }
+  .pledge-item-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pledge-item-field label,
+  .pledge-item-field select {
+    grid-column: 1;
+  }
+  .pledge-choice-picture {
+    position: absolute;
+    top: var(--card-pad);
+    right: var(--card-pad);
+  }
+}
+@container pledge (max-width: 60rem) {
+  .pledge-row.has-extra {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pledge-row.has-extra > :nth-child(4) {
+    grid-column: span 2;
+  }
+  .donor-form:has(.has-extra) .card-head {
+    min-height: 3rem;
+    padding-right: calc(3rem + var(--space-md));
+  }
+  .has-extra .pledge-item-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .has-extra .pledge-item-field label,
+  .has-extra .pledge-item-field select {
+    grid-column: 1;
+  }
+  .has-extra .pledge-choice-picture {
+    position: absolute;
+    top: var(--card-pad);
+    right: var(--card-pad);
+  }
+}
+
+@media (max-width: 640px) {
+  /* One column, with the rules and any message above the button rather than under it */
+  .pledge-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+  .pledge-row,
+  .pledge-row.has-extra {
+    display: contents;
+  }
+  .pledge-row > .btn {
+    order: 1;
+  }
+}
+
+/* My donations as stacked rows below 860px: at tablet width seven columns leave the item name three lines tall, so
+   each pledge becomes its picture with its name, its status and why it is void (if it is) on one text edge beside it,
+   then the counts across the row's whole width, two pairs to a line (label at the left, figure at the right), a quiet
+   rule between the two pairs so a figure never runs into the next label. */
+@media (max-width: 860px) {
+  .pledge-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pledge-table tbody,
+  .pledge-table tr {
+    display: block;
+  }
+  .pledge-table tr {
+    position: relative; /* the picture's frame */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs) var(--space-lg);
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--color-hairline-soft);
+  }
+  .pledge-table tr:last-child {
+    border-bottom: 0;
+  }
+  .pledge-table td,
+  .pledge-table td:first-child,
+  .pledge-table td:last-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    height: auto; /* the row, not each cell, holds the 60px floor here */
+    padding: 0;
+    border: 0;
+  }
+  /* The item's cell gives its name and its reason to the row's grid; its picture stands at the row's top left, with the
+     name, the status and the reason beside it */
+  .pledge-table td.pledge-item,
+  .pledge-table .pledge-thing,
+  .pledge-table .pledge-words {
+    display: contents;
+  }
+  .pledge-table .pledge-picture {
+    top: var(--space-md);
+    left: var(--space-md);
+  }
+  .pledge-table .pledge-words > .cell-value,
+  .pledge-table .pledge-status,
+  .pledge-table .pledge-why {
+    padding-left: calc(3rem + var(--space-sm)); /* beside the picture: one text edge for the pledge's head */
+  }
+  .pledge-table .pledge-words > .cell-value {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+  .pledge-table .pledge-status {
+    order: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .pledge-table .pledge-why {
+    order: 3;
+    grid-column: 1 / -1;
+    margin-top: 0;
+    padding-left: calc(3rem + var(--space-sm) + 1em + var(--space-xs)); /* its icon on the head's text edge */
+  }
+  .pledge-table .pledge-why .icon {
+    left: calc(3rem + var(--space-sm));
+  }
+  .pledge-table td:nth-child(2) {
+    order: 4;
+    grid-column: 1 / -1;
+  }
+  .pledge-table td:nth-child(n + 4) {
+    order: 5;
+  }
+  /* The right-hand pair of each line (Handed out, Written off): a quiet rule and 16px before its label */
+  .pledge-table tr > td:nth-child(5),
+  .pledge-table tr > td:nth-child(7) {
+    padding-left: var(--space-md);
+    border-left: 1px solid var(--color-hairline-soft);
+  }
+  .pledge-table .cell-label {
+    display: inline; /* scoped: staff-records.css, loaded later, hides .cell-label outside its own stacked tables */
+    color: var(--color-slate);
+  }
+}

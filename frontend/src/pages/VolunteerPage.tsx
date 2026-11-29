@@ -13,7 +13,7 @@ import Notices from "../components/Notices";
 import { BlockSunrise, Door, PageBand } from "../components/pictures";
 import { TASK_KIND } from "../components/taskKinds";
 import { Key, Translate, useI18n } from "../i18n";
-import { formatSgtTime, sgtDate, sgtTimeOfDay } from "../utils/time";
+import { formatSgtTime, sgtDate } from "../utils/time";
 
 function when(task: VolunteerTaskOut, t: Translate, shortDay: (day: string) => string): string {
   if (task.kind === "visit") {
@@ -110,27 +110,30 @@ export default function VolunteerPage() {
     );
   }
 
-  // The sky of the hour in Singapore, and the scene of the same hour. The page reads no clock of the centre's (its
-  // windows come from the server as they are), so the device's, as on the sign-in page.
-  const time = sgtTimeOfDay(new Date().toISOString());
+  // The day sky and the day scene, whatever the hour: the page follows no clock (its windows come from the server as
+  // they are), and a task card's own tint never meets a band of the same tint. With a task to do, on a phone the band
+  // gives its scene up (action-first, in member.css), so the first card starts near the top.
   return (
     <MemberPage narrow>
       <PageBand
-        tone={time}
+        tone="day"
         title={t("volunteer.title")}
         titleId="tasks-title"
         lead={<Words text={t("volunteer.sub")} />}
-        picture={<BlockSunrise time={time} />}
+        picture={<BlockSunrise time="day" />}
+        className={tasks !== null && tasks.length > 0 ? "action-first" : undefined}
       />
       {flash === "saved" && (
         <p ref={flashRef} tabIndex={-1} className="member-done state-ok" role="status">
           <IconCheck />
-          {t("volunteer.saved")}
+          <span className="by-words">
+            <Words text={t("volunteer.saved")} />
+          </span>
         </p>
       )}
       {flash === "changed" && (
-        <p ref={flashRef} tabIndex={-1} className="alert" role="alert">
-          {t("volunteer.changed")}
+        <p ref={flashRef} tabIndex={-1} className="alert by-words" role="alert">
+          <Words text={t("volunteer.changed")} />
         </p>
       )}
       {body}
@@ -337,8 +340,8 @@ function AnswerStep({
               onChange={(e) => setText(e.target.value)}
             />
             {noteError && (
-              <p id={`${id}-note-error`} className="field-error">
-                {noteError}
+              <p id={`${id}-note-error`} className="field-error by-words">
+                <Words text={noteError} />
               </p>
             )}
           </div>
@@ -359,8 +362,8 @@ function AnswerStep({
         </div>
       )}
       {error && (
-        <p className="alert" role="alert">
-          {error}
+        <p className="alert by-words" role="alert">
+          <Words text={error} />
         </p>
       )}
       <div className="task-actions">

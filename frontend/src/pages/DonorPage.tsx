@@ -7,7 +7,7 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
 import { IconCheck, IconClock, IconInfo, IconMinus } from "../components/icons";
-import Keep, { ItemName, Words } from "../components/Keep";
+import { ItemName, Words } from "../components/Keep";
 import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
 import { Carton, CategoryPicture, PageBand, ProvisionBag } from "../components/pictures";
 import { categoryName, Key, useI18n } from "../i18n";
@@ -202,7 +202,7 @@ function PledgeForm({
   const { t, lang, fmt } = useI18n();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
-  const [thanks, setThanks] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<string | null>(null); // the drop-off day, as the thanks says it
   const [sending, setSending] = useState(false);
   const thanksRef = useRef<HTMLParagraphElement>(null);
   // The pledge button is disabled while saving, so the focus would drop to <body>: it goes to the thanks instead.
@@ -244,7 +244,7 @@ function PledgeForm({
     try {
       const out = await postJson<PledgeOut>("/api/pledges", body);
       setDraft(EMPTY);
-      setThanks(t("donor.thanks", { day: fmt.formatDay(out.drop_off_date) }));
+      setThanks(fmt.formatDay(out.drop_off_date));
       await onPledged();
     } catch (err) {
       setError(t(err instanceof ApiError && ERROR_TEXT[err.error] ? ERROR_TEXT[err.error] : "donor.save_failed"));
@@ -345,24 +345,26 @@ function PledgeForm({
           </div>
           {/* The rules sit under the row, so every control in it keeps one bottom edge */}
           <div className="pledge-notes">
-            <p id="food-rule" className="hint">
-              <Keep text={t("donor.food_rule")} />
+            <p id="food-rule" className="hint by-words">
+              <Words text={t("donor.food_rule")} />
             </p>
             {chosen?.is_appliance && (
-              <p id="appliance-rule" className="hint">
-                {t("donor.appliance_rule")}
+              <p id="appliance-rule" className="hint by-words">
+                <Words text={t("donor.appliance_rule")} />
               </p>
             )}
           </div>
           {error && (
-            <p className="alert" role="alert">
-              <Keep text={error} />
+            <p className="alert by-words" role="alert">
+              <Words text={error} />
             </p>
           )}
           {thanks && (
             <p ref={thanksRef} className="member-done state-ok" role="status" tabIndex={-1}>
               <IconCheck />
-              {thanks}
+              <span className="by-words">
+                <Words text={t("donor.thanks", { day: thanks })} whole={thanks} />
+              </span>
             </p>
           )}
         </form>

@@ -72,10 +72,28 @@ function wordBreaks(segmenter: Intl.Segmenter, text: string): number[] {
  * browser breaks only at spaces and punctuation, so a clause wider than its box used to be cut anywhere ("报平 / 安");
  * this puts a <wbr> between its words, so it is cut between them instead, and keeps each unit whole as Keep does.
  * The words themselves are unchanged (a test reads them whole). English, and a browser without a word segmenter, get
- * the text as it is (with its units kept, in Chinese).
+ * the text as it is (with its units kept, in Chinese). `whole`, a part of the text such as a date, is kept on one line
+ * in either language.
  */
-export function Words({ text }: { text: string }) {
+export function Words({ text, whole }: { text: string; whole?: string }) {
   const { lang } = useI18n();
+  const at = whole ? text.indexOf(whole) : -1;
+  if (whole && at !== -1) {
+    // `whole` (a date: "2026年12月1日", "1 Dec 2026") stays on one line; the words around it break as words. In Chinese a
+    // line may still break between it and a word beside it.
+    const before = text.slice(0, at);
+    const after = text.slice(at + whole.length);
+    const joins = (a: string, b: string) => lang === "zh" && HAN.test(a) && HAN.test(b);
+    return (
+      <>
+        {before && <Words text={before} />}
+        {joins(before.slice(-1), whole[0]) && <wbr />}
+        <span className="nobreak">{whole}</span>
+        {joins(whole.slice(-1), after[0] ?? "") && <wbr />}
+        {after && <Words text={after} />}
+      </>
+    );
+  }
   if (lang !== "zh") return <>{text}</>;
   if (!SEGMENTER) return <Units text={text} />;
   const cuts = [0, ...wordBreaks(SEGMENTER, text), text.length];

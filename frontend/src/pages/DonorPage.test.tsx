@@ -115,7 +115,7 @@ test("a plain item posts condition new and no expiry; then thanks, clears the fo
   setDate(f, "Drop-off date", "2026-12-05");
   await userEvent.click(f.getByRole("button", { name: "Pledge these items" }));
 
-  expect(await f.findByText("Thank you. Please bring it to the centre on 5 Dec 2026")).toBeInTheDocument();
+  expect(await f.findByRole("status")).toHaveTextContent("Thank you. Please bring it to the centre on 5 Dec 2026");
   expect(requestsTo(fetchMock, "POST /api/pledges")).toEqual([
     { category: "adult_diapers", qty: 4, condition: "new", drop_off_date: "2026-12-05" },
   ]);
@@ -467,4 +467,22 @@ test("no donations yet: the empty state carries a picture, not an icon in a box"
   renderAt("/donor");
   const title = await main().findByText("No donations yet");
   expect(title.closest(".empty-state")!.querySelector("svg.picture-spot")).toHaveAttribute("aria-hidden", "true");
+});
+
+// --- Task 10, fix round 1: the thanks keeps its date whole ---------------------------------------------------------
+
+test.each([
+  ["en", "Thank you. Please bring it to the centre on 5 Dec 2026", "5 Dec 2026", "Pledge these items", "Item", "Adult diapers (pack)"],
+  ["zh", "谢谢您。请在 2026年12月5日把物资送到中心", "2026年12月5日", "认捐这些物资", "物资", "成人纸尿片（包）"],
+] as const)("the thanks keeps its date whole on one line (%s)", async (lang, words, day, pledge, item, diapers) => {
+  donorRoutes({
+    "POST /api/pledges": reply(201, { id: 56, category: "adult_diapers", qty: 1, status: "pledged", expiry_date: null, condition: "new", drop_off_date: "2026-12-05" }),
+  });
+  renderAt("/donor", { lang });
+  const f = within(await main().findByRole("form", { name: lang === "en" ? "Give items" : "捐赠物资" }));
+  await userEvent.selectOptions(await f.findByLabelText(item), diapers);
+  await userEvent.click(f.getByRole("button", { name: pledge }));
+  const thanks = await f.findByRole("status");
+  expect(thanks).toHaveTextContent(words);
+  expect(Array.from(thanks.querySelectorAll(".nobreak")).map((e) => e.textContent)).toContain(day);
 });

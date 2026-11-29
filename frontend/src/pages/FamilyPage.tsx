@@ -58,6 +58,12 @@ function todayWords(day: FamilyDayOut, t: Translate): string {
 /** Today's states in which the family is still asked: the hour may have passed, but they can still answer. */
 const ASKING: DayState[] = ["FAMILY_ALERTED", "CENTRE_ALERTED"];
 
+/** Whether the family is being asked about this senior today: "Can you reach them?" with its answers. */
+function asked(senior: FamilySeniorOut): boolean {
+  const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1];
+  return senior.open_escalation_id !== null && today !== undefined && ASKING.includes(today.state);
+}
+
 type Outcome = { kind: "thanks"; reply: FamilyReply } | { kind: "settled" } | { kind: "failed" };
 
 export default function FamilyPage() {
@@ -128,8 +134,11 @@ export default function FamilyPage() {
     ));
   }
 
-  // The sky of the centre's hour (the device's until the centre's clock answers), the scene of the same hour.
-  const time = timeOfDayFor(clock ?? null);
+  // The sky of the centre's hour (the device's until the centre's clock answers), the scene of the same hour. While
+  // the family is asked, the day sky, so the question's bold yellow is the only yellow on the screen; and on a phone
+  // the band gives its scene up (action-first, in member.css), so the question starts near the top.
+  const askOpen = seniors?.some(asked) ?? false;
+  const time = askOpen ? "day" : timeOfDayFor(clock ?? null);
   return (
     <MemberPage narrow>
       <PageBand
@@ -137,6 +146,7 @@ export default function FamilyPage() {
         title={t("family.title")}
         lead={<Words text={t("family.sub")} />}
         picture={<BlockSunrise time={time} />}
+        className={askOpen ? "action-first" : undefined}
       />
       {body}
       <Notices reloadKey={noticesKey} />
@@ -162,7 +172,7 @@ function SeniorCard({
   const { t, fmt } = useI18n();
   const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
   const openId = senior.open_escalation_id;
-  const asking = openId !== null && today !== undefined && ASKING.includes(today.state);
+  const asking = asked(senior);
   const toldCentre = senior.family_reply === "not_reached";
   const titleId = `senior-${senior.senior_id}`;
   const look = today ? LOOK[today.state] : NO_DAYS;
@@ -203,8 +213,8 @@ function SeniorCard({
             )}
           </div>
           {outcome?.kind === "failed" && (
-            <p className="alert" role="alert">
-              {t("family.ask.failed")}
+            <p className="alert by-words" role="alert">
+              <Words text={t("family.ask.failed")} />
             </p>
           )}
         </section>
@@ -213,12 +223,14 @@ function SeniorCard({
       {outcome?.kind === "thanks" && outcome.reply === "reached_ok" && (
         <p className="member-done state-ok" role="status">
           <IconCheck />
-          {t("family.thanks")}
+          <span className="by-words">
+            <Words text={t("family.thanks")} />
+          </span>
         </p>
       )}
       {outcome?.kind === "settled" && (
-        <p className="alert" role="alert">
-          {t("family.settled")}
+        <p className="alert by-words" role="alert">
+          <Words text={t("family.settled")} />
         </p>
       )}
 

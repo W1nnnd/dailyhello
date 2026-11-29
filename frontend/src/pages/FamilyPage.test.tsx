@@ -645,3 +645,26 @@ test("no one linked yet: the empty state carries a picture, not an icon in a box
   const panel = title.closest(".empty-state")!;
   expect(panel.querySelector("svg.picture-spot")).toHaveAttribute("aria-hidden", "true");
 });
+
+// --- Task 10, fix round 1: while the family is asked, the question is the only yellow, and first on a phone --------
+
+test("while the family is asked, the band takes the day sky and gives its scene up on a phone", async () => {
+  // The centre's clock reads 09:15: the morning sky, unless the family is being asked.
+  familyApi({ "GET /api/family/seniors": [ALERTED], "GET /api/me/messages": [] });
+  renderAt("/family");
+  await main().findByRole("region", { name: "Lim Boon Huat has not checked in today" });
+  const band = main().getByRole("heading", { level: 1 }).closest(".page-band")!;
+  await waitFor(() => expect(band).toHaveClass("page-band-day"));
+  expect(band.querySelector("svg.picture-scene")).toHaveAttribute("data-time", "day");
+  // action-first: the stylesheet hides the band's scene at 640px or less, so the question starts near the top
+  expect(band).toHaveClass("action-first");
+});
+
+test("not asked, the band keeps the sky of the hour and its scene", async () => {
+  familyApi({ "GET /api/family/seniors": [ALL_WELL], "GET /api/me/messages": [] });
+  renderAt("/family");
+  await main().findByText("Checked in at 07:42");
+  const band = main().getByRole("heading", { level: 1 }).closest(".page-band")!;
+  await waitFor(() => expect(band).toHaveClass("page-band-morning"));
+  expect(band).not.toHaveClass("action-first");
+});

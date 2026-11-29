@@ -482,13 +482,7 @@ test("the volunteer page in Chinese has no English left: saved, no task, and a l
 
 // --- Task 10: the band, a task card with its service's picture and tint, the window first ----------------------
 
-test("each page's title is in its band: the volunteer's, under the sky of the hour", async () => {
-  // 14:00 in Singapore: the day sky, and the scene of the same hour.
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-01T06:00:00Z"));
-  onTestFinished(() => {
-    vi.useRealTimers();
-  });
+test("each page's title is in its band: the volunteer's, under the day sky", async () => {
   withTasks(() => [VISIT]);
   renderAt("/volunteer");
   const h1 = await main().findByRole("heading", { level: 1, name: "My tasks" });
@@ -533,4 +527,36 @@ test("no tasks: the empty state carries a picture from the set, and the notices'
   const title = await main().findByText("No tasks right now");
   expect(title.closest(".empty-state")!.querySelector('svg[data-picture="door"]')).toHaveAttribute("aria-hidden", "true");
   expect(await main().findByText("No notices yet")).not.toHaveClass("empty");
+});
+
+// --- Task 10, fix round 1: the volunteer's band follows no clock; on a phone the first task comes first ----------
+
+test.each([
+  ["07:00", "2026-11-30T23:00:00Z"],
+  ["20:00", "2026-12-01T12:00:00Z"],
+])("the volunteer band always takes the day sky and the day scene, whatever the hour (%s in Singapore)", async (_, now) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(now));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  withTasks(() => [VISIT]);
+  renderAt("/volunteer");
+  const band = (await main().findByRole("heading", { level: 1, name: "My tasks" })).closest(".page-band")!;
+  expect(band).toHaveClass("page-band-day");
+  expect(band.querySelector("svg.picture-scene")).toHaveAttribute("data-time", "day");
+});
+
+test("with a task to do the band gives its scene up on a phone; with none it keeps it", async () => {
+  withTasks(() => [VISIT]);
+  const first = renderAt("/volunteer");
+  await cards();
+  // action-first: the stylesheet hides the band's scene at 640px or less, so the first card starts near the top
+  expect(main().getByRole("heading", { level: 1 }).closest(".page-band")).toHaveClass("action-first");
+  first.unmount();
+
+  withTasks(() => []);
+  renderAt("/volunteer");
+  await main().findByText("No tasks right now");
+  expect(main().getByRole("heading", { level: 1 }).closest(".page-band")).not.toHaveClass("action-first");
 });

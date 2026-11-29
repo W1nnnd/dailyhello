@@ -96,3 +96,24 @@ test("an item's name keeps its unit (and a '× 2') with the word before it, in b
   expect(glued("zh", "白米（5 公斤） × 1")).toEqual({ text: "白米（5 公斤） × 1", whole: ["白米（5 公斤） × 1"] });
   expect(glued("en", "Electric kettle")).toEqual({ text: "Electric kettle", whole: [] });
 });
+
+// --- Task 10, fix round 1: a date kept whole among the words -------------------------------------------------------
+
+test("Words keeps a date whole, in either language, and leaves the words unchanged", () => {
+  for (const [lang, text, day] of [
+    ["zh", "谢谢您。请在 2026年12月1日把物资送到中心", "2026年12月1日"],
+    ["en", "Thank you. Please bring it to the centre on 1 Dec 2026", "1 Dec 2026"],
+  ] as const) {
+    const { container, unmount } = render(
+      <LanguageProvider initial={lang}>
+        <p>
+          <Words text={text} whole={day} />
+        </p>
+      </LanguageProvider>,
+    );
+    const p = container.querySelector("p")!;
+    expect(p.textContent).toBe(text);
+    expect(Array.from(p.querySelectorAll(".nobreak")).map((e) => e.textContent)).toContain(day);
+    unmount();
+  }
+});
