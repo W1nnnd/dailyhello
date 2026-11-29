@@ -68,12 +68,13 @@
 
 /* ---------- the count cards: the board's five groups, each a filter for the list under them ----------
    The taste skill's dealt pattern (accent-ladder, "count cards that filter"): five equal cards on one row, 8 apart:
-   1100 = 5 x 213.6 + 4 x 8, each with 12 inside on all four sides. Each card is its figure over its label: the
-   figure at heading size with a thin bar in its state's ink beside it, standing on the digits' baseline as tall as
-   they are; the label (15px) after the state's mark, the mark of its rows' chips. The first card is the count that
-   needs follow-up: its figure, 36px, is the screen's largest (the others are 24, the title 28). Every figure row is
-   as tall as the lead's, so the five figures and the five labels each stand on one line. Zero prints as 0, in the
-   same style.
+   1100 = 5 x 213.6 + 4 x 8, each with 12 inside on all four sides. Each card is a short bar in its state's ink
+   (24 x 4, lying flat at the card's top left, 8 above the figure's row), its figure at heading size, and its label
+   (15px) after the state's mark, the mark of its rows' chips. The bar lies flat and apart, off the digits' line, so it
+   never reads as a digit beside them (a bar standing beside the digits made a 2 read as 12). The first card is the
+   count that needs follow-up: its figure, 36px, is the screen's largest (the others are 24, the title 28). Every
+   figure row is as tall as the lead's, so the five figures and the five labels each stand on one line. Zero prints
+   as 0, in the same style.
    A chosen card takes its own state's tint and a 1.5px edge in its state's ink (the edge is there at rest, in the
    hairline, so nothing moves): the card, its bar and its rows' chips share one colour, and purple stays the one main
    action. The counts that are not a group of their own (centre alerted, away, case closed) are a quiet line under
@@ -105,8 +106,8 @@
   --tone-ink: var(--color-ink);
   --tone-bg: var(--color-canvas);
   display: grid;
-  grid-template-areas: "value" "label";
-  grid-template-rows: minmax(calc(var(--font-size-heading-2) * 1.2), auto) auto;
+  grid-template-areas: "bar" "value" "label";
+  grid-template-rows: auto minmax(calc(var(--font-size-heading-2) * 1.2), auto) auto;
   row-gap: var(--space-xxs);
   min-width: 0;
   padding: var(--space-sm);
@@ -158,13 +159,15 @@
 .count-alert .count-value {
   color: var(--state-centre-ink);
 }
-/* The state's bar beside the figure: on the digits' baseline, as tall as a digit (Inter's figures are 0.73em) */
-.count-value::before {
+/* The state's bar: flat, 24 x 4, at the card's top left on the figure's left edge, 8 above the figure's row (its own
+   4 and the row gap's 4). A horizontal stroke apart from the digits cannot join one, whatever the figure's colour. */
+.count-card::before {
   content: "";
-  display: inline-block;
-  width: var(--space-xxs);
-  height: 0.73em;
-  margin-right: var(--space-xs);
+  grid-area: bar;
+  justify-self: start;
+  width: 1.5rem;
+  height: var(--space-xxs);
+  margin-bottom: var(--space-xxs);
   background: var(--tone-ink);
 }
 .count-label {
@@ -951,8 +954,8 @@
     font-size: var(--font-size-body-sm);
     line-height: var(--lh-small);
   }
-  .count-value::before {
-    display: none;
+  .count-card::before {
+    display: none; /* a chip has its mark */
   }
 }
 

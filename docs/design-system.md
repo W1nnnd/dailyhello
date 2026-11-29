@@ -397,7 +397,7 @@ Staff watch the board all morning, so it stays a quiet working screen: the grey 
 |---|---|---|
 | Shape | 12px corners, 12 inside on all four sides, a 1.5px edge (hairline at rest, `hairline-strong` on hover) | a pill (the pill tabs' shape), 44px tall |
 | Figure | over its label, 24px/600 ink, tabular; the first card's 36px (the screen's largest figure: the `h1` is 28), in the centre's red while anyone needs follow-up (6.69:1); every figure row as tall as the lead's, so the five figures and labels each share a line | after its label, 16px/600 |
-| State | a 4px bar in the state's ink beside the figure, on the digits' baseline and as tall as they are; the label after the state's mark (the icon of its rows' chips; the call-back line's telephone for "To call back") | the mark only |
+| State | a short flat bar in the state's ink, 24 × 4, at the card's top left on the figure's left edge, 8 above the figure's row: lying flat and apart from the digits, it never reads as one (a bar standing beside the digits made a 2 read as 12; fix round 1); the label after the state's mark (the icon of its rows' chips; the call-back line's telephone for "To call back") | the mark only |
 | Chosen | the state's own tint as fill and a 1.5px edge in the state's ink: the card, its bar and its rows' chips share one colour, and purple stays the one main action | the same |
 | Zero | `0`, in the same style (the lead stays ink at zero) | the same |
 
