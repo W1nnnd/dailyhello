@@ -25,8 +25,19 @@ export function LoadFailed({ text, onRetry }: { text: string; onRetry: () => voi
   );
 }
 
-/** A designed empty panel: a picture from the set beside a line and what will appear here, left-aligned. */
-export function EmptyState({ picture, title, children }: { picture: ReactNode; title: string; children?: ReactNode }) {
+/** A designed empty panel: a picture from the set beside a line and what will appear here, left-aligned; under them,
+ *  when there is one, the action that fills it (`action`, a button or a link). */
+export function EmptyState({
+  picture,
+  title,
+  children,
+  action,
+}: {
+  picture: ReactNode;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="empty-state">
       {picture}
@@ -41,6 +52,7 @@ export function EmptyState({ picture, title, children }: { picture: ReactNode; t
         ) : (
           children && <p className="empty-state-text">{children}</p>
         )}
+        {action && <div className="empty-state-action">{action}</div>}
       </div>
     </div>
   );

@@ -134,10 +134,15 @@
 }
 .empty-state-title {
   font-weight: 600;
+  text-wrap: balance; /* a wrapped line never leaves its last word alone ("…at this centre / yet") */
 }
 .empty-state-text {
   color: var(--color-slate);
   text-wrap: balance; /* even lines: with keep-all, pretty still left "给您" alone */
+}
+.empty-state-action {
+  display: flex;
+  padding-top: var(--space-xs); /* 12 under the words (the column's 4 and 8): the action is a step apart */
 }
 :lang(zh-Hans) :is(.empty-state-words, .notice-body, .care-note-text, .away-empty) {
   word-break: keep-all; /* the lines break between words (Words), never inside one */

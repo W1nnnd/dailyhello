@@ -191,7 +191,7 @@ export default function EscalationPanel({
   const closingRef = useRef<HTMLFormElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false); // the case scrolls on under the pinned actions
+  const [more, setMore] = useState(false); // the case scrolls on under the pinned actions: its foot fades (staff.css)
 
   const markMore = useCallback(() => {
     const el = bodyRef.current;
@@ -608,7 +608,12 @@ export default function EscalationPanel({
         </div>
       ) : (
         <>
-          <div className="case-body" ref={bodyRef} onScroll={markMore}>
+          <div
+            className={mode === "closing" ? "case-body case-body-status" : "case-body"}
+            ref={bodyRef}
+            onScroll={markMore}
+            data-more={more}
+          >
             <div className="case-status">
               {closed ? (
                 <Badge
@@ -721,7 +726,7 @@ export default function EscalationPanel({
             )}
           </div>
 
-          <div className="case-foot" data-more={more}>
+          <div className="case-foot">
             {error?.at === "case" && (
               <p className="alert" role="alert">
                 {error.text}

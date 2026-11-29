@@ -220,7 +220,8 @@ test.each([
 });
 
 test("the summary strip counts each state, and follow-up apart", async () => {
-  board(() => [LIM_CENTRE, RAJAN, LIM_WAITING, TAN_WAITING, GOH, CHEN_AWAY]);
+  // A board has one row per senior: the second senior still to check in is another senior, not Lim again
+  board(() => [LIM_CENTRE, RAJAN, { ...LIM_WAITING, senior_id: 359, name: "Ng Poh Choo" }, TAN_WAITING, GOH, CHEN_AWAY]);
   renderAt("/staff");
   const strip = within(await main().findByRole("list", { name: "Today in numbers" }));
   const count = (label: string) => strip.getByText(label).closest("li");
@@ -498,7 +499,9 @@ test("a slower earlier board response never overwrites a newer one", async () =>
   });
   renderAt("/staff");
   expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Family asked at 10:01");
-  window.dispatchEvent(new Event("focus")); // refresh 2: hangs
+  await act(async () => {
+    window.dispatchEvent(new Event("focus")); // refresh 2: hangs
+  });
   await userEvent.click(screen.getByRole("button", { name: "11:00" })); // refresh 3: centre alerted
   await waitFor(async () => expect(await rowOf("Lim Boon Huat")).toHaveTextContent("Centre alerted at 11:01"));
   await act(async () => release?.());
@@ -1092,6 +1095,211 @@ test("a case from an earlier day offers Send and Close with outcome, and no Reco
   expect(todays.getAllByRole("button").map((b) => b.textContent)).toEqual(["Send", "Record check-in", "Close with outcome"]);
 });
 
+// --- Task 11: the count cards filter the board ----------------------------------------------------------------------
+
+const NG_WAITING = row("Ng Poh Choo", 361, { state: "WAITING", checked_in_at: null });
+const TAN_FAMILY = row("Tan Ah Mei", 354, {
+  state: "FAMILY_ALERTED",
+  checked_in_at: null,
+  escalation_id: 98,
+  escalation_stage: "family",
+  family_asked_at: sgt("10:31"),
+});
+/** Someone in every group: Lim and Rajan need follow-up, Ng is still to check in, Tan's family is asked, Wong is to
+ *  call back; Rajan, Wong and Goh checked in; Chen is away and Hal's case closed today. */
+const MIXED = [LIM_CENTRE, RAJAN, TAN_FAMILY, WONG_UNWELL, GOH, NG_WAITING, CHEN_AWAY, HAL_CLOSED];
+const EVERYONE = ["Lim Boon Huat", "Rajan Pillai", "Tan Ah Mei", "Wong Siew Lan", "Goh Kim Seng", "Ng Poh Choo", "Chen Mei Hua", "Hal Closed"];
+
+function numbers() {
+  return within(main().getByRole("list", { name: "Today in numbers" }));
+}
+/** A count card, by the words of its label (its count follows them in its name). */
+function card(label: string) {
+  return numbers().getByRole("button", { name: new RegExp(`^${label}`) });
+}
+/** The seniors the board lists now, in order. */
+async function listed() {
+  return (await boardRows()).filter((r) => r.querySelector("th")).map((r) => r.querySelector("th")!.textContent);
+}
+/** The line under the list's heading that says how many are shown. */
+function listCount() {
+  return within(main().getByRole("heading", { level: 2 }).closest("section")!).getByRole("status");
+}
+
+test("the board's first tile is the count that needs follow-up: five cards that filter, the other counts under them", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  await boardRows();
+  const cards = numbers().getAllByRole("button");
+  expect(cards.map((c) => c.querySelector(".count-label")?.textContent)).toEqual([
+    "Needs follow-up",
+    "Still to check in",
+    "Family asked",
+    "To call back",
+    "Checked in",
+  ]);
+  expect(cards.map((c) => c.querySelector(".count-value")?.textContent)).toEqual(["2", "1", "1", "1", "3"]);
+  expect(cards[0]).toHaveClass("count-lead"); // the count that needs action carries the screen's largest figure
+  for (const c of cards) expect(c).toHaveAttribute("aria-pressed", "false");
+  // Each card carries its state's mark, as the rows' chips do
+  expect(cards.map((c) => c.className.match(/tone-\w+/)?.[0])).toEqual([
+    "tone-centre",
+    "tone-waiting",
+    "tone-family",
+    "tone-waiting",
+    "tone-ok",
+  ]);
+  for (const c of cards) expect(c.querySelector(".count-label svg")).not.toBeNull();
+  // The counts that are not a group of their own stay readable under the cards
+  expect(numbers().getByText("Centre alerted").closest("li")).toHaveTextContent(/^Centre alerted 1$/);
+  expect(numbers().getByText("Away").closest("li")).toHaveTextContent(/^Away 1$/);
+  expect(numbers().getByText("Case closed").closest("li")).toHaveTextContent(/^Case closed 1$/);
+});
+
+test("each card lists its group, and choosing the chosen card again returns to everyone", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  expect(await listed()).toEqual(EVERYONE);
+  expect(main().getByRole("heading", { level: 2, name: "Today's seniors" })).toBeInTheDocument();
+  expect(listCount()).toHaveTextContent("8 seniors");
+  const groups: [string, string[]][] = [
+    ["Needs follow-up", ["Lim Boon Huat", "Rajan Pillai"]],
+    ["Still to check in", ["Ng Poh Choo"]],
+    ["Family asked", ["Tan Ah Mei"]],
+    ["To call back", ["Wong Siew Lan"]],
+    ["Checked in", ["Rajan Pillai", "Wong Siew Lan", "Goh Kim Seng"]],
+  ];
+  for (const [label, names] of groups) {
+    await userEvent.click(card(label));
+    expect(card(label)).toHaveAttribute("aria-pressed", "true");
+    expect(numbers().getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true")).toHaveLength(1);
+    expect(await listed()).toEqual(names);
+    // The list's heading names the group, and the line under it how many of all are shown
+    expect(main().getByRole("heading", { level: 2, name: label })).toBeInTheDocument();
+    expect(listCount()).toHaveTextContent(`${names.length} of 8 shown`);
+  }
+  await userEvent.click(card("Checked in"));
+  expect(card("Checked in")).toHaveAttribute("aria-pressed", "false");
+  expect(await listed()).toEqual(EVERYONE);
+  expect(main().getByRole("heading", { level: 2, name: "Today's seniors" })).toBeInTheDocument();
+  expect(listCount()).toHaveTextContent("8 seniors");
+});
+
+test("a card is a toggle button the keyboard reaches; Show all returns to everyone", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  await boardRows();
+  card("To call back").focus();
+  await userEvent.keyboard("{Enter}");
+  expect(card("To call back")).toHaveAttribute("aria-pressed", "true");
+  expect(await listed()).toEqual(["Wong Siew Lan"]);
+  await userEvent.keyboard(" ");
+  expect(card("To call back")).toHaveAttribute("aria-pressed", "false");
+  expect(await listed()).toEqual(EVERYONE);
+  expect(main().queryByRole("button", { name: "Show all" })).toBeNull(); // only while a group is chosen
+  await userEvent.click(card("Needs follow-up"));
+  await userEvent.click(main().getByRole("button", { name: "Show all" }));
+  expect(card("Needs follow-up")).toHaveAttribute("aria-pressed", "false");
+  expect(await listed()).toEqual(EVERYONE);
+});
+
+test("a group with no one in it prints 0 and says so in a line with a picture", async () => {
+  let rows: TodayRow[] = [LIM_CENTRE, GOH, CHEN_AWAY]; // no family is being asked
+  board(() => rows);
+  renderAt("/staff");
+  await boardRows();
+  expect(card("Family asked").querySelector(".count-value")).toHaveTextContent(/^0$/);
+  await userEvent.click(card("Family asked"));
+  expect(main().queryByRole("table", { name: TABLE })).not.toBeInTheDocument();
+  const line = main().getByText("No family is being asked now");
+  expect(line.closest(".empty-state")?.querySelector("[data-picture]")).toHaveAttribute("data-picture", "telephone");
+  expect(listCount()).toHaveTextContent("0 of 3 shown");
+  // Each group says it in its own words; the empty follow-up group says the page's own answer
+  const lines: [string, string, string][] = [
+    ["Needs follow-up", "No one needs follow-up now", "door"],
+    ["Still to check in", "No one is still to check in", "door"],
+    ["To call back", "No one to call back now", "telephone"],
+  ];
+  rows = [CHEN_AWAY]; // a quiet board: only Chen, who is away
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await waitFor(() => expect(card("Needs follow-up").querySelector(".count-value")).toHaveTextContent(/^0$/));
+  for (const [label, words, picture] of lines) {
+    await userEvent.click(card(label));
+    expect(main().getByText(words).closest(".empty-state")?.querySelector("[data-picture]")).toHaveAttribute(
+      "data-picture",
+      picture,
+    );
+  }
+  await userEvent.click(card("Checked in"));
+  expect(main().getByText("No one has checked in yet")).toBeInTheDocument();
+});
+
+test("a refresh keeps the chosen group, and the group follows the new rows", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let rows: TodayRow[] = [LIM_CENTRE, NG_WAITING, TAN_WAITING, GOH];
+  board(() => rows);
+  renderAt("/staff");
+  await boardRows();
+  await userEvent.click(card("Still to check in"));
+  expect(await listed()).toEqual(["Ng Poh Choo", "Tan Ah Mei"]);
+  // Ng checks in on her phone: at the next refresh she leaves the group, and the group stays chosen
+  rows = [LIM_CENTRE, { ...NG_WAITING, state: "CHECKED_IN", checked_in_at: sgt("09:10") }, TAN_WAITING, GOH];
+  await act(async () => {
+    vi.advanceTimersByTime(15_000);
+  });
+  await waitFor(async () => expect(await listed()).toEqual(["Tan Ah Mei"]));
+  expect(card("Still to check in")).toHaveAttribute("aria-pressed", "true");
+  expect(card("Still to check in").querySelector(".count-value")).toHaveTextContent(/^1$/);
+  expect(listCount()).toHaveTextContent("1 of 4 shown");
+  vi.useRealTimers();
+});
+
+test("a group that leaves out the senior whose call-back form is open closes the form; one that keeps them keeps it", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  await userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await userEvent.type(main().getByRole("textbox", { name: "What they said (optional)" }), "Resting at home");
+  // Wong checked in: still listed, the form and what was typed stay
+  await userEvent.click(card("Checked in"));
+  expect(main().getByRole("textbox", { name: "What they said (optional)" })).toHaveValue("Resting at home");
+  // Wong is not still to check in: the form closes with the row, and does not come back with everyone
+  await userEvent.click(card("Still to check in"));
+  expect(main().queryByRole("form")).not.toBeInTheDocument();
+  await userEvent.click(card("Still to check in"));
+  expect(main().queryByRole("form")).not.toBeInTheDocument();
+  expect(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" })).not.toHaveFocus();
+});
+
+test("with no seniors enrolled the board says so beside a picture and offers to enrol one", async () => {
+  board(() => []);
+  renderAt("/staff");
+  const line = await main().findByText("No seniors are enrolled at this centre yet");
+  const panel = line.closest(".empty-state") as HTMLElement;
+  expect(panel.querySelector("[data-picture]")).toHaveAttribute("data-picture", "door");
+  expect(within(panel).getByRole("link", { name: "Enrol a senior" })).toHaveAttribute("href", "/staff/seniors/new");
+});
+
+test("the board has one h1, and its list is a section under an h2 that names it", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  await boardRows();
+  expect(main().getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  const list = main().getByRole("region", { name: "Today's seniors" });
+  expect(within(list).getByRole("heading", { level: 2, name: "Today's seniors" })).toBeInTheDocument();
+  expect(within(list).getByRole("table", { name: TABLE })).toBeInTheDocument();
+});
+
+test("the follow-up panel marks its case as scrolling on under the actions on the scroller itself", async () => {
+  board(() => ELEVEN);
+  renderAt("/staff");
+  const panel = await openPanel();
+  await panel.findByText("Lim Mei Ling asked by SMS");
+  // jsdom lays nothing out, so nothing is cut off here: the mark is there, and says so
+  expect(document.querySelector(".case-body")).toHaveAttribute("data-more", "false");
+});
+
 // --- Chinese -------------------------------------------------------------------------------------------------------
 
 const ZH = { lang: "zh" } as const;
@@ -1112,6 +1320,7 @@ const DATA_WORDS = [
   "Chen Mei Hua",
   "Hal Closed",
   "Ng Soo Lian",
+  "Ng Poh Choo",
   "Koh Lay Hoon",
   "Yeo Bee Lian",
   "Ho Kwee Eng",
@@ -1147,7 +1356,7 @@ test("the board in Chinese has no English left", async () => {
     { ...LIM_CENTRE, follow_up: { ...OPEN_CALL, id: 80 } },
     // centre alerted, no case yet: Check in; family asked with and without a time; a case from earlier days
     row("Koh Lay Hoon", 365, { state: "CENTRE_ALERTED", checked_in_at: null }),
-    row("Tan Ah Mei", 354, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_id: 98, family_asked_at: sgt("10:01") }),
+    row("Tan Ah Mei", 371, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_id: 98, family_asked_at: sgt("10:01") }),
     row("Yeo Bee Lian", 366, { state: "FAMILY_ALERTED", checked_in_at: null, escalation_id: 99 }),
     row("Ng Soo Lian", 364, { unclosed_earlier: 2, escalation_id: 95 }),
     RAJAN,
@@ -1207,6 +1416,38 @@ test("the board's headline counts in Chinese", async () => {
   const heading = await main().findByRole("heading", { level: 1 });
   expect(heading).toHaveTextContent("2 位长者需要跟进");
   expect(heading.closest("header")).toHaveTextContent("1 位还没报平安");
+});
+
+test("the count cards, a chosen group and an empty one in Chinese have no English left", async () => {
+  inChinese();
+  board(() => MIXED);
+  const { container, unmount } = renderAt("/staff", ZH);
+  await boardRows();
+  const cards = within(main().getByRole("list", { name: "今日概况" })).getAllByRole("button");
+  expect(cards.map((c) => c.querySelector(".count-label")?.textContent)).toEqual(["需要跟进", "尚未报平安", "已询问家属", "待回电", "已报平安"]);
+  expect(main().getByRole("heading", { level: 2, name: "今天的长者" })).toBeInTheDocument();
+  expect(main().getByText("共 8 位长者")).toBeInTheDocument();
+  expectNoEnglish(container, DATA_WORDS);
+  await userEvent.click(cards[1]); // still to check in
+  expect(main().getByRole("heading", { level: 2, name: "尚未报平安" })).toBeInTheDocument();
+  expect(main().getByText("共 8 位，显示 1 位")).toBeInTheDocument();
+  expectNoEnglish(container, DATA_WORDS); // a chosen group, with Show all
+  unmount();
+
+  board(() => [CHEN_AWAY]);
+  const quiet = renderAt("/staff", ZH);
+  await boardRows();
+  for (const [n, words] of [
+    [0, "现在没有长者需要跟进"],
+    [1, "没有尚未报平安的长者"],
+    [2, "现在没有正在询问的家属"],
+    [3, "现在没有待回电的长者"],
+    [4, "还没有长者报平安"],
+  ] as const) {
+    await userEvent.click(within(main().getByRole("list", { name: "今日概况" })).getAllByRole("button")[n]);
+    expect(main().getByText(words)).toBeInTheDocument();
+    expectNoEnglish(quiet.container, DATA_WORDS);
+  }
 });
 
 test("the follow-up panel in Chinese has no English left", async () => {

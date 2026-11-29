@@ -2,7 +2,7 @@
    (design-system.md): tables at 16px, reading text at 18px, labels at 15px and nothing under 14px; 48px controls,
    44px buttons inside rows, rows of 60px or more; every size in rem so a larger browser text size scales it all.
    8px control corners, 12px cards; pills only for the tab row. The page sits in the shell's 1100px column (also at
-   1280), so the title, the strip and the tables share the top bar's two edges. With the follow-up panel open the
+   1280), so the title, the count cards and the tables share the top bar's two edges. With the follow-up panel open the
    board narrows from the right: 1100 = 612 + 24 + 464. */
 
 .staff-page {
@@ -48,11 +48,16 @@
   outline: none; /* takes focus only when a closed case's row button has gone; not a control */
 }
 .staff-answer-rest {
-  min-height: 1.5em; /* one line, kept when empty so the strip and the board never jump */
+  min-height: 1.5em; /* one line, kept when empty so what follows never jumps */
   color: var(--color-charcoal);
   font-size: var(--font-size-subtitle);
   line-height: 1.5;
   text-wrap: balance; /* a wrapped sub-title never leaves one character alone on a line */
+}
+/* Chinese: the line breaks after a "；" or at a space, never inside a word ("正在询 / 问") */
+:lang(zh-Hans) .staff-answer-rest {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .staff-stamp {
   color: var(--color-slate);
@@ -61,41 +66,177 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- the summary strip: one container split by hairlines, label over value ---------- */
-.strip {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: 1px;
+/* ---------- the count cards: the board's five groups, each a filter for the list under them ----------
+   The taste skill's dealt pattern (accent-ladder, "count cards that filter"): five equal cards on one row, 8 apart:
+   1100 = 5 x 213.6 + 4 x 8, each with 12 inside on all four sides. Each card is its figure over its label: the
+   figure at heading size with a thin bar in its state's ink beside it, standing on the digits' baseline as tall as
+   they are; the label (15px) after the state's mark, the mark of its rows' chips. The first card is the count that
+   needs follow-up: its figure, 36px, is the screen's largest (the others are 24, the title 28). Every figure row is
+   as tall as the lead's, so the five figures and the five labels each stand on one line. Zero prints as 0, in the
+   same style.
+   A chosen card takes its own state's tint and a 1.5px edge in its state's ink (the edge is there at rest, in the
+   hairline, so nothing moves): the card, its bar and its rows' chips share one colour, and purple stays the one main
+   action. The counts that are not a group of their own (centre alerted, away, case closed) are a quiet line under
+   the cards. */
+.count-numbers,
+.count-cards {
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--color-hairline); /* shows through the 1px gaps as the dividers */
   list-style: none;
 }
-.strip-cell {
+.count-numbers {
   display: grid;
-  gap: var(--space-xxs);
-  padding: var(--space-sm) var(--space-lg);
-  background: var(--color-canvas);
+  gap: var(--space-xs);
+  min-width: 0;
 }
-.strip-label {
+.count-groups {
+  min-width: 0;
+}
+.count-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+.count-item {
+  display: grid; /* the card fills its cell: the five share one height */
+  min-width: 0;
+}
+.count-card {
+  --tone-ink: var(--color-ink);
+  --tone-bg: var(--color-canvas);
+  display: grid;
+  grid-template-areas: "value" "label";
+  grid-template-rows: minmax(calc(var(--font-size-heading-2) * 1.2), auto) auto;
+  row-gap: var(--space-xxs);
+  min-width: 0;
+  padding: var(--space-sm);
+  border: 1.5px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion), border-color var(--motion);
+}
+.count-card:hover {
+  border-color: var(--color-hairline-strong);
+}
+.count-card[aria-pressed="true"] {
+  border-color: var(--tone-ink);
+  background: var(--tone-bg);
+}
+.tone-centre {
+  --tone-ink: var(--state-centre-ink);
+  --tone-bg: var(--state-centre-bg);
+}
+.tone-waiting {
+  --tone-ink: var(--state-waiting-ink);
+  --tone-bg: var(--state-waiting-bg);
+}
+.tone-family {
+  --tone-ink: var(--state-family-ink);
+  --tone-bg: var(--state-family-bg);
+}
+.tone-ok {
+  --tone-ink: var(--state-ok-ink);
+  --tone-bg: var(--state-ok-bg);
+}
+.count-value {
+  grid-area: value;
+  align-self: end; /* the figure stands at the foot of its row: the five figures share one baseline */
+  font-size: var(--font-size-heading-4);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.count-lead .count-value {
+  font-size: var(--font-size-heading-2);
+}
+/* Someone needs follow-up: the lead figure is the screen's one red figure (6.7:1 on white, 5.4:1 on the rose). A zero
+   stays ink, as every other zero. */
+.count-alert .count-value {
+  color: var(--state-centre-ink);
+}
+/* The state's bar beside the figure: on the digits' baseline, as tall as a digit (Inter's figures are 0.73em) */
+.count-value::before {
+  content: "";
+  display: inline-block;
+  width: var(--space-xxs);
+  height: 0.73em;
+  margin-right: var(--space-xs);
+  background: var(--tone-ink);
+}
+.count-label {
+  display: flex;
+  grid-area: label;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
   color: var(--color-slate);
   font-size: var(--font-size-caption);
   line-height: 1.4;
+  text-wrap: balance;
 }
-.strip-value {
+.count-label .icon {
+  color: var(--tone-ink); /* the state's mark, in the state's ink (4.6:1 or more on white and on its own tint) */
+}
+/* The counts that are not a group: centre alerted (a part of "needs follow-up"), away, and case closed on a day
+   with one. Labels in slate, figures in ink at 600. */
+.count-others {
+  min-width: 0;
+}
+.count-others ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs) var(--space-lg);
+  margin: 0;
+  padding: 0;
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+  list-style: none;
+}
+.count-others li {
+  white-space: nowrap; /* a label never leaves its figure */
+}
+.count-other-value {
   color: var(--color-ink);
-  font-size: var(--font-size-heading-4);
   font-weight: 600;
-  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
-.strip-alert .strip-value,
-.strip-alert .strip-label {
-  color: var(--state-centre-ink);
+
+/* ---------- the list under the cards: its heading names the group shown, and how many ----------
+   The page's 24 between the title, the cards and the list; 12 inside the list, from its heading to its rows. */
+.board-list {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--space-md);
+}
+.list-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xxs) var(--space-sm);
+  min-width: 0;
+}
+.list-count {
+  color: var(--color-slate);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--lh-small);
+  font-variant-numeric: tabular-nums;
+}
+/* Show all: its words, not its hover box, end on the board's right edge; its 44px target reaches 8px into the gaps
+   above and below the heading's line, so the heading is as tall with it as without it and the list never jumps */
+.list-all {
+  margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-xs)) 0;
 }
 
 /* ---------- dense staff tables ---------- */
@@ -322,12 +463,18 @@
 }
 .case-body {
   display: grid;
-  flex: 1 1 auto;
+  flex: 0 1 auto; /* as tall as the case, never taller: the actions follow it, and are pinned only when it scrolls */
   align-content: start;
   gap: var(--space-lg);
   min-height: 96px; /* never squeezed to a sliver under the actions */
   padding: var(--space-xxs) var(--space-xl) var(--space-lg); /* the padding is inside the scroller */
   overflow-y: auto;
+}
+/* In the close step the case is its status line alone: it never shrinks, and the outcomes follow it directly (on a
+   phone's sheet too, with no band between). If the form is taller than the screen, the whole panel scrolls. */
+.case-body-status {
+  flex-shrink: 0;
+  min-height: 0;
 }
 .case-foot {
   display: grid;
@@ -335,11 +482,13 @@
   gap: var(--space-sm);
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   border-top: 1px solid var(--color-hairline);
-  transition: box-shadow var(--motion);
 }
-/* The case scrolls on under the pinned actions: the foot's edge says so, so it never reads as cut off. */
-.case-foot[data-more="true"] {
-  box-shadow: var(--shadow-2); /* taste-skill-ignore: a pinned bar over scrolling content */
+/* The case scrolls on under the pinned actions: while there is more, its last 40px fade out at the scroller's foot, so
+   a line cut there reads as "more below", never as cut off. Scrolled to the end, the fade is gone and the last line
+   is whole. A mask on the scroller, not a fill: nothing is painted. */
+.case-body[data-more="true"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-xxxl)), transparent); /* taste-skill-ignore: a scroll cue, a mask not a fill */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-xxxl)), transparent); /* taste-skill-ignore: a scroll cue, a mask not a fill */
 }
 .case-title {
   display: grid;
@@ -743,44 +892,75 @@
   font-size: var(--font-size-body-sm);
 }
 
-/* ---------- the strip's width: each label on one line ----------
-   The board's strip holds six to eight counts. On a wide page each cell is at least as wide as its label, so
-   "Needs follow-up" never breaks; the eight labels and their padding need about 63rem. When the page is narrower than
-   that (a smaller window, a tablet, or a larger text size) the counts wrap into rows of four while each cell still
-   holds its label on one line (41rem: four cells of 10rem), else three, and two on a phone. The cells of the last row
-   grow to fill it, whatever the count: the strip never ends in empty cells, and seven counts read 4 + 3, not 3 + 3 + 1. */
-.today-page {
-  container: today / inline-size;
-}
-@media (min-width: 1025px) {
-  .strip {
-    grid-auto-columns: minmax(max-content, 1fr);
+/* ---------- the count cards on a narrower page ----------
+   Five across need each label on one line: the longest, "Needs follow-up" with its mark, is 140px at 100% (8.75rem),
+   so a card needs 8.75rem + 2 x 12 + 3 and five need 54.2rem at 100% and 1042px with the text at 125% (the column is
+   1100). Under 54.5rem of page (a tablet; a laptop window under about 940px) they are three over two on a six-column
+   grid, the second row's two cards each as wide as one and a half of the first's, so both rows end on the same two
+   edges. */
+@container today (min-width: 40rem) and (max-width: 54.49rem) {
+  .count-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-}
-@container today (max-width: 63.99rem) {
-  .strip {
-    display: flex;
-    flex-wrap: wrap;
+  .count-item {
+    grid-column: span 2;
   }
-  .strip-cell {
-    flex: 1 0 calc((100% - 2px) / 3 - 0.5px); /* three to a row (two 1px dividers); the last row's cells grow */
-  }
-}
-@container today (min-width: 41rem) and (max-width: 63.99rem) {
-  .strip-cell {
-    flex-basis: calc((100% - 3px) / 4 - 0.5px); /* four to a row */
+  .count-item:nth-child(n + 4) {
+    grid-column: span 3;
   }
 }
 
-/* ---------- phone: the strip in two columns, the volunteer select full width ---------- */
+/* ---------- the count cards on a narrow page: one row of chips ----------
+   Under 40rem of page (a phone; a tablet with the text at 125%) five cards would squeeze their labels: they become one
+   row of pill chips (the design system's pill tabs), each its mark, its label and its count, 44px tall, that scrolls
+   sideways inside its own row (no scrollbar shown; a chip cut by the screen's edge says there is more) and never the
+   page. The row runs to the screen's edges, so a chip slides out of sight past the gutter, not under it; the quiet
+   line is not in the row, and stays put under its start. The bar is the cards' own: a chip has its mark. */
+.today-page {
+  container: today / inline-size;
+}
+@container today (max-width: 39.99rem) {
+  .count-cards {
+    grid-template-columns: none;
+    grid-auto-columns: max-content;
+    grid-auto-flow: column;
+    margin-right: calc(-1 * var(--gutter));
+    margin-left: calc(-1 * var(--gutter));
+    padding: var(--space-xxs) var(--gutter); /* room for the focus ring, which the scroller would otherwise clip */
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+  .count-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .count-card {
+    grid-template-areas: "label value";
+    grid-template-rows: none;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: var(--space-xs);
+    min-height: var(--target-min);
+    padding: 0 var(--space-md);
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+  }
+  .count-value,
+  .count-lead .count-value {
+    align-self: center;
+    font-size: var(--font-size-body-sm);
+    line-height: var(--lh-small);
+  }
+  .count-value::before {
+    display: none;
+  }
+}
+
+/* ---------- phone: the volunteer select full width ---------- */
 @media (max-width: 640px) {
   .tasks .assign {
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
-  }
-  .strip-cell {
-    flex-basis: calc((100% - 1px) / 2 - 0.5px); /* two to a row; an odd last cell fills its row */
-    padding: var(--space-sm) var(--space-md);
   }
 }
 
