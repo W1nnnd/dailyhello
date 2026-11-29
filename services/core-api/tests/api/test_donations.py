@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Allocation, AuditEntry, ItemRequest, Pledge, StockLot, Task, User
+from app.models import Allocation, AuditEntry, ItemCategory, ItemRequest, Pledge, StockLot, Task, User
 from tests.factories import keys, make_centre, messages, make_donor, make_senior, make_staff, make_volunteer
 
 TODAY = date(2026, 12, 1)  # the `clock` fixture reads 10:00 SGT on this day
@@ -126,6 +126,23 @@ def test_request_is_allocated_at_once_when_stock_allows(w):
     [a] = w.db.scalars(select(Allocation))
     assert (a.request_id, a.lot_id, a.qty) == (r.json()["id"], lot.id, 1)
     assert w.db.scalars(select(Task)).first() is None  # collect: no delivery task
+
+
+def test_over_limit_refusal_names_a_category_the_catalogue_lacks_by_its_database_name(w, owner_session):
+    """A category added to the database without a catalogue entry is still refused in words, never with a 500."""
+    owner_session.add(ItemCategory(code="umbrella", name="Umbrella", monthly_limit=1, is_food=False,
+                                   is_appliance=False))
+    owner_session.commit()
+    try:
+        r = w.request("umbrella", 2)
+        assert r.status_code == 422 and r.json() == {"error": "over_monthly_limit",
+                                                     "message": "You can ask for 1 Umbrella a month"}
+        r = w.request("umbrella", 2, headers=w.senior_h | {"Accept-Language": "zh"})
+        assert r.status_code == 422 and r.json() == {"error": "over_monthly_limit",
+                                                     "message": "您每月最多可以申请 1 件 Umbrella"}
+    finally:
+        owner_session.query(ItemCategory).filter_by(code="umbrella").delete()  # reference data the other tests read
+        owner_session.commit()
 
 
 def test_request_over_monthly_limit_is_refused(w, clock):

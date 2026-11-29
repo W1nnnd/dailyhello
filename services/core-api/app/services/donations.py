@@ -194,8 +194,10 @@ def create_request(session: Session, user: User, category_code: str, qty: int, d
     used = _used_this_month(session, user.id, now).get(category.code, 0)
     if qty > allowance_left(category.monthly_limit, used):
         session.rollback()
+        # The catalogue's name in the reader's language; a category it lacks keeps the database's name.
+        key = f"category.{category.code}"
         raise Invalid("over_monthly_limit", text("error.over_monthly_limit", limit=category.monthly_limit,
-                                                  category=text(f"category.{category.code}")))
+                                                  category=text(key) if key in CATALOGUE else category.name))
     request = ItemRequest(centre_id=user.centre_id, senior_id=user.id, category=category.code, qty=qty,
                           delivery=delivery, status="queued", created_at=now)
     session.add(request)
