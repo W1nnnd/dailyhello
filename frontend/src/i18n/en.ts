@@ -812,6 +812,7 @@ export const en = {
   "staff.audit.field.address": "address",
   "staff.audit.field.staff_notes": "staff notes",
   "staff.audit.field.visit_note": "visit note",
+  "staff.audit.field.language": "language",
   "staff.audit.field.details": "details",
   "staff.audit.list_and": "{head} and {last}",
   "staff.audit.pieces": "{count}",

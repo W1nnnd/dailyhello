@@ -5,7 +5,7 @@
 import { useState } from "react";
 
 import { AwayForm, AwayList, useAbsences } from "../../components/AwayDates";
-import { EmptyState } from "../../components/MemberPage";
+import EmptyState from "../../components/EmptyState";
 import { Suitcase } from "../../components/pictures";
 import { useI18n } from "../../i18n";
 import { todayOn } from "../awayDates";

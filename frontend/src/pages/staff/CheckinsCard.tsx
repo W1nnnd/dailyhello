@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { CheckinDayOut, Mood } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
-import { EmptyState } from "../../components/MemberPage";
+import EmptyState from "../../components/EmptyState";
 import { Door } from "../../components/pictures";
 import { Key, Translate, useI18n } from "../../i18n";
 import { formatSgtTime } from "../../utils/time";

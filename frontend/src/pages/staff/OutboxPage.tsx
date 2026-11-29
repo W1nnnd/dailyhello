@@ -4,7 +4,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { OutboxOut } from "../../api/types";
-import { EmptyState } from "../../components/MemberPage";
+import EmptyState from "../../components/EmptyState";
 import { Telephone } from "../../components/pictures";
 import { useI18n } from "../../i18n";
 import { LoadFailed } from "./shared";

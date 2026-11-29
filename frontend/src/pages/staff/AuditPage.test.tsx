@@ -5,7 +5,7 @@ import type { AuditOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
 import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
-import { reply } from "../../test/mockApi";
+import { askedIn, reply } from "../../test/mockApi";
 import { Key, translate } from "../../i18n";
 import { auditSentence } from "./AuditPage";
 
@@ -338,4 +338,50 @@ test("an away entry with no days leaves no dangling comma, in either language", 
   expect(auditSentence(entry("absence.added", { detail: { reason: "In hospital" } }), tr, "zh")).toBe("标记 Lim Boon Huat 外出：住院");
   expect(auditSentence(entry("absence.added", { detail: {} }), tr, "zh")).toBe("标记 Lim Boon Huat 外出");
   expect(auditSentence(entry("absence.removed", { detail: {} }), tr, "zh")).toBe("移除了 Lim Boon Huat 的外出日期");
+});
+
+test("a senior's language change is said in words in either language, never as the field's code", () => {
+  const changed = entry("senior.updated", { detail: { fields: ["language"] } });
+  expect(auditSentence(changed, (key, params) => translate("en", key, params), "en")).toBe("Changed Lim Boon Huat's language");
+  expect(auditSentence(changed, (key, params) => translate("zh", key, params), "zh")).toBe("修改了 Lim Boon Huat 的语言");
+  const more = entry("senior.updated", { detail: { fields: ["care_note", "language"] } });
+  expect(auditSentence(more, (key, params) => translate("zh", key, params), "zh")).toBe("修改了 Lim Boon Huat 的探访备注和语言");
+});
+
+test("a senior's language change in the Chinese log has no English left", async () => {
+  signedInAs(STAFF, { "GET /api/audit?limit=50": [entry("senior.updated", { detail: { fields: ["language"] } })] });
+  const { container } = renderAt("/staff/audit", { lang: "zh" });
+  const table = await main().findByRole("table", { name: "操作记录" });
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent("修改了 Lim Boon Huat 的语言");
+  expectNoEnglish(container, ZH_NAMES);
+});
+
+test("a switch of language in place asks again for the rows on screen, so the server's subjects follow", async () => {
+  // The server writes goods in a subject in the language each request asks for; Show more has already been pressed.
+  const goods = (zh: boolean, i: number) =>
+    entry("item_request.created", {
+      id: 5000 + i,
+      entity_type: "item_request",
+      subject: zh ? "食用油（2 升） × 1，给 Tan Ah Mei" : "Cooking oil (2 L) × 1 for Tan Ah Mei",
+    });
+  const page = (size: number) => (_body: unknown, init: RequestInit) =>
+    Array.from({ length: size === 50 ? 50 : 60 }, (_, i) => goods(askedIn(init) === "zh", i));
+  const api = signedInAs(STAFF, {
+    "GET /api/audit?limit=50": page(50),
+    "GET /api/audit?limit=100": page(100),
+    "PATCH /api/auth/me": { ...STAFF, language: "zh" },
+  });
+  const { container } = renderAt("/staff/audit");
+  const table = await main().findByRole("table", { name: "Activity" });
+  await userEvent.click(main().getByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(61));
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Cooking oil (2 L) × 1 for Tan Ah Mei");
+
+  await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
+  const zhTable = await main().findByRole("table", { name: "操作记录" });
+  await waitFor(() => expect(within(zhTable).getAllByRole("row")[1]).toHaveTextContent("食用油（2 升） × 1，给 Tan Ah Mei"));
+  expect(within(zhTable).getAllByRole("row")).toHaveLength(61); // the rows already shown, not a first page again
+  const asked = api.mock.calls.filter(([url]) => String(url).includes("/api/audit")).map(([url]) => String(url).split("?")[1]);
+  expect(asked).toEqual(["limit=50", "limit=100", "limit=100"]);
+  expectNoEnglish(container, ZH_NAMES);
 });

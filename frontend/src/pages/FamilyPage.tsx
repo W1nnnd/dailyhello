@@ -5,10 +5,11 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DayState, FamilyDayOut, FamilyEscalationOut, FamilyReply, FamilySeniorOut } from "../api/types";
+import EmptyState from "../components/EmptyState";
 import { IconAlert, IconAway, IconCheck, IconClock, IconPhone, IconPlus, IconSettled } from "../components/icons";
 import { AwayForm, AwayList, useAbsences } from "../components/AwayDates";
 import { Words } from "../components/Keep";
-import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
+import { LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
 import { BlockSunrise, PageBand, Suitcase, Telephone } from "../components/pictures";
 import { Key, Translate, useI18n } from "../i18n";

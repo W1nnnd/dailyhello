@@ -9,6 +9,7 @@ import { Key, useI18n } from "../i18n";
 import type { TimeOfDay } from "../utils/time";
 import { BrandMark } from "./Brand";
 import DemoClock from "./DemoClock";
+import { Words } from "./Keep";
 import LanguageSwitch from "./LanguageSwitch";
 import { BlockSunrise } from "./pictures";
 
@@ -77,7 +78,10 @@ export function SignedOutPage({ time, title, lead, senior = false, children }: S
       </div>
       <header className="auth-hello">
         <h1 className="hello">{title}</h1>
-        <p className="sub">{lead}</p>
+        {/* Chinese breaks only between words here (auth.css: keep-all), so a long clause is never cut inside one */}
+        <p className="sub">
+          <Words text={lead} />
+        </p>
       </header>
       <BlockSunrise className="auth-scene" time={time} />
       {children}

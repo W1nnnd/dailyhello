@@ -5,7 +5,7 @@ import type { VolunteerTaskOut } from "../api/types";
 import { renderAt, signedInAs } from "../test/app";
 import { testUser } from "../test/users";
 import { expectNoEnglish } from "../test/chinese";
-import { reply, requestsTo } from "../test/mockApi";
+import { askedIn, reply, requestsTo } from "../test/mockApi";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -478,6 +478,32 @@ test("the volunteer page in Chinese has no English left: saved, no task, and a l
   const second = renderAt("/volunteer", ZH);
   expect(await main().findByRole("alert")).toHaveTextContent("现在无法加载您的任务。请稍后再试");
   expectNoEnglish(second.container, NAMES);
+});
+
+// --- Final review: a switch of language in place ------------------------------------------------------------------
+
+test("a switch of language in place asks again for the tasks, so the server's meal and goods lines follow; a half-typed note stays", async () => {
+  // The server writes the meal line and the goods in the language each request asks for.
+  withTasks(() => [], {
+    "GET /api/me/tasks": (_body: unknown, init: RequestInit) =>
+      askedIn(init) === "zh" ? [MEAL_ZH, VISIT, GOODS_ZH] : [MEAL, VISIT, GOODS],
+    "PATCH /api/auth/me": { ...AHMAD, language: "zh" },
+  });
+  const { container } = renderAt("/volunteer");
+  const [visit, meal, goods] = await cards();
+  expect(meal).toHaveTextContent("Fishball noodles from Ah Seng, Redhill Food Centre");
+  expect(goods).toHaveTextContent("Rice (5 kg bag) × 1");
+  await userEvent.click(within(visit).getByRole("button", { name: "Couldn't finish" }));
+  await userEvent.type(within(visit).getByLabelText("What happened?"), "No one answered");
+
+  await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
+  const [visitZh, mealZh, goodsZh] = await zhCards();
+  await waitFor(() => expect(mealZh).toHaveTextContent("鱼丸汤面，来自 Ah Seng，Redhill Food Centre"));
+  expect(goodsZh).toHaveTextContent("白米（5 公斤） × 1");
+  expect(goodsZh).toHaveTextContent("食用油（2 升） × 1");
+  expect(within(visitZh).getByLabelText("发生了什么？")).toHaveValue("No one answered");
+  // The care note and the reason are typed by people, and never translated.
+  expectNoEnglish(container, [...NAMES, VISIT.care_note!, "No one answered"]);
 });
 
 // --- Task 10: the band, a task card with its service's picture and tint, the window first ----------------------

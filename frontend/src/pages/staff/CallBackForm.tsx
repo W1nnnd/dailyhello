@@ -1,5 +1,6 @@
 // The in-row form for a call-back: what the senior said (optional), then "Save call" or "Cancel". It sits in the row
-// under the senior's board row, on the stock page's row-form grid.
+// under the senior's board row, on the stock page's row-form grid. What is typed is the board's (`draft`, `onDraft`),
+// so it outlasts the form when a chosen group leaves the row out.
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, postJson } from "../../api/client";
@@ -12,16 +13,20 @@ const MAX_NOTE = 500;
 export default function CallBackForm({
   followUpId,
   name,
+  draft = "",
+  onDraft,
   onSaved,
   onCancel,
 }: {
   followUpId: number;
   name: string;
+  draft?: string; // what was typed in this call-back's form before, when it closed without Save or Cancel
+  onDraft?: (note: string) => void;
   onSaved: () => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(draft);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const id = useId();
@@ -55,7 +60,10 @@ export default function CallBackForm({
           autoComplete="off"
           maxLength={MAX_NOTE}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => {
+            setNote(e.target.value);
+            onDraft?.(e.target.value);
+          }}
         />
       </div>
       <div className="form-buttons">

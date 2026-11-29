@@ -7,10 +7,10 @@ import { ReactNode, useCallback, useEffect, useId, useRef, useState } from "reac
 
 import { apiFetch, postJson } from "../../api/client";
 import type { DemoClockOut, StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut } from "../../api/types";
+import EmptyState from "../../components/EmptyState";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconBox, IconCheck, IconClock, IconClose } from "../../components/icons";
 import Keep from "../../components/Keep";
-import { EmptyState } from "../../components/MemberPage";
 import { Carton, ProvisionBag } from "../../components/pictures";
 import { categoryName, Key, Translate, useI18n } from "../../i18n";
 import { sgtDate } from "../../utils/time";

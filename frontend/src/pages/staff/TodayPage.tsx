@@ -10,11 +10,11 @@ import { Link } from "react-router-dom";
 import { apiFetch, postJson } from "../../api/client";
 import type { ConcernOut, DemoClockOut, FollowUpOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
 import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
+import EmptyState from "../../components/EmptyState";
 import EscalationPanel, { usePanelBeside } from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconCheck, IconClock, IconPhone } from "../../components/icons";
-import Keep from "../../components/Keep";
-import { EmptyState } from "../../components/MemberPage";
+import Keep, { Words } from "../../components/Keep";
 import { Door, PictureProps, Telephone } from "../../components/pictures";
 import { categoryName, Key, Lang, useI18n } from "../../i18n";
 import { formatSgtTime, sgtDate } from "../../utils/time";
@@ -82,6 +82,8 @@ export function answer(rows: TodayRow[], { t, tn, lang }: Pick<I18n, "t" | "tn" 
   const waiting = rows.filter((r) => notYet(r) && !needsFollowUp(r)).length;
   const family = rows.filter((r) => r.state === "FAMILY_ALERTED" && !needsFollowUp(r)).length;
   const calls = rows.filter(toCallBack).length;
+  // No one enrolled: the heading says so, not that everyone is accounted for
+  if (rows.length === 0) return { lead: t("staff.seniors.none_title"), rest: null };
   if (follow === 0 && waiting === 0 && family === 0 && calls === 0) {
     return { lead: t("staff.today.lead_all"), rest: null };
   }
@@ -293,26 +295,32 @@ const GOODS_STATUS: Record<string, Key> = {
   failed: "staff.delivery.not_delivered",
 };
 
-/** A delivery as [what, where it stands]: the status never breaks, and a wrapped line breaks before it. */
-type DeliveryLine = [ReactNode, string];
+/** A delivery as [what, where it stands, the gap between them]: the status never breaks, and a wrapped line breaks
+ *  before it. In English a space; in Chinese one space before a time ("午餐 12:00 至 13:00", the rule of one space
+ *  between Chinese and a digit), none before a word ("晚餐已送达") or after a full-width comma. */
+type DeliveryLine = [ReactNode, string, string];
 
-function mealLine(m: TodayMeal, { t }: I18n): DeliveryLine {
+function mealLine(m: TodayMeal, { t, lang }: I18n): DeliveryLine {
   const name = t(m.meal === "lunch" ? "common.meal.lunch" : "common.meal.dinner");
-  if (m.status === "placed")
-    return [name, t("common.time_span", { from: formatSgtTime(m.window_start), to: formatSgtTime(m.window_end) })];
   const word = MEAL_STATUS[m.status];
-  return [name, word ? t(word) : ""];
+  const status =
+    m.status === "placed"
+      ? t("common.time_span", { from: formatSgtTime(m.window_start), to: formatSgtTime(m.window_end) })
+      : word
+        ? t(word)
+        : "";
+  return [name, status, lang === "en" || /^[A-Za-z0-9]/.test(status) ? " " : ""];
 }
 
 function goodsLine(g: TodayGoods, { t, lang }: I18n): DeliveryLine {
   // The category is named in the reader's language by its code; a code the dictionary lacks shows the server's name
   const what = `${categoryName(lang, g.category, g.category_name)} × ${g.qty}${MARKS[lang].pause}`;
   const word = GOODS_STATUS[g.task_status];
-  return [<Keep text={what} />, word ? t(word) : g.task_status];
+  return [<Keep text={what} />, word ? t(word) : g.task_status, lang === "en" ? " " : ""];
 }
 
 function deliveries(r: TodayRow, i: I18n): ReactNode {
-  const { t, tn, lang } = i;
+  const { t, tn } = i;
   const lines = [...r.meals.map((m) => mealLine(m, i)), ...r.goods.map((g) => goodsLine(g, i))];
   if (lines.length === 0 && r.overdue_deliveries === 0)
     return (
@@ -322,11 +330,10 @@ function deliveries(r: TodayRow, i: I18n): ReactNode {
     );
   return (
     <div className="deliveries">
-      {lines.map(([what, status], n) => (
+      {lines.map(([what, status, gap], n) => (
         <span key={n} className="delivery">
           <span>{what}</span>
-          {/* in English a space follows the comma; in Chinese nothing follows a full-width mark */}
-          {lang === "en" && " "}
+          {gap}
           <span className="delivery-status">{status}</span>
         </span>
       ))}
@@ -364,6 +371,9 @@ export default function TodayPage() {
   const [recording, setRecording] = useState<number | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [calling, setCalling] = useState<number | null>(null); // the senior whose call-back form is open
+  // What was typed in each call-back's form, by its id: kept when the form closes with its row (a chosen group leaves
+  // the senior out), dropped by Cancel and by a save
+  const callDrafts = useRef(new Map<number, string>());
   // The panel is open beside the board, not as a sheet over it. Said once, here: it sets the class that folds
   // "Meals and goods" away (staff.css) and the words line's span, so the two cannot disagree.
   const beside = usePanelBeside() && open !== null;
@@ -459,12 +469,14 @@ export default function TodayPage() {
     setCalling(r.senior_id);
   }
 
-  function cancelCallBack(seniorId: number) {
+  function cancelCallBack(followUpId: number, seniorId: number) {
+    callDrafts.current.delete(followUpId);
     returnCallFocus.current = seniorId; // the trigger comes back on the next render; focus it then
     setCalling(null);
   }
 
   async function savedCallBack(followUpId: number, seniorId: number) {
+    callDrafts.current.delete(followUpId);
     focusCalled.current = { followUpId, seniorId };
     setCalling(null);
     await load();
@@ -476,7 +488,7 @@ export default function TodayPage() {
   }
 
   /** Choose a group (or none: everyone). The call-back form of a senior the group leaves out closes with its row, so
-   *  it never comes back empty when the row does; focus stays on the card. */
+   *  it never comes back by itself; what was typed in it waits for that row's Mark called. Focus stays on the card. */
   function choose(next: GroupId | null) {
     setGroup(next);
     const callRow = calling === null ? undefined : board?.rows.find((r) => r.senior_id === calling);
@@ -688,8 +700,10 @@ export default function TodayPage() {
                               <CallBackForm
                                 followUpId={call.id}
                                 name={r.name}
+                                draft={callDrafts.current.get(call.id)}
+                                onDraft={(note) => callDrafts.current.set(call.id, note)}
                                 onSaved={() => savedCallBack(call.id, r.senior_id)}
-                                onCancel={() => cancelCallBack(r.senior_id)}
+                                onCancel={() => cancelCallBack(call.id, r.senior_id)}
                               />
                             </td>
                           </tr>
@@ -725,7 +739,7 @@ export default function TodayPage() {
     <div className="staff-page today-page">
       {/* The line is always there, so the cards and the board never jump when it has nothing to say */}
       <StaffHead
-        title={said ? said.lead : t("shell.nav.today")}
+        title={said ? <Words text={said.lead} /> : t("shell.nav.today")}
         line={said?.rest}
         aside={stamp && <p className="staff-stamp">{stamp}</p>}
         headingRef={headingRef}

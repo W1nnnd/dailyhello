@@ -46,6 +46,12 @@
 .staff-answer h1 {
   text-wrap: balance;
 }
+/* Chinese: the title breaks at a space or between the words `Words` marks (the board's answer), never inside one
+   ("报平 / 安"); a run with no such place still breaks anywhere, so it never leaves its column */
+:lang(zh-Hans) .staff-answer h1 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .staff-answer h1:focus {
   outline: none; /* takes focus only when a closed case's row button has gone; not a control */
 }

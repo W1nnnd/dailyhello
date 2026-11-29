@@ -1272,6 +1272,26 @@ test("a group that leaves out the senior whose call-back form is open closes the
   expect(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" })).not.toHaveFocus();
 });
 
+test("a group that leaves out the senior whose call-back form is open keeps what was typed for Mark called; Cancel drops it", async () => {
+  board(() => MIXED);
+  renderAt("/staff");
+  const note = () => main().getByRole("textbox", { name: "What they said (optional)" });
+  const markCalled = async () =>
+    userEvent.click(within(await rowOf("Wong Siew Lan")).getByRole("button", { name: "Mark called: Wong Siew Lan" }));
+  await markCalled();
+  await userEvent.type(note(), "Resting at home");
+  // Wong is not still to check in: the form closes with the row, and what was typed is kept
+  await userEvent.click(card("Still to check in"));
+  expect(main().queryByRole("form")).not.toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Show all" }));
+  await markCalled();
+  expect(note()).toHaveValue("Resting at home");
+  // Cancel means "not now, and not this": the next form starts empty
+  await userEvent.click(main().getByRole("button", { name: "Cancel" }));
+  await markCalled();
+  expect(note()).toHaveValue("");
+});
+
 test("with no seniors enrolled the board says so beside a picture and offers to enrol one", async () => {
   board(() => []);
   renderAt("/staff");
@@ -1566,6 +1586,47 @@ test("a goods line in Chinese names the category from its code, with nothing aft
   renderAt("/staff", ZH);
   const lines = within(await rowOf("Goh Kim Seng")).getAllByText((_, el) => el?.classList.contains("delivery") ?? false);
   expect(lines.map((l) => l.textContent)).toEqual(["成人纸尿片（包） × 2，待安排", "Mystery box × 2，在途中"]);
+});
+
+test("a meal line in Chinese keeps one space between the meal and its time, and none before a word", async () => {
+  inChinese();
+  const meal = (m: "lunch" | "dinner", status: "placed" | "delivered" | "failed") => ({
+    meal: m,
+    dish_name: "Fish porridge",
+    stall_name: "Ah Lim Stall",
+    window_start: sgt("12:00"),
+    window_end: sgt("13:00"),
+    status,
+  });
+  board(() => [{ ...GOH, goods: [], overdue_deliveries: 0, meals: [meal("lunch", "placed"), meal("dinner", "delivered"), meal("dinner", "failed")] }]);
+  renderAt("/staff", ZH);
+  const lines = within(await rowOf("Goh Kim Seng")).getAllByText((_, el) => el?.classList.contains("delivery") ?? false);
+  expect(lines.map((l) => l.textContent)).toEqual(["午餐 12:00 至 13:00", "晚餐已送达", "晚餐未送达"]);
+});
+
+test("the board's Chinese heading may break only between words, never inside 报平安", async () => {
+  inChinese();
+  board(() => [GOH, CHEN_AWAY, HAL_CLOSED]); // a quiet day: "所有长者都已报平安或已有安排"
+  renderAt("/staff", ZH);
+  await boardRows();
+  const h1 = main().getByRole("heading", { level: 1 });
+  expect(h1.textContent).toBe("所有长者都已报平安或已有安排"); // the words themselves are untouched
+  const pieces = h1.innerHTML.split("<wbr>");
+  expect(pieces.length).toBeGreaterThan(2);
+  expect(pieces.some((p) => p.includes("报平安"))).toBe(true);
+});
+
+test("with no seniors enrolled the page's heading says so, in either language", async () => {
+  board(() => []);
+  const en = renderAt("/staff");
+  expect(await main().findByRole("heading", { level: 1, name: "No seniors enrolled yet" })).toBeInTheDocument();
+  expect(main().getByText("No seniors are enrolled at this centre yet")).toBeInTheDocument();
+  en.unmount();
+  board(() => []);
+  const zh = renderAt("/staff", ZH);
+  expect(await main().findByText("这个中心还没有登记长者")).toBeInTheDocument();
+  expect(main().getByRole("heading", { level: 1 }).textContent).toBe("还没有登记长者");
+  expectNoEnglish(zh.container, DATA_WORDS);
 });
 
 test("a call-back saved when nothing focusable is left does not take focus on a later refresh", async () => {

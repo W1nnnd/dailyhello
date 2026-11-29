@@ -5,8 +5,8 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "../../api/client";
 import type { AuditOut, Outcome } from "../../api/types";
+import EmptyState from "../../components/EmptyState";
 import Keep from "../../components/Keep";
-import { EmptyState } from "../../components/MemberPage";
 import { Door } from "../../components/pictures";
 import { currentLang, Key, Lang, Translate, useI18n } from "../../i18n";
 import { awayDays, dayParts, formatSgtTime, sgtDate } from "../../utils/time";
@@ -26,6 +26,7 @@ const FIELD_WORDS: Record<string, Key> = {
   y: "staff.audit.field.address",
   staff_notes: "staff.audit.field.staff_notes",
   care_note: "staff.audit.field.visit_note",
+  language: "staff.audit.field.language",
 };
 
 const LIST_COMMA: Record<Lang, string> = { en: ", ", zh: "、" };
@@ -222,9 +223,12 @@ export default function AuditPage() {
     }
   }, []);
 
+  // The server writes each entry's subject in the language asked for, so a switch asks again for the rows on screen:
+  // as many as are shown (`limit` changes only once a load has landed, and Show more loads its new size itself, so
+  // `limit` is not a reason to run this).
   useEffect(() => {
-    load(PAGE);
-  }, [load]);
+    load(limit);
+  }, [load, lang]);
 
   async function more() {
     setLoadingMore(true);

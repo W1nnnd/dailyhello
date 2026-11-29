@@ -4,9 +4,9 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 
 import { apiFetch, postJson } from "../../api/client";
 import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
+import EmptyState from "../../components/EmptyState";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconClock } from "../../components/icons";
-import { EmptyState } from "../../components/MemberPage";
 import { Door } from "../../components/pictures";
 import { TASK_KIND } from "../../components/taskKinds";
 import { Key, Lang, Translate, useI18n } from "../../i18n";
@@ -60,7 +60,7 @@ export default function TasksPage() {
   const [volunteers, setVolunteers] = useState<StaffUserOut[]>([]);
   const [today, setToday] = useState<string | null>(null);
 
-  const latest = useRef(0); // switching tabs quickly: only the newest request may land
+  const latest = useRef(0); // switching tabs or language quickly: only the newest request may land
 
   const load = useCallback(async (which: Scope) => {
     const id = ++latest.current;
@@ -73,10 +73,16 @@ export default function TasksPage() {
     }
   }, []);
 
+  // A new tab starts blank.
   useEffect(() => {
     setTasks(null);
+  }, [scope]);
+
+  // The server writes what each task is in the language asked for, so a switch asks for the rows again; they stay on
+  // screen while it does, and a volunteer chosen in a row stays chosen.
+  useEffect(() => {
     load(scope);
-  }, [load, scope]);
+  }, [load, scope, lang]);
 
   useEffect(() => {
     apiFetch<StaffUserOut[]>("/api/users?role=volunteer")

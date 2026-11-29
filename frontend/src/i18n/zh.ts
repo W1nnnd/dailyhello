@@ -813,6 +813,7 @@ export const zh: Record<keyof typeof en, string> = {
   "staff.audit.field.address": "地址",
   "staff.audit.field.staff_notes": "职员备注",
   "staff.audit.field.visit_note": "探访备注",
+  "staff.audit.field.language": "语言",
   "staff.audit.field.details": "资料",
   "staff.audit.list_and": "{head}和{last}",
   "staff.audit.pieces": "{count} 件",

@@ -5,9 +5,9 @@ import { FormEvent, useEffect, useId, useState } from "react";
 
 import { ApiError, apiFetch, postJson } from "../../api/client";
 import type { ContactIn, ContactOut, CreateUserIn, Language, SeniorDetailOut, StaffUserOut, UserOut } from "../../api/types";
+import EmptyState from "../../components/EmptyState";
 import { errorText } from "../../components/ErrorMessage";
 import { IconPlus } from "../../components/icons";
-import { EmptyState } from "../../components/MemberPage";
 import { Telephone } from "../../components/pictures";
 import { Key, useI18n } from "../../i18n";
 import { Field, FieldErrors, FormButtons, placeErrors } from "./forms";

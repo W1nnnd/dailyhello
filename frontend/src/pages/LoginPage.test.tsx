@@ -264,6 +264,19 @@ describe("the sign-in page in Chinese has no English left", () => {
   });
 });
 
+test("the tagline in Chinese may break only between words, never inside 报平安, on both sign-in pages", async () => {
+  mockApi({ "GET /api/centres": [] });
+  for (const path of ["/login?mode=senior", "/register"]) {
+    const { container, unmount } = renderAt(path, { lang: "zh" });
+    const sub = container.querySelector(".auth-hello .sub")!;
+    const pieces = sub.innerHTML.split("<wbr>");
+    expect(pieces.length, path).toBeGreaterThan(2); // a clause wider than the screen breaks between its words
+    expect(sub.textContent, path).not.toMatch(/[A-Za-z]{2}/);
+    if (path.startsWith("/login")) expect(pieces.some((p) => p.includes("报平安"))).toBe(true); // whole, in one piece
+    unmount();
+  }
+});
+
 test("an error already shown is rewritten when the language switches", async () => {
   const fetchMock = mockApi({});
   renderLogin("/login?mode=senior");

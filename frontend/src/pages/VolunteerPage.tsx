@@ -6,9 +6,10 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { TaskDoneIn, VolunteerTaskOut } from "../api/types";
+import EmptyState from "../components/EmptyState";
 import { IconCheck, IconInfo } from "../components/icons";
 import Keep, { ItemName, Words } from "../components/Keep";
-import { EmptyState, LoadFailed, MemberPage } from "../components/MemberPage";
+import { LoadFailed, MemberPage } from "../components/MemberPage";
 import Notices from "../components/Notices";
 import { BlockSunrise, Door, PageBand } from "../components/pictures";
 import { TASK_KIND } from "../components/taskKinds";
@@ -38,25 +39,30 @@ type Mode = "done" | "failed";
 type Answering = { id: number; mode: Mode } | null;
 
 export default function VolunteerPage() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [tasks, setTasks] = useState<VolunteerTaskOut[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [answering, setAnswering] = useState<Answering>(null);
   const [flash, setFlash] = useState<"saved" | "changed" | null>(null);
   const flashRef = useRef<HTMLParagraphElement>(null);
+  const latest = useRef(0); // a switch of language asks again: only the newest answer may land
 
   const load = useCallback(async () => {
+    const id = ++latest.current;
     setLoadFailed(false);
     try {
-      setTasks((await apiFetch<VolunteerTaskOut[]>("/api/me/tasks")).slice().sort(byWindow));
+      const list = await apiFetch<VolunteerTaskOut[]>("/api/me/tasks");
+      if (id === latest.current) setTasks(list.slice().sort(byWindow));
     } catch {
-      setLoadFailed(true);
+      if (id === latest.current) setLoadFailed(true);
     }
   }, []);
 
+  // The server writes each task's meal and goods in the language asked for, so a switch asks for them again. The
+  // cards stay while it does: an open step keeps what was typed in it.
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, lang]);
 
   useEffect(() => {
     if (flash) flashRef.current?.focus(); // the card the focus was in has gone

@@ -6,8 +6,8 @@ import { Link } from "react-router-dom";
 
 import { apiFetch } from "../../api/client";
 import type { SeniorListOut } from "../../api/types";
+import EmptyState from "../../components/EmptyState";
 import { IconPlus } from "../../components/icons";
-import { EmptyState } from "../../components/MemberPage";
 import { Door } from "../../components/pictures";
 import { useI18n } from "../../i18n";
 import { checkinWindow, dietWord, formatPhone, LoadFailed } from "./shared";

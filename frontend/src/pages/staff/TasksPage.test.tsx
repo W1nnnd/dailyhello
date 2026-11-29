@@ -5,7 +5,7 @@ import type { StaffTaskOut, StaffUserOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
 import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
-import { reply, requestsTo } from "../../test/mockApi";
+import { askedIn, reply, requestsTo } from "../../test/mockApi";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -354,4 +354,24 @@ test("tasks in Chinese: an empty Today tab has no English left", async () => {
   expect(await main().findByText("今天没有任务")).toBeInTheDocument();
   expect(main().getByText("送达时段在今天的任务会显示在这里")).toBeInTheDocument();
   expectNoEnglish(container, ["Nur Aisyah"]);
+});
+
+test("a switch of language in place asks again for the tasks, so the server's words for what to do follow; a chosen volunteer stays", async () => {
+  // The server writes each task's "what" in the language each request asks for.
+  tasksApi(() => [], () => [], {
+    "GET /api/tasks?scope=todo": (_body: unknown, init: RequestInit) => (askedIn(init) === "zh" ? [ZH_MEAL, ZH_GOODS] : [MEAL, GOODS]),
+    "PATCH /api/auth/me": { ...STAFF, language: "zh" },
+  });
+  const { container } = renderAt("/staff/tasks");
+  const [meal, goods] = await rowsOf();
+  expect(meal).toHaveTextContent("Fishball noodles from Ah Seng, Redhill Food Centre");
+  expect(goods).toHaveTextContent("Adult diapers (pack) × 2");
+  await userEvent.selectOptions(within(meal).getByRole("combobox", { name: "Volunteer for Tan Ah Mei" }), "Ahmad Ismail");
+
+  await userEvent.click(screen.getByRole("button", { name: "切换到中文" }));
+  const [mealZh, goodsZh] = await rowsOf("任务");
+  await waitFor(() => expect(mealZh).toHaveTextContent("鱼丸面，Ah Seng，Redhill Food Centre"));
+  expect(goodsZh).toHaveTextContent("成人纸尿片（包） × 2");
+  expect(within(mealZh).getByRole("combobox", { name: "为 Tan Ah Mei 选择义工" })).toHaveValue("340");
+  expectNoEnglish(container, ZH_NAMES);
 });
