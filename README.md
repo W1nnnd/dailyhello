@@ -51,8 +51,9 @@ rebuilds it, and sets the demo clock to 08:00 Singapore time today. It prints th
 | Seniors | `+6580000001` (Mdm Tan Ah Mei) ... `+6580000008` (Ng Poh Choo, reads Chinese); Mr Lim Boon Huat is `+6580000002` | PIN `246810` |
 
 Today is nearly empty, so the demo script can run from the start: everyone except Mdm Tan and Mr Lim has already
-checked in (Chen Mei Hua is away in hospital), Mr Goh answered "not good" so there is one call-back for staff, no case is
-open and no meal is ordered. The 28 days before it hold check-ins, past cases, delivered meals and donation stock.
+checked in (Chen Mei Hua is away in hospital), Mr Goh answered "not good" so there is one call-back for staff, one
+case from an earlier day is open (Rajan Pillai's, from yesterday; he has no family contact) and no meal is ordered.
+The 28 days before it hold check-ins, past cases, delivered meals and donation stock.
 The secrets in the table are for the demo only. The code has them in one place, the seed file
 (`services/core-api/app/seed/demo.py`); no test or other source file repeats them. They are written out here and
 in the development plan (`docs/开发计划.md`).
@@ -75,6 +76,31 @@ windows is not enough), then start it with (macOS Chrome ignores `--lang`):
 ```
 
 This sets the language for that Chrome process only; no system setting is changed.
+
+## Languages
+
+The app reads in English and in Simplified Chinese (Singapore usage). Both are complete: every page, every message and
+every error. The two demo accounts that read Chinese are Ng Poh Choo and Ng Hui Min, in the demo table above; the
+others read English.
+
+- **Where the choice is stored.** A signed-in person's choice is `users.language` (`en` or `zh`, default `en`),
+  changed with `PATCH /api/auth/me`. A visitor who has not signed in has it in the browser (`localStorage`, key
+  `dh_lang`); a first visit follows the browser's language. Once signed in, the account's language wins.
+- **Whose language each sentence follows.** A page and an error follow the reader: the page's language, and for an
+  error the first tag of the request's `Accept-Language` header. A text message or an in-app message follows its
+  recipient's `users.language`, at the moment it is sent. Away reasons are stored in English and shown in the
+  reader's language. Chinese stall and dish names are stored with the English ones (`name_zh` in hawker-directory;
+  `dish_name_zh` and `stall_name_zh` on a meal order).
+- **Where the words are.** The page: `frontend/src/i18n/en.ts` and `zh.ts` (`zh.ts` must have exactly the keys of
+  `en.ts`; the type checker fails otherwise). The server: the catalogue in `services/core-api/app/i18n.py`, one
+  entry per sentence with an `en` and a `zh` text.
+- **Adding a language.** Write a new dictionary file beside `en.ts`, and give every catalogue entry in `i18n.py` a
+  text for it. Then add the code in the places that list the languages: one entry in `LANGS`, the `Lang` type and
+  `DICTIONARIES` in `frontend/src/i18n/index.tsx`; the `Lang` type and `request_lang` in `app/i18n.py`; the `Language`
+  type in `app/schemas.py`; and a new migration that widens the check constraint `ck_users_language` (the code
+  list is in the model and in the database). Names of stalls and dishes need one more column each. This is a little
+  more than a dictionary, a catalogue column and a `LANGS` entry: the code lists the language in those other places
+  too.
 
 ## Run all tests
 
@@ -254,5 +280,12 @@ off and remove the reset workflow.
 - The scheduled tick runs only from 08:00 to 16:00 Singapore time (see above).
 - A family contact cannot be removed or replaced once added. A contact linked by mistake keeps seeing that senior's
   check-ins until the link is deleted in the database.
+- Chinese uses the device's own fonts; no Chinese font is downloaded, so the shapes of the characters differ a
+  little from one device to another.
+- A message that was already sent stays in the language it was written in. The Outbox shows what was sent, so a
+  person who changes language later still reads older messages in the old one.
+- Hawker centre names are not translated: a Chinese reader sees them as NEA publishes them. Anything a person typed
+  (a name, a note, an address) is shown as it was typed.
+- The Chinese wording was written without a review by a second reader.
 - The activity log shows the latest 200 entries only, and cannot be filtered by senior or by action. A centre with
   many seniors fills that in less than a day.

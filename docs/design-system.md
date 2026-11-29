@@ -4,7 +4,7 @@ Source: a design system the user supplied on 2026-11-26, an analysis of Notion's
 
 ## Adaptations (controller rulings)
 
-1. **Font.** Use Inter via Google Fonts, then fall back to `-apple-system, system-ui, 'Segoe UI', Helvetica, sans-serif`. The source's font, Notion Sans, is proprietary and not available, and the source lists Inter as its own fallback.
+1. **Font.** Inter, served by the app itself (`@fontsource-variable/inter`, imported in `frontend/src/main.tsx`; no request goes to a font service), then the device's own fonts: `-apple-system, system-ui, 'Segoe UI', Helvetica`, then the device's Chinese fonts (PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC), then `sans-serif`. The stack is `--font-sans` in `frontend/src/styles/tokens.css`. No Chinese web font is downloaded: a file is several MB. The source's font, Notion Sans, is proprietary and not available, and the source lists Inter as its own fallback.
 2. **App, not marketing.** Use the tokens and these components: buttons, cards, inputs, tabs, badges, tables, navigation. Do not build the navy hero band, pricing tiers, logo wall, workspace mockup or footer. This is an app.
 3. **Two densities, one language.**
    - **Staff** (`.staff`) uses the source scale as is: body-md 16px for reading, body-sm 14px for dense tables, 44px inputs and 40–44px buttons.
@@ -25,6 +25,16 @@ Source: a design system the user supplied on 2026-11-26, an analysis of Notion's
 7. **Accessibility overrides the source.** Wherever the source conflicts with WCAG AA contrast or the senior sizes, the accessible value wins.
    - Focus ring: 2px `primary`, plus offset.
    - Never signal state by colour alone. Always pair it with a word and an icon.
+
+## Two languages
+
+The app reads in English and Simplified Chinese. Neither has its own layout: the sizes, tokens and components in this file apply to both.
+
+- **Type sizes.** The same in both languages. Chinese is not set larger or smaller (see "Age-friendly design", "Type scale").
+- **Spaces.** `tidyChinese` (`frontend/src/i18n/index.tsx`) settles them after a sentence is filled in: none between Chinese and Chinese; one between Chinese and a Latin letter or a digit; none inside a date (`2026年12月1日`, `11月26日至12月3日`). The server's `tidy_chinese` is the same rule.
+- **Line breaks.** Chinese text uses `word-break: keep-all`, and the `Words` component (`frontend/src/components/Keep.tsx`) puts a break between words, so a line is cut between words and never inside one. A particle stays with the word it belongs to, and a date stays on one line.
+- **Nothing left in English.** On a Chinese page every word is Chinese except names (people, hawker centres) and what a person typed.
+- **Fonts.** The device's own Chinese fonts, as in adaptation 1.
 
 ## Tokens (from the source)
 

@@ -30,5 +30,9 @@ jobs:
           fi
           # --retry gives a sleeping free Render service time to wake up: up to four 60-second attempts with
           # 20 seconds between them, about 5 minutes, inside the 6-minute job timeout.
-          curl -fsS -X POST "$CORE_API_URL/api/internal/tick" -H "X-Service-Token: $SERVICE_TOKEN" \
-            --max-time 60 --retry 3 --retry-delay 20
+          answer=$(curl -fsS -X POST "$CORE_API_URL/api/internal/tick" -H "X-Service-Token: $SERVICE_TOKEN" \
+            --max-time 60 --retry 3 --retry-delay 20)
+          echo "$answer"
+          # "failed" counts the seniors whose turn raised an error: the run is red then, so it is seen.
+          echo "$answer" | python3 -c 'import json, sys; sys.exit(1 if json.load(sys.stdin)["failed"] > 0 else 0)' \
+            || { echo "The tick reported failures (failed > 0)."; exit 1; }
