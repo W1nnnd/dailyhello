@@ -21,7 +21,7 @@ const DONOR_VIEW: [Key, Key][] = [
 
 export default function RegisterDonorPage() {
   const { user, login } = useAuth();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [centres, setCentres] = useState<CentreOut[] | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -49,7 +49,14 @@ export default function RegisterDonorPage() {
     setBusy(true);
     setError(null);
     try {
-      const body: RegisterDonorIn = { name: name.trim(), email: email.trim(), password, centre_id: Number(centreId) };
+      // The account starts in the language the form was filled in, so the donor's first page reads the same.
+      const body: RegisterDonorIn = {
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        centre_id: Number(centreId),
+        language: lang,
+      };
       await postJson<UserOut>("/api/auth/register-donor", body);
       await login(body.email, password);
     } catch (err) {

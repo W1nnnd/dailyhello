@@ -29,7 +29,10 @@ function validationFields(detail: ValidationDetail[]): Record<string, string> {
   return fields;
 }
 
-function validationMessage(detail: ValidationDetail[]): string {
+/** One line for the reader. In English each sentence follows its field's name, as FastAPI words it. In Chinese the
+ *  field's name is a machine word in English, so the server's Chinese sentences stand alone. */
+function validationMessage(detail: ValidationDetail[], lang: string | null): string {
+  if (/^zh/i.test(lang ?? "")) return detail.map((d) => d.msg ?? "").join("；");
   return detail
     .map((d) => {
       const field = fieldOf(d);
@@ -38,10 +41,11 @@ function validationMessage(detail: ValidationDetail[]): string {
     .join("; ");
 }
 
-async function toError(res: Response): Promise<ApiError> {
+/** `lang` is the language the request asked the server to answer in. */
+async function toError(res: Response, lang: string | null): Promise<ApiError> {
   const body = await res.json().catch(() => ({}));
   if (Array.isArray(body.detail)) {
-    return new ApiError(res.status, "validation_error", validationMessage(body.detail), validationFields(body.detail));
+    return new ApiError(res.status, "validation_error", validationMessage(body.detail, lang), validationFields(body.detail));
   }
   return new ApiError(res.status, body.error ?? "http_error", body.message || res.statusText || translate(currentLang(), "error.request_failed"));
 }
@@ -55,7 +59,7 @@ export async function apiRequest(path: string, init: RequestInit = {}): Promise<
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
-    const err = await toError(res);
+    const err = await toError(res, headers.get("Accept-Language"));
     // Only an invalid or expired session signs the user out; a wrong password when signing is a 401 too.
     if (res.status === 401 && token && err.error === "invalid_token") {
       sessionStorage.removeItem(TOKEN_KEY);

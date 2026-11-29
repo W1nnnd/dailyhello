@@ -45,6 +45,8 @@ export interface RegisterDonorIn {
   email: string;
   password: string;
   centre_id: number;
+  /** The language the form was filled in; the new account starts in it ("en" when left out). */
+  language?: Language;
 }
 
 /** `set_to` must carry a timezone, e.g. "2026-12-01T10:00:00+08:00". */

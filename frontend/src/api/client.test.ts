@@ -53,6 +53,18 @@ test("validation errors become a readable message", async () => {
   expect(err).toMatchObject({ status: 422, error: "validation_error", message: "secret: String should have at least 8 characters" });
 });
 
+test("a validation error asked for in Chinese names no field: the server's Chinese sentences alone, joined in Chinese", async () => {
+  mockFetch(422, {
+    detail: [
+      { loc: ["body", "email"], msg: "请输入有效的电邮地址" },
+      { loc: ["body", "password"], msg: "至少需要 8 个字符" },
+    ],
+  });
+  const err = (await apiFetch("/api/auth/register-donor", { headers: { "Accept-Language": "zh" } }).catch((e) => e)) as ApiError;
+  expect(err).toMatchObject({ status: 422, error: "validation_error", message: "请输入有效的电邮地址；至少需要 8 个字符" });
+  expect(err.fields).toEqual({ email: "请输入有效的电邮地址", password: "至少需要 8 个字符" });
+});
+
 test("validation errors list the fields that failed, so a form can show each one beside its field", async () => {
   mockFetch(422, {
     detail: [

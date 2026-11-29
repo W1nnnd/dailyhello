@@ -44,7 +44,7 @@ test("a new donor registers, is signed in with the same details and lands on /do
   expect(await screen.findByRole("heading", { name: "My donations" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/donor");
   expect(requestsTo(fetchMock, "POST /api/auth/register-donor")).toEqual([
-    { name: "Grace Ong", email: GRACE_EMAIL, password: "give-rice-2026", centre_id: 2 },
+    { name: "Grace Ong", email: GRACE_EMAIL, password: "give-rice-2026", centre_id: 2, language: "en" },
   ]);
   expect(requestsTo(fetchMock, "POST /api/auth/login")).toEqual([{ email: GRACE_EMAIL, password: "give-rice-2026" }]);
 });
@@ -57,6 +57,19 @@ test("an email already in use is reported and the donor stays on the form", asyn
   renderRegister();
   await fillAndSubmit();
   expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email already exists");
+  expect(window.location.pathname).toBe("/register");
+});
+
+test("the server's check of a field is shown in English as FastAPI words it, after the field's name", async () => {
+  mockApi({
+    "GET /api/centres": CENTRES,
+    "POST /api/auth/register-donor": reply(422, {
+      detail: [{ type: "value_error", loc: ["body", "email"], msg: "value is not a valid email address", input: "grace@example" }],
+    }),
+  });
+  renderRegister();
+  await fillAndSubmit();
+  expect(await screen.findByRole("alert")).toHaveTextContent(/^email: value is not a valid email address$/);
   expect(window.location.pathname).toBe("/register");
 });
 
@@ -128,6 +141,42 @@ describe("the donor registration page in Chinese has no English left", () => {
     await fillInChinese();
     expect(await screen.findByRole("alert")).toHaveTextContent("这个电邮地址已经注册过账户了");
     expectNoEnglish(container, NAMES);
+  });
+
+  test("with the server's check of a field shown, and no English field name before it", async () => {
+    // An address the browser accepts and the server's email check refuses (no dot after the @).
+    mockApi({
+      "GET /api/centres": CENTRES,
+      "POST /api/auth/register-donor": reply(422, {
+        detail: [{ type: "value_error", loc: ["body", "email"], msg: "请输入有效的电邮地址", input: "grace@example" }],
+      }),
+    });
+    const { container } = renderAt("/register", { lang: "zh" });
+    await fillInChinese();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^请输入有效的电邮地址$/);
+    expectNoEnglish(container, NAMES);
+  });
+
+  test("a donor who registers in Chinese gets an account in Chinese and lands on a Chinese /donor", async () => {
+    // The server keeps the language it is sent ("en" when none), and the sign-in answers with the stored account.
+    let stored = "en";
+    const fetchMock = mockApi({
+      "GET /api/centres": CENTRES,
+      "POST /api/auth/register-donor": (body: { language?: string }) => {
+        stored = body.language ?? "en";
+        return reply(201, { ...DONOR, language: stored });
+      },
+      "POST /api/auth/login": () => ({ access_token: "tok", token_type: "bearer", user: { ...DONOR, language: stored } }),
+    });
+    renderAt("/register", { lang: "zh" });
+    await fillInChinese();
+
+    expect(await screen.findByRole("heading", { name: "我的捐赠" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/donor");
+    expect(document.documentElement.lang).toBe("zh-Hans");
+    expect(requestsTo(fetchMock, "POST /api/auth/register-donor")).toEqual([
+      { name: "Grace Ong", email: GRACE_EMAIL, password: "give-rice-2026", centre_id: 2, language: "zh" },
+    ]);
   });
 
   test("when the centres cannot be loaded", async () => {
