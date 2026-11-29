@@ -95,12 +95,19 @@ others read English.
   `en.ts`; the type checker fails otherwise). The server: the catalogue in `services/core-api/app/i18n.py`, one
   entry per sentence with an `en` and a `zh` text.
 - **Adding a language.** Write a new dictionary file beside `en.ts`, and give every catalogue entry in `i18n.py` a
-  text for it. Then add the code in the places that list the languages: one entry in `LANGS`, the `Lang` type and
-  `DICTIONARIES` in `frontend/src/i18n/index.tsx`; the `Lang` type and `request_lang` in `app/i18n.py`; the `Language`
-  type in `app/schemas.py`; and a new migration that widens the check constraint `ck_users_language` (the code
-  list is in the model and in the database). Names of stalls and dishes need one more column each. This is a little
-  more than a dictionary, a catalogue column and a `LANGS` entry: the code lists the language in those other places
-  too.
+  text for it. Then name the language in every place that lists or branches on the pair `en`/`zh` (found by
+  searching the code for `"zh"`):
+  - frontend: `LANGS`, `Lang`, `DICTIONARIES`, the browser-language detection (it only tells `zh` from the rest) and
+    the check that a saved value is a language, all in `frontend/src/i18n/index.tsx`; the `?lang=` check in
+    `frontend/src/main.tsx`; the `Language` type in `frontend/src/api/types.ts`; the date and time wording in
+    `frontend/src/utils/time.ts`; and the line-break helpers in `frontend/src/components/Keep.tsx` if the new
+    language needs its own rules.
+  - core-api: `Lang`, `request_lang`, the date wording and the spacing rule in `services/core-api/app/i18n.py`; the
+    `Language` type in `app/schemas.py`; the validation-error wording in `app/errors.py`; the check constraint
+    `ck_users_language` in `app/models.py`, with a new migration that widens it.
+  - Names of stalls and dishes need one more column each (see above).
+
+  This is more than a dictionary, a catalogue column and a `LANGS` entry.
 
 ## Run all tests
 
