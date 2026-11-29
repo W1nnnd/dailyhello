@@ -101,9 +101,11 @@
 }
 /* The cards: rows of two on one grid, every card the grid's own child, so the two cards of a row share its top and
    bottom lines and the columns share theirs down the page: 1100 = 538 + 24 + 538. The history spans both. A card
-   shorter than its row-mate keeps its content at the top; its one action (Add a family contact, Reset PIN) stands at
-   its foot. While a card is being edited, it and its row-mate keep their own heights, so the mate is not stretched to
-   the form's (a row is an odd card and the even one after it; the history, last, spans its own row). */
+   shorter than its row-mate keeps its content at the top and lets its own foot take the spare height: its one action
+   (Add a family contact, Reset PIN) stands at its foot, an empty list's panel fills it; a card with neither (Notes,
+   Away dates with a period) keeps its spare height at its foot, under all its content. While a card is being edited,
+   it and its row-mate keep their own heights, so the mate is not stretched to the form's (a row is an odd card and
+   the even one after it; the history, last, spans its own row). */
 .record-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -129,10 +131,14 @@
 .record-card > * {
   min-width: 0;
 }
-/* An empty list in a card: the grey step at the 16 / 20 of the away box it replaced, so a card with one (no away date,
-   no family contact) stays the height of its row-mate */
+/* An empty list in a card: the grey step at the 16 / 20 of the away box it replaced. In a row taller than its card it
+   takes the card's spare height (its picture and words stay on its centre line), so the card's foot is the panel's,
+   not a hole */
 .record-card .empty-state {
   padding: var(--space-md) var(--space-lg);
+}
+.record-card > .empty-state {
+  flex-grow: 1;
 }
 .record-card > .form-buttons:last-child {
   margin-top: auto; /* the card's one action at its foot when the row is taller than the card */
@@ -205,6 +211,7 @@
 }
 .note {
   display: grid;
+  align-content: start; /* side by side, a shorter note keeps its text under its heading, not halfway down */
   gap: var(--space-xs);
 }
 .note + .note {
