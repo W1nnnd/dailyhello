@@ -198,6 +198,10 @@ In the GitHub repository, open **Settings → Secrets and variables → Actions*
 
 Until both are set, the two scheduled workflows below print a message and stop without error.
 
+Both scheduled workflows are switched off in GitHub until the app is deployed. Once the secrets are set, switch each
+back on: **Actions → Tick → Enable workflow**, and the same for **Reset demo data**. From a terminal:
+`gh workflow enable tick.yml` and `gh workflow enable reset-demo.yml`.
+
 ### 4. Reset the demo data once
 
 In the GitHub repository, open **Actions → Reset demo data → Run workflow**. This rebuilds the demo centre and sets
