@@ -4,10 +4,14 @@ version: 2
 # repository pays for. Dependabot looks once a month, puts each directory's minor and patch updates into one pull
 # request, and leaves major versions alone, since those need code changes and a full re-test. Bump a major version
 # by hand when it is wanted.
+# The Python services name only lower bounds (fastapi>=0.115) and have no lock file, so pip already installs the newest
+# release and CI tests it. Dependabot cannot tell major from minor in a bound, so for pip it changes a bound only
+# when the bound would block a new release (increase-if-necessary), instead of raising every floor.
 
 updates:
   - package-ecosystem: pip
     directory: /services/core-api
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: monthly
     ignore:
@@ -19,6 +23,7 @@ updates:
 
   - package-ecosystem: pip
     directory: /services/hawker-directory
+    versioning-strategy: increase-if-necessary
     schedule:
       interval: monthly
     ignore:
