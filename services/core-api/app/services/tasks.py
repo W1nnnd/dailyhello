@@ -109,7 +109,8 @@ def _volunteer_of_centre(session: Session, volunteer_id: int, centre_id: int) ->
 
 def _tell_volunteer(session: Session, task: Task, volunteer: User, now: datetime) -> None:
     senior = session.get(Senior, task.senior_id)
-    about = dict(kind=text(f"task_kind.{task.kind}"), name=senior.user.name, address=senior.address)
+    # Notices remain in the inbox after completion or reassignment. Only the active task carries the address.
+    about = dict(kind=text(f"task_what.{task.kind}"), name=senior.user.name)
     if task.window_end is None:
         body = text("notice.new_task", **about)
     else:

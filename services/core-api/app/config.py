@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5174"
     token_ttl_hours: int = 8
     demo_mode: bool = False  # true on the deployed demo: seed at start-up if missing, allow /api/internal/reset-demo
+    classroom: bool = False  # shared, temporary teaching instance with preassigned accounts only
 
 
 def get_settings(request: Request) -> Settings:

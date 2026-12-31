@@ -1,10 +1,11 @@
 // Family updates: "Is my relative all right today, and does anyone need me?" Under the band (the sky of the centre's
 // hour, with the block scene), while the family is being asked, the one question with its two answers, first and
 // loudest; then each senior's card, led by today's state (words, mark and tint), the last 14 days under it. Phone first.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
-import { ApiError, apiFetch, postJson } from "../api/client";
+import { ApiError, postJson } from "../api/client";
 import type { DayState, FamilyDayOut, FamilyEscalationOut, FamilyReply, FamilySeniorOut } from "../api/types";
+import { useRefreshingList } from "../api/useRefreshingList";
 import EmptyState from "../components/EmptyState";
 import { IconAlert, IconAway, IconCheck, IconClock, IconPhone, IconPlus, IconSettled } from "../components/icons";
 import { AwayForm, AwayList, useAbsences } from "../components/AwayDates";
@@ -69,25 +70,13 @@ type Outcome = { kind: "thanks"; reply: FamilyReply } | { kind: "settled" } | { 
 
 export default function FamilyPage() {
   const { t } = useI18n();
-  const [seniors, setSeniors] = useState<FamilySeniorOut[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [sending, setSending] = useState<{ id: number; reply: FamilyReply } | null>(null);
+  // Other devices cannot see local tab events. A reply triggers its own refresh after saving.
+  const pollMs = sending ? 0 : 30_000;
+  const { list: seniors, loadError, load } = useRefreshingList<FamilySeniorOut>("/api/family/seniors", 0, pollMs);
   const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({});
   const [noticesKey, setNoticesKey] = useState(0);
   const clock = useCentreClock();
-
-  const load = useCallback(async () => {
-    setLoadFailed(false);
-    try {
-      setSeniors(await apiFetch<FamilySeniorOut[]>("/api/family/seniors"));
-    } catch {
-      setLoadFailed(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   async function answer(senior: FamilySeniorOut, escalationId: number, reply: FamilyReply) {
     setSending({ id: senior.senior_id, reply });
@@ -107,10 +96,8 @@ export default function FamilyPage() {
   }
 
   let body: ReactNode;
-  if (loadFailed && seniors === null) {
-    body = <LoadFailed text={t("family.load_failed")} onRetry={load} />;
-  } else if (seniors === null) {
-    body = (
+  if (seniors === null) {
+    body = loadError != null ? null : (
       <p className="loading" role="status">
         {t("family.loading")}
       </p>
@@ -149,8 +136,9 @@ export default function FamilyPage() {
         picture={<BlockSunrise time={time} />}
         className={askOpen ? "action-first" : undefined}
       />
+      {loadError != null && <LoadFailed text={t("family.load_failed")} onRetry={load} />}
       {body}
-      <Notices reloadKey={noticesKey} />
+      <Notices reloadKey={noticesKey} pollMs={pollMs} />
     </MemberPage>
   );
 }
@@ -181,6 +169,9 @@ function SeniorCard({
 
   return (
     <div className="member-stack">
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {asking && !toldCentre && t("family.ask.label", { name: senior.name })}
+      </span>
       {asking && openId !== null && (
         <section className="ask-banner state-urgent" aria-label={t("family.ask.label", { name: senior.name })}>
           <div className="ask-head">
@@ -331,10 +322,8 @@ function FamilyAway({
   }
 
   let body: ReactNode;
-  if (loadError != null) {
-    body = <LoadFailed text={t("family.away.load_failed")} onRetry={load} />;
-  } else if (absences === null) {
-    body = (
+  if (absences === null) {
+    body = loadError != null ? null : (
       <p className="loading" role="status">
         {t("family.away.loading")}
       </p>
@@ -392,6 +381,7 @@ function FamilyAway({
         <h2 className="away-dates-title">{named ? t("family.away.title", { name }) : t("common.away.title")}</h2>
         <Suitcase className="away-dates-picture" />
       </div>
+      {loadError != null && <LoadFailed text={t("family.away.load_failed")} onRetry={load} />}
       {body}
     </section>
   );

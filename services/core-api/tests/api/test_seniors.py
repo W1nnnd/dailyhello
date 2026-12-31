@@ -183,9 +183,27 @@ def test_listing_counts_family_contacts_without_opening_any_record(client, db):
     link(db, linked, make_family(db, centre, "Fred")[0], 2)
     rows = client.get("/api/seniors", headers=h).json()
     assert [(r["id"], r["contact_count"]) for r in rows] == [(alone.user_id, 0), (linked.user_id, 2)]
-    assert set(rows[0]) == SENIOR_KEYS | {"contact_count"}
     # The register is not a record view: listing writes no `senior.viewed` entry.
     assert db.scalars(select(AuditEntry).where(AuditEntry.action == "senior.viewed")).first() is None
+
+
+def test_register_limits_fields_but_audited_detail_keeps_the_full_record(client, db):
+    centre = make_centre(db)
+    staff, h = make_staff(db, centre)
+    senior, _ = make_senior(db, centre, name="Mdm Tan", diet_flags=["soft"], staff_notes="Prefers calls",
+                            care_note="Ring twice", checkin_end=time(9, 30))
+    link(db, senior, make_family(db, centre)[0], 1)
+    assert client.get("/api/seniors", headers=h).json() == [{
+        "id": senior.user_id, "name": "Mdm Tan", "phone": senior.user.phone, "address": senior.address,
+        "checkin_start": "07:00:00", "checkin_end": "09:30:00", "diet_flags": ["soft"], "contact_count": 1,
+    }]
+    views = select(AuditEntry).where(AuditEntry.action == "senior.viewed")
+    assert db.scalars(views).first() is None
+
+    detail = client.get(f"/api/seniors/{senior.user_id}", headers=h).json()
+    assert set(detail) == SENIOR_KEYS | {"contacts", "language"}
+    assert (detail["staff_notes"], detail["care_note"]) == ("Prefers calls", "Ring twice")
+    assert db.scalars(views).one().actor_id == staff.id
 
 
 def _log(db, centre, actor, action, entity_type, entity_id, **detail):

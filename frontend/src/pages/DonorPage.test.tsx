@@ -202,7 +202,7 @@ test("my donations: newest first, the item's name, status in words and the four 
     "Pledged",
     "Status",
     "Received",
-    "Handed out",
+    "Allocated",
     "In stock",
     "Written off",
   ]);
@@ -385,7 +385,7 @@ test("the donor page in Chinese has no English left: a pledge goes through, and 
     "已认捐",
     "状态",
     "已收到",
-    "已派发",
+    "已分配",
     "库存中",
     "已报废",
   ]);
@@ -485,4 +485,30 @@ test.each([
   const thanks = await f.findByRole("status");
   expect(thanks).toHaveTextContent(words);
   expect(Array.from(thanks.querySelectorAll(".nobreak")).map((e) => e.textContent)).toContain(day);
+});
+
+test("returning to Donations shows the receipt, even if an older read finishes last, and keeps the next pledge", async () => {
+  let read = 0;
+  let release: () => void;
+  const slow = new Promise<void>((resolve) => { release = resolve; });
+  const pledge = PLEDGES[2];
+  donorRoutes({
+    "GET /api/me/pledges": async () => {
+      const request = ++read;
+      if (request === 2) await slow;
+      return request < 3 ? [pledge] : [{ ...pledge, status: "received", received: 10, remaining: 10 }];
+    },
+  });
+  renderAt("/donor");
+  const f = await choose("Rice (5 kg bag)");
+  setDate(f, "Expiry date", "2027-05-01");
+  expect(main().getByText("To drop off")).toBeInTheDocument();
+
+  fireEvent.focus(window);
+  fireEvent.focus(window);
+  await waitFor(() => expect(main().queryByText("To drop off")).not.toBeInTheDocument());
+  await act(async () => release());
+  const table = main().getByRole("table", { name: "My donations" });
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent("Received");
+  expect(f.getByLabelText("Expiry date")).toHaveValue("2027-05-01");
 });

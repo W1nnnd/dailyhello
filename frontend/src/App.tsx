@@ -1,10 +1,11 @@
-import { ReactNode } from "react";
+import { lazy, ReactNode, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import type { Role } from "./api/types";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireRole, RoleHome } from "./auth/RequireRole";
 import Layout from "./components/Layout";
+import { classroom, rehearsal } from "./demoRoles";
 import { Lang, LanguageProvider } from "./i18n";
 import DonorPage from "./pages/DonorPage";
 import FamilyPage from "./pages/FamilyPage";
@@ -23,6 +24,9 @@ import StockPage from "./pages/staff/StockPage";
 import TasksPage from "./pages/staff/TasksPage";
 import TodayPage from "./pages/staff/TodayPage";
 
+// Keep the build-time guard next to import() so Vite also omits the lazy JS and CSS chunks.
+const RehearsalPage = import.meta.env.DEV && rehearsal ? lazy(() => import("./pages/RehearsalPage")) : null;
+
 function only(roles: Role[], page: ReactNode) {
   return <RequireRole roles={roles}>{page}</RequireRole>;
 }
@@ -34,9 +38,10 @@ export default function App({ lang }: { lang?: Lang } = {}) {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
+            {RehearsalPage && <Route path="/demo" element={<Suspense fallback={null}><RehearsalPage /></Suspense>} />}
             <Route element={<Layout />}>
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterDonorPage />} />
+              {!classroom && <Route path="/register" element={<RegisterDonorPage />} />}
               <Route path="/" element={<RoleHome />} />
 
               <Route path="/senior" element={only(["senior"], <SeniorHome />)} />

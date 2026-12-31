@@ -310,7 +310,7 @@
   .pledge-table td:nth-child(n + 4) {
     order: 5;
   }
-  /* The right-hand pair of each line (Handed out, Written off): a quiet rule and 16px before its label */
+  /* The right-hand pair of each line (Allocated, Written off): a quiet rule and 16px before its label */
   .pledge-table tr > td:nth-child(5),
   .pledge-table tr > td:nth-child(7) {
     padding-left: var(--space-md);

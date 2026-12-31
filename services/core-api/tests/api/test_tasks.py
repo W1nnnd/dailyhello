@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import AuditEntry, Checkin, Escalation, Task
+from app.models import AuditEntry, Checkin, Escalation, Message, Task
 from tests.factories import (keys, make_centre, make_staff, make_volunteer, messages, open_escalation, scene)
 
 TASK_KEYS = {"id", "kind", "senior_name", "address", "window_start", "window_end", "items", "meal", "care_note",
@@ -55,11 +55,14 @@ def test_address_hidden_until_assigned(client, db, clock):
     assert r.status_code == 200
     listed = client.get("/api/me/tasks", headers=vol_h).json()
     assert [t["address"] for t in listed] == [senior.address] and listed[0]["status"] == "assigned"
-    assert [m.body for m in messages(db, vol, "in_app")][-1].startswith("New meal: Mdm Tan, ")
+    [notice] = messages(db, vol, "in_app")
+    assert notice.body == "Meal delivery for Mdm Tan. See My tasks for the address."
     # Reassigned away: invisible to the first volunteer, 404 on its routes.
     second, second_h = make_volunteer(db, centre, "Second Vol")
     client.post(f"/api/tasks/{task.id}/assign", json={"volunteer_id": second.id}, headers=staff_h)
     assert client.get("/api/me/tasks", headers=vol_h).json() == []
+    assert senior.address not in client.get("/api/me/messages", headers=vol_h).text
+    assert client.get("/api/me/tasks", headers=second_h).json()[0]["address"] == senior.address
     assert client.post(f"/api/tasks/{task.id}/done", json={"seen_well": True}, headers=vol_h).status_code == 404
     assert client.post(f"/api/tasks/{task.id}/failed", json={"reason": "x"}, headers=vol_h).status_code == 404
     # Rules for assign.
@@ -88,11 +91,35 @@ def test_visit_creation_rules_and_message(client, db, clock):
     assert (task.kind, task.status, task.volunteer_id, task.escalation_id, task.senior_id, task.centre_id) == \
         ("visit", "assigned", vol.id, escalation.id, senior.user_id, centre.id)
     assert task.window_start == clock.now() and task.window_end == clock.now() + timedelta(hours=2)
-    assert [m.body for m in messages(db, vol, "in_app")] == [f"New visit: Mdm Tan, {senior.address}, by 12:00 today"]
+    assert [m.body for m in messages(db, vol, "in_app")] == [
+        "Home visit for Mdm Tan by 12:00 today. See My tasks for the address."]
     assert db.scalars(select(AuditEntry).where(AuditEntry.entity_type == "task")).first().action == "task.created"
     # A closed case takes no more visits.
     client.post(f"/api/escalations/{escalation.id}/close", json={"outcome": "ok_forgot"}, headers=staff_h)
     assert post(vol.id).status_code == 409 and post(vol.id).json()["error"] == "escalation_closed"
+
+
+def test_legacy_assignment_messages_do_not_disclose_old_addresses(client, db, clock):
+    centre = make_centre(db)
+    volunteer, headers = make_volunteer(db, centre)
+    old = [
+        "New visit: Mdm Tan, Blk 1, #01-01, by 12:00 today",
+        "New meal: Mdm Tan, Blk 1, #01-01",
+        "New goods: Mdm Tan, Blk 1, #01-01, by 18:00 on Thu 3 Dec",
+        "新探访任务：陈女士，旧地址，#01-01，请在今天 12:00 前完成",
+        "新送餐任务：陈女士，旧地址，#01-01",
+        "新派送任务：陈女士，旧地址，#01-01，请在12月3日（周四）18:00 前完成",
+    ]
+    cancellation = "Visit to Mdm Tan is cancelled: the case is closed."
+    db.add_all(Message(user_id=volunteer.id, channel="in_app", body=body, created_at=clock.now())
+               for body in [*old, cancellation])
+    db.commit()
+
+    inbox = client.get("/api/me/messages", headers=headers)
+    assert inbox.status_code == 200 and "#01-01" not in inbox.text
+    assert [m["body"] for m in inbox.json()] == [
+        cancellation, *(["已收到任务分配通知。请到「我的任务」查看当前任务。"] * 3),
+        *(["Task assigned. See My tasks for current assignments."] * 3)]
 
 
 def test_seen_well_on_visit_counts_as_checkin_and_closes_escalation(client, db, clock):
@@ -103,6 +130,9 @@ def test_seen_well_on_visit_counts_as_checkin_and_closes_escalation(client, db, 
     clock.advance(minutes=30)
     r = client.post(f"/api/tasks/{task_id}/done", json={"seen_well": True, "note": "Having tea"}, headers=vol_h)
     assert r.status_code == 200 and keys(r.json()) == TASK_KEYS and r.json()["status"] == "done"
+    assert r.json()["address"] is None and r.json()["care_note"] is None
+    assert client.get("/api/me/tasks", headers=vol_h).json() == []
+    assert senior.address not in client.get("/api/me/messages", headers=vol_h).text
     db.expire_all()
     task = db.get(Task, task_id)
     assert (task.status, task.seen_well, task.note, task.completed_at) == ("done", True, "Having tea", clock.now())

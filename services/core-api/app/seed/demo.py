@@ -7,7 +7,9 @@ Today (the SGT date of `now`) is nearly empty on purpose: only Mdm Tan and Mr Li
 open today and no meal is ordered, so the demo script can run from the start. The 28 days before it carry the history.
 """
 
+import os
 import random
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
@@ -109,9 +111,18 @@ def _language(key: str) -> str:
     return "zh" if key in CHINESE_READERS else "en"
 
 
+def demo_credentials() -> tuple[str, str]:
+    if os.getenv("CLASSROOM", "").lower() not in ("true", "yes", "1", "on"):
+        return DEMO_PASSWORD, DEMO_PIN
+    password, pin = os.getenv("CLASSROOM_PASSWORD", ""), os.getenv("CLASSROOM_PIN", "")
+    if not 16 <= len(password) <= 128 or not re.fullmatch("[0-9]{6}", pin) or pin == DEMO_PIN:
+        raise RuntimeError("Set a private classroom password and a separate six-digit PIN.")
+    return password, pin
+
+
 def _add_users(b: _Build, centre: Centre) -> None:
     created = b.at(HISTORY_DAYS + 2, 9)
-    password, pin = hash_password(DEMO_PASSWORD), hash_password(DEMO_PIN)
+    password, pin = map(hash_password, demo_credentials())
     for rows, role in ((STAFF, "staff"), (VOLUNTEERS, "volunteer"), (FAMILY, "family"), (DONORS, "donor")):
         for key, name, email in rows:
             b.users[key] = User(centre_id=centre.id, role=role, name=name, email=email, secret_hash=password,
@@ -239,8 +250,7 @@ def _history(b: _Build) -> None:
                  seen_well=True, note="Seen well. Was at the clinic and left his phone at home.",
                  completed_at=b.at(9, 12, 15))
     s.add(visit)
-    notice = text("notice.new_task_by_today", kind=text("task_kind.visit"), name=_spec("goh").name,
-                  address=_spec("goh").address, time="13:05")
+    notice = text("notice.new_task_by_today", kind=text("task_what.visit"), name=_spec("goh").name, time="13:05")
     s.add(Message(user_id=b.users["weijie"].id, channel="in_app", body=b.body("weijie", notice),
                   created_at=b.at(9, 11, 5), read_at=b.at(9, 11, 20)))
     s.flush()

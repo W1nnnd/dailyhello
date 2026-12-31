@@ -730,3 +730,18 @@ test.each([
   expect(heading).toHaveTextContent(greeting);
   expect(heading.querySelector(".nobreak")).toHaveTextContent(/^Tan Ah Mei$/);
 });
+
+test("returning after a staff check-in uses the new centre time and shows the meal still open", async () => {
+  let checkedIn = false;
+  signedInAsSenior("08:30", {
+    "GET /api/demo-clock": () => ({ now: sgt(checkedIn ? "11:00" : "08:30"), offset_minutes: 0, is_demo: true }),
+    "GET /api/me/today": () => (checkedIn ? CHECKED_IN : EMPTY_DAY),
+  });
+  renderAt("/senior");
+  expect(await main().findByRole("button", { name: "I'm OK" })).toBeInTheDocument();
+  checkedIn = true;
+  fireEvent.focus(window);
+  expect(await main().findByText("You checked in at 08:31")).toBeInTheDocument();
+  expect(main().getByRole("link", { name: "Order dinner" })).toBeInTheDocument();
+  expect(main().queryByRole("link", { name: "Order lunch" })).not.toBeInTheDocument();
+});

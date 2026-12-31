@@ -38,6 +38,77 @@ def _by_name(session, name):
     return session.scalars(select(User).where(User.name == name, User.is_demo)).one()
 
 
+def test_five_roles_can_rehearse_the_demo_after_reset(client, owner_session, clock):
+    """Run the seeded morning through the public API with real logins and the test hawker directory."""
+    reset_demo(owner_session, clock.now())
+    today = sgt_day(clock.now())
+
+    def get(path, headers):
+        response = client.get(f"/api/{path}", headers=headers)
+        assert response.status_code == 200, (path, response.text)
+        return response.json()
+
+    def post(path, headers, **body):
+        response = client.post(f"/api/{path}", headers=headers, json=body)
+        assert response.is_success, (path, response.text)
+        return response.json()
+
+    def login(account):
+        if account.startswith("+"):
+            result = post("auth/senior-login", {}, phone=account, pin=DEMO_PIN)
+        else:
+            result = post("auth/login", {}, email=f"{account}@example.com", password=DEMO_PASSWORD)
+        return {"Authorization": "Bearer " + result["access_token"]}
+
+    staff, tan, daughter, ahmad, donor = map(login, ("staff", "+6580000001", "meiling", "ahmad", "donor"))
+
+    def at(time):
+        post("demo-clock", staff, set_to=f"{today}T{time}:00+08:00")
+
+    at("08:30")
+    post("me/checkin", tan, mood="good")
+    nearby = get("me/meal-options?meal=lunch", tan)["centres"][0]["id"]
+    dish = get(f"me/meal-options/{nearby}/stalls", tan)[0]["dishes"][0]
+    order = post("me/meals", tan, meal="lunch", dish_id=dish["id"])
+    [meal] = get("meals", staff)
+    assert meal["id"] == order["id"] and meal["senior_name"] == "Tan Ah Mei"
+    volunteer_id = get("auth/me", ahmad)["id"]
+    post(f"tasks/{meal['task_id']}/assign", staff, volunteer_id=volunteer_id)
+
+    at("10:00")
+    [lim] = get("family/seniors", daughter)
+    assert lim["name"] == "Lim Boon Huat" and lim["days"][-1]["state"] == "FAMILY_ALERTED"
+    case = lim["open_escalation_id"]
+    assert get("outbox", staff)[0]["recipient_name"] == "Lim Mei Ling"
+    at("11:00")
+    first = get("today", staff)["rows"][0]
+    assert first["escalation_id"] == case and first["state"] == "CENTRE_ALERTED"
+    post(f"escalations/{case}/visit", staff, volunteer_id=volunteer_id)
+
+    at("12:00")
+    tasks = get("me/tasks", ahmad)
+    assert sorted(t["kind"] for t in tasks) == ["meal", "visit"]
+    for task in tasks:
+        assert task["address"]
+        post(f"tasks/{task['id']}/done", ahmad, seen_well=True)
+    assert get("me/tasks", ahmad) == []
+    inbox = " ".join(m["body"] for m in get("me/messages", ahmad))
+    assert all(t["address"] not in inbox for t in tasks)
+    assert get(f"escalations/{case}", staff)["outcome"] == "volunteer_seen_well"
+    assert get("me/today", tan)["meals"][0]["status"] == "delivered"
+
+    [queued] = [r for r in get("item-requests", staff) if r["category"] == "milk_powder" and r["status"] == "queued"]
+    pledge = post("pledges", donor, category="milk_powder", qty=2, condition="new", drop_off_date=str(today),
+                  expiry_date=str(today + timedelta(days=90)))
+    post(f"pledges/{pledge['id']}/receive", staff, qty=2)
+    [allocation] = [p for p in get("me/pledges", donor) if p["id"] == pledge["id"]]
+    assert allocation == {"id": pledge["id"], "category": "milk_powder", "qty": 2, "status": "received",
+                          "received": 2, "distributed": 1, "remaining": 1, "written_off": 0}
+    audit = {(e["action"], e["entity_id"]) for e in get("audit", staff)}
+    assert {("escalation.closed", str(case)), ("pledge.received", str(pledge["id"])),
+            ("item_request.allocated", str(queued["id"]))} <= audit
+
+
 def test_seed_has_every_case_the_demo_needs(owner_session):
     s = owner_session
     centre = _demo(s)

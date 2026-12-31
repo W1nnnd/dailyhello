@@ -1,6 +1,6 @@
 // Pieces the senior pages share: the centre's clock, money and meal words, the icons, the page frame and the home's
 // tiles and check mark.
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { apiFetch } from "../../api/client";
@@ -8,6 +8,7 @@ import type { DemoClockOut, MealKind } from "../../api/types";
 import { IconNext } from "../../components/icons";
 import type { Key, Translate } from "../../i18n";
 import { sgtHour, sgtTimeOfDay, TimeOfDay } from "../../utils/time";
+import { useRefreshOnFocus } from "../../utils/useRefreshOnFocus";
 
 /** "$4.00": Singapore dollars with two decimals. */
 export function money(cents: number): string {
@@ -24,7 +25,7 @@ export function isMealKind(value: string | null): value is MealKind {
   return value === "lunch" || value === "dinner";
 }
 
-/** The centre's time (the demo centre runs on its own clock), read once and carried forward with the page. */
+/** The centre's time (the demo centre runs on its own clock), carried forward between reads. */
 export interface CentreClock {
   now: () => number; // epoch ms on the centre's clock
 }
@@ -32,19 +33,22 @@ export interface CentreClock {
 /** `undefined` while loading, `null` if the clock could not be read (callers fall back to plain wording). */
 export function useCentreClock(): CentreClock | null | undefined {
   const [clock, setClock] = useState<CentreClock | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    apiFetch<DemoClockOut>("/api/demo-clock")
-      .then((out) => {
-        const read = Date.now();
-        const at = Date.parse(out.now);
-        if (live) setClock({ now: () => at + (Date.now() - read) });
-      })
-      .catch(() => live && setClock(null));
-    return () => {
-      live = false;
-    };
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++latest.current;
+    try {
+      const out = await apiFetch<DemoClockOut>("/api/demo-clock");
+      const read = Date.now();
+      const at = Date.parse(out.now);
+      if (id === latest.current) setClock({ now: () => at + (Date.now() - read) });
+    } catch {
+      if (id === latest.current) setClock(null);
+    }
   }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useRefreshOnFocus(load);
   return clock;
 }
 

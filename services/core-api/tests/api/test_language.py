@@ -147,7 +147,8 @@ def test_volunteer_notices_follow_the_volunteer(client, db, clock):
     r = client.post(f"/api/escalations/{escalation.id}/visit", json={"volunteer_id": volunteer.id}, headers=staff_h)
     assert r.status_code == 201
     [new] = messages(db, volunteer)
-    assert new.body.startswith("新探访任务") and "Mdm Tan" in new.body and senior.address in new.body
+    assert "上门探访" in new.body and "Mdm Tan" in new.body and senior.address not in new.body
+    assert "我的任务" in new.body and client.get("/api/me/messages", headers=vol_h).json()[0]["body"] == new.body
     assert "12:00" in new.body and "今天" in new.body
 
     # Task not completed goes to every staff member, each in their own language.

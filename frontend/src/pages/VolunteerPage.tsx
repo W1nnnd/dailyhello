@@ -15,6 +15,7 @@ import { BlockSunrise, Door, PageBand } from "../components/pictures";
 import { TASK_KIND } from "../components/taskKinds";
 import { Key, Translate, useI18n } from "../i18n";
 import { formatSgtTime, sgtDate } from "../utils/time";
+import { useRefreshOnFocus } from "../utils/useRefreshOnFocus";
 
 function when(task: VolunteerTaskOut, t: Translate, shortDay: (day: string) => string): string {
   if (task.kind === "visit") {
@@ -63,6 +64,15 @@ export default function VolunteerPage() {
   useEffect(() => {
     load();
   }, [load, lang]);
+  useRefreshOnFocus(load);
+
+  // A reassigned visit disappears along with its address. Do not leave the other cards locked.
+  useEffect(() => {
+    if (answering && tasks && !tasks.some((task) => task.id === answering.id)) {
+      setAnswering(null);
+      setFlash("changed");
+    }
+  }, [answering, tasks]);
 
   useEffect(() => {
     if (flash) flashRef.current?.focus(); // the card the focus was in has gone
@@ -77,15 +87,15 @@ export default function VolunteerPage() {
   async function finished(id: number, result: "saved" | "changed") {
     setAnswering(null);
     setFlash(result);
-    if (result === "saved") setTasks((list) => list?.filter((t) => t.id !== id) ?? null);
-    else await load();
+    if (result === "saved") {
+      latest.current++; // a read started before the save must not put the finished task back
+      setTasks((list) => list?.filter((t) => t.id !== id) ?? null);
+    } else await load();
   }
 
   let body: ReactNode;
-  if (loadFailed && tasks === null) {
-    body = <LoadFailed text={t("volunteer.load_failed")} onRetry={load} />;
-  } else if (tasks === null) {
-    body = (
+  if (tasks === null) {
+    body = loadFailed ? null : (
       <p className="loading" role="status">
         {t("volunteer.loading")}
       </p>
@@ -142,6 +152,7 @@ export default function VolunteerPage() {
           <Words text={t("volunteer.changed")} />
         </p>
       )}
+      {loadFailed && <LoadFailed text={t("volunteer.load_failed")} onRetry={load} />}
       {body}
       <Notices />
     </MemberPage>

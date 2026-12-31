@@ -39,10 +39,8 @@ export default function AwayCard({
   }
 
   let body;
-  if (loadError != null) {
-    body = <LoadFailed what={t("staff.what.away_dates")} error={loadError} onRetry={load} />;
-  } else if (absences === null || clock === undefined) {
-    body = (
+  if (absences === null || clock === undefined) {
+    body = loadError != null ? null : (
       <p className="loading" role="status">
         {t("family.away.loading")}
       </p>
@@ -88,6 +86,7 @@ export default function AwayCard({
       onEdit={absences === null ? undefined : () => start({ kind: "add" })}
       editWord={t("common.add")}
     >
+      {loadError != null && <LoadFailed what={t("staff.what.away_dates")} error={loadError} onRetry={load} />}
       {body}
     </Card>
   );

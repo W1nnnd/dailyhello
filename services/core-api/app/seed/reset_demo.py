@@ -70,6 +70,9 @@ def main() -> None:
             return
         reset_demo(session, SystemClock().now())
     engine.dispose()
+    if Settings().classroom:
+        print("Classroom sample ready. Sign in with the privately assigned accounts.")
+        return
     print("Demo centre rebuilt. The demo clock reads 08:00 Singapore time today. Logins:")
     print("\n".join("  " + line for line in demo_logins()))
     print(f"(staff, volunteers, family and donors use password {DEMO_PASSWORD}; seniors use PIN {DEMO_PIN})")

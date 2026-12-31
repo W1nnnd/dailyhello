@@ -6,14 +6,16 @@
 import { ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../../api/client";
-import type { DemoClockOut, StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut } from "../../api/types";
+import type { StaffItemRequestOut, StaffPledgeOut, StockLotOut, StockOut } from "../../api/types";
 import EmptyState from "../../components/EmptyState";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconBox, IconCheck, IconClock, IconClose } from "../../components/icons";
 import Keep from "../../components/Keep";
 import { Carton, ProvisionBag } from "../../components/pictures";
 import { categoryName, Key, Translate, useI18n } from "../../i18n";
-import { sgtDate } from "../../utils/time";
+import { useRefreshOnFocus } from "../../utils/useRefreshOnFocus";
+import { todayOn } from "../awayDates";
+import { useCentreClock } from "../senior/shared";
 import { Badge, LoadFailed, Look } from "./shared";
 import StaffHead from "./StaffHead";
 import { ReceiveForm, WriteOffForm } from "./StockForms";
@@ -85,7 +87,8 @@ export default function StockPage() {
   const [pledges, setPledges] = useState<Source<StaffPledgeOut[]>>(none);
   const [stock, setStock] = useState<Source<StockOut>>(none);
   const [requests, setRequests] = useState<Source<StaffItemRequestOut[]>>(none);
-  const [today, setToday] = useState<string | null>(null);
+  const clock = useCentreClock();
+  const today = clock === undefined ? null : todayOn(clock);
   const [openRow, setOpenRow] = useState<OpenRow>(null);
   const [collecting, setCollecting] = useState<number | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
@@ -122,10 +125,8 @@ export default function StockPage() {
 
   useEffect(() => {
     loadAll();
-    apiFetch<DemoClockOut>("/api/demo-clock")
-      .then((c) => setToday(sgtDate(c.now)))
-      .catch(() => setToday(sgtDate(new Date().toISOString())));
   }, [loadAll]);
+  useRefreshOnFocus(loadAll);
 
   // The row (or its button) that was used is gone after an action, so the focus goes to the line that says so.
   useEffect(() => {

@@ -252,6 +252,7 @@
   }
   /* A senior's wordmark is 48px with its name at 24, so the language switch stays on its row in both languages. */
   .auth.senior .brand-large {
+    min-height: var(--target-min);
     font-size: var(--font-size-heading-4);
   }
   .auth.senior .brand-large .brand-mark {

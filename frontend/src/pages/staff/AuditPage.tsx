@@ -9,6 +9,7 @@ import EmptyState from "../../components/EmptyState";
 import Keep from "../../components/Keep";
 import { Door } from "../../components/pictures";
 import { currentLang, Key, Lang, Translate, useI18n } from "../../i18n";
+import { useRefreshOnFocus } from "../../utils/useRefreshOnFocus";
 import { awayDays, dayParts, formatSgtTime, sgtDate } from "../../utils/time";
 import { reasonLabel } from "../awayDates";
 import { LoadFailed, outcomeWords, screenT } from "./shared";
@@ -207,9 +208,12 @@ export default function AuditPage() {
   const [limit, setLimit] = useState(PAGE);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const [refreshError, setRefreshError] = useState(false);
   const latest = useRef(0);
 
-  const load = useCallback(async (size: number) => {
+  const load = useCallback(async (size: number, more = false) => {
     const id = ++latest.current;
     setLoadError(null);
     try {
@@ -219,7 +223,10 @@ export default function AuditPage() {
         setLimit(size);
       }
     } catch (err) {
-      if (id === latest.current) setLoadError(err);
+      if (id === latest.current) {
+        setLoadError(err);
+        setRefreshError(!more);
+      }
     }
   }, []);
 
@@ -230,9 +237,13 @@ export default function AuditPage() {
     load(limit);
   }, [load, lang]);
 
+  useRefreshOnFocus(useCallback(() => {
+    if (!loadingMore) load(limit);
+  }, [load, limit, loadingMore]));
+
   async function more() {
     setLoadingMore(true);
-    await load(Math.min(limit + PAGE, MOST));
+    await load(Math.min(limit + PAGE, MOST), true);
     setLoadingMore(false);
   }
 
@@ -254,43 +265,70 @@ export default function AuditPage() {
       </EmptyState>
     );
   } else {
+    // Search only what staff can see, never unrendered audit detail. Match full names with non-breaking spaces.
+    const normalise = (text: string) => text.toLowerCase().trim().replace(/\s+/g, " ");
+    const term = normalise(query);
+    const shown = term
+      ? entries.filter((e) => [e.actor_name ?? t("staff.audit.system"), e.subject, auditSentence(e, t, lang)]
+          .some((field) => field && normalise(field).includes(term)))
+      : entries;
     body = (
       <div className="staff-stack">
-        <table className="table staff-table activity" aria-label={t("shell.nav.activity")}>
-          <thead>
-            <tr>
-              <th scope="col" className="col-at">
-                {t("staff.audit.col.when")}
-              </th>
-              <th scope="col" className="col-who">
-                {t("staff.audit.col.who")}
-              </th>
-              <th scope="col" className="col-what">
-                {t("staff.audit.col.what")}
-              </th>
-              <th scope="col" className="col-about">
-                {t("staff.audit.col.about")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e) => (
-              <tr key={e.id}>
-                <td className="col-at">
-                  <time dateTime={e.at}>{fmt.formatSgt(e.at)}</time>
-                </td>
-                <td className="col-who">
-                  {e.actor_name ? <span className="nobreak">{e.actor_name}</span> : <span className="system">{t("staff.audit.system")}</span>}
-                </td>
-                <th scope="row" className="col-what">
-                  <Sentence text={auditSentence(e, t, lang)} subject={e.subject} />
+        <div className="filter-row">
+          <div className="field filter-field">
+            <label htmlFor="activity-search">{t("staff.audit.find")}</label>
+            <input ref={search} id="activity-search" type="search" autoComplete="off"
+              value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {query && (
+            <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); search.current?.focus(); }}>
+              {t("staff.audit.clear")}
+            </button>
+          )}
+          <span role="status" hidden={!term} className={term ? "filter-count" : undefined}>
+            {term && t("staff.audit.matched", { shown: shown.length, total: entries.length })}
+          </span>
+        </div>
+        {loadError != null && refreshError && (
+          <p className="alert" role="alert">{t("staff.audit.refresh_failed")}</p>
+        )}
+        {shown.length === 0 ? <p className="notice">{t("staff.audit.no_matches")}</p> : (
+          <table className="table staff-table activity" aria-label={t("shell.nav.activity")}>
+            <thead>
+              <tr>
+                <th scope="col" className="col-at">
+                  {t("staff.audit.col.when")}
                 </th>
-                <td className="col-about">{e.subject ? <About subject={e.subject} /> : <span className="dash-word">{t("common.none")}</span>}</td>
+                <th scope="col" className="col-who">
+                  {t("staff.audit.col.who")}
+                </th>
+                <th scope="col" className="col-what">
+                  {t("staff.audit.col.what")}
+                </th>
+                <th scope="col" className="col-about">
+                  {t("staff.audit.col.about")}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {loadError != null && (
+            </thead>
+            <tbody>
+              {shown.map((e) => (
+                <tr key={e.id}>
+                  <td className="col-at">
+                    <time dateTime={e.at}>{fmt.formatSgt(e.at)}</time>
+                  </td>
+                  <td className="col-who">
+                    {e.actor_name ? <span className="nobreak">{e.actor_name}</span> : <span className="system">{t("staff.audit.system")}</span>}
+                  </td>
+                  <th scope="row" className="col-what">
+                    <Sentence text={auditSentence(e, t, lang)} subject={e.subject} />
+                  </th>
+                  <td className="col-about">{e.subject ? <About subject={e.subject} /> : <span className="dash-word">{t("common.none")}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {loadError != null && !refreshError && (
           <p className="alert" role="alert">
             {t("staff.audit.more_failed")}
           </p>

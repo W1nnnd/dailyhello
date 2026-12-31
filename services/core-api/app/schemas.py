@@ -194,9 +194,16 @@ class SeniorOut(BaseModel):
     care_note: str | None
 
 
-class SeniorListOut(SeniorOut):
-    """A row of the staff register: the senior plus how many family contacts they have, not who."""
+class SeniorListOut(BaseModel):
+    """The unaudited staff register only exposes the fields shown in each row."""
 
+    id: int
+    name: str
+    phone: str
+    address: str
+    checkin_start: time
+    checkin_end: time
+    diet_flags: list[str]
     contact_count: int
 
 

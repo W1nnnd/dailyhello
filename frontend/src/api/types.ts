@@ -475,7 +475,7 @@ export interface ContactOut {
 
 export type DietFlag = "soft" | "less_oil_salt" | "no_beef" | "no_pork";
 
-/** The staff view of a senior, as the register, enrolment and edits return it. Times are "07:00:00". */
+/** The staff view of a senior returned by enrolment and edits. Times are "07:00:00". */
 export interface SeniorOut {
   id: number;
   name: string;
@@ -492,8 +492,10 @@ export interface SeniorOut {
   care_note: string | null; // the visit note: volunteers see it on their tasks
 }
 
-/** A row of the register: how many family contacts, not who. Listing is not audited. */
-export interface SeniorListOut extends SeniorOut {
+/** The unaudited register contains only the fields displayed in the list. */
+export interface SeniorListOut extends Pick<SeniorOut,
+  "id" | "name" | "phone" | "address" | "checkin_start" | "checkin_end" | "diet_flags"
+> {
   contact_count: number;
 }
 

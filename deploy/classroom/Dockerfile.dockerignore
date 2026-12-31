@@ -1,0 +1,16 @@
+**
+!deploy/classroom/*.py
+!frontend/package*.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/**
+!frontend/public/**
+!services/*/pyproject.toml
+!services/*/app/**
+!services/core-api/alembic.ini
+!services/core-api/migrations/**
+!services/hawker-directory/data/**
+**/__pycache__/
+**/*.pyc
+**/.DS_Store

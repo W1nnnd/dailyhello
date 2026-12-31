@@ -3,14 +3,16 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../../api/client";
-import type { AssignIn, DemoClockOut, StaffTaskOut, StaffUserOut } from "../../api/types";
+import type { AssignIn, StaffTaskOut, StaffUserOut } from "../../api/types";
 import EmptyState from "../../components/EmptyState";
 import { errorText } from "../../components/ErrorMessage";
 import { IconAlert, IconClock } from "../../components/icons";
 import { Door } from "../../components/pictures";
 import { TASK_KIND } from "../../components/taskKinds";
 import { Key, Lang, Translate, useI18n } from "../../i18n";
-import { sgtDate } from "../../utils/time";
+import { useRefreshOnFocus } from "../../utils/useRefreshOnFocus";
+import { todayOn } from "../awayDates";
+import { useCentreClock } from "../senior/shared";
 import { Badge, formatWindow, LoadFailed, Look, TASK_LOOK } from "./shared";
 import StaffHead from "./StaffHead";
 
@@ -58,18 +60,23 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState<StaffTaskOut[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [volunteers, setVolunteers] = useState<StaffUserOut[]>([]);
-  const [today, setToday] = useState<string | null>(null);
+  const clock = useCentreClock();
+  const today = clock ? todayOn(clock) : null;
 
   const latest = useRef(0); // switching tabs or language quickly: only the newest request may land
 
+  const pending = useRef<Scope | null>(null);
   const load = useCallback(async (which: Scope) => {
     const id = ++latest.current;
+    pending.current = which;
     setLoadError(null);
     try {
       const list = await apiFetch<StaffTaskOut[]>(`/api/tasks?scope=${which}`);
       if (id === latest.current) setTasks(list);
     } catch (err) {
       if (id === latest.current) setLoadError(err);
+    } finally {
+      if (id === latest.current) pending.current = null;
     }
   }, []);
 
@@ -83,17 +90,17 @@ export default function TasksPage() {
   useEffect(() => {
     load(scope);
   }, [load, scope, lang]);
+  useRefreshOnFocus(() => load(scope));
 
   useEffect(() => {
     apiFetch<StaffUserOut[]>("/api/users?role=volunteer")
       .then(setVolunteers)
       .catch(() => setVolunteers([]));
-    apiFetch<DemoClockOut>("/api/demo-clock")
-      .then((c) => setToday(sgtDate(c.now)))
-      .catch(() => setToday(null));
   }, []);
 
   function assigned(id: number, volunteer: StaffUserOut) {
+    // A slow read may still say "open". Replace it with a fresh read of the current tab.
+    if (pending.current) load(pending.current);
     setTasks(
       (list) =>
         list?.map((t) =>
@@ -103,12 +110,8 @@ export default function TasksPage() {
   }
 
   let body: ReactNode;
-  if (loadError != null) {
-    body = (
-      <LoadFailed what={t("staff.what.tasks")} error={loadError} onRetry={() => load(scope)} />
-    );
-  } else if (tasks === null) {
-    body = (
+  if (tasks === null) {
+    body = loadError != null ? null : (
       <p className="loading" role="status">
         {t("staff.tasks.loading")}
       </p>
@@ -178,6 +181,7 @@ export default function TasksPage() {
         ))}
       </div>
       <div id="tasks-panel" role="tabpanel" aria-labelledby={`tab-${scope}`}>
+        {loadError != null && <LoadFailed what={t("staff.what.tasks")} error={loadError} onRetry={() => load(scope)} />}
         {body}
       </div>
     </div>

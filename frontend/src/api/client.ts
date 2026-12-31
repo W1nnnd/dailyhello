@@ -1,7 +1,9 @@
 import { currentLang, translate } from "../i18n";
+import { rehearsal } from "../demoRoles";
 
 export const TOKEN_KEY = "dh_token";
 export const UNAUTHORIZED_EVENT = "dh:unauthorized";
+export const REHEARSAL_CHANGE = "dh:rehearsal-change";
 
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -66,6 +68,15 @@ export async function apiRequest(path: string, init: RequestInit = {}): Promise<
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     throw err;
+  }
+  // Projector mode can have several tabs visible at once. Signal successful mutations only.
+  // Other tabs fetch their own authorised view. Never share the URL, response, identity or token.
+  if (rehearsal && /^(POST|PATCH|PUT|DELETE)$/i.test(init.method ?? "") && !path.startsWith("/api/auth/")) {
+    try {
+      localStorage.setItem(REHEARSAL_CHANGE, String(Date.now()));
+    } catch {
+      // Private storage may be blocked. Returning to the tab still refreshes it.
+    }
   }
   return res;
 }

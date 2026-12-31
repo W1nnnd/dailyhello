@@ -6,6 +6,7 @@ import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "
 
 import { ApiError, apiFetch, postJson } from "../api/client";
 import type { DonorPledgeOut, ItemCategoryOut, PledgeCondition, PledgeIn, PledgeOut } from "../api/types";
+import { useRefreshingList } from "../api/useRefreshingList";
 import EmptyState from "../components/EmptyState";
 import { IconCheck, IconClock, IconInfo, IconMinus } from "../components/icons";
 import { ItemName, Words } from "../components/Keep";
@@ -32,8 +33,7 @@ export default function DonorPage() {
   const { t, lang } = useI18n();
   const [categories, setCategories] = useState<ItemCategoryOut[] | null>(null);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
-  const [pledges, setPledges] = useState<DonorPledgeOut[] | null>(null);
-  const [pledgesFailed, setPledgesFailed] = useState(false);
+  const { list: pledges, loadError, load: loadPledges } = useRefreshingList<DonorPledgeOut>("/api/me/pledges");
 
   const loadCategories = useCallback(() => {
     setCategoriesFailed(false);
@@ -42,20 +42,7 @@ export default function DonorPage() {
       .catch(() => setCategoriesFailed(true));
   }, []);
 
-  const loadPledges = useCallback(async () => {
-    setPledgesFailed(false);
-    try {
-      const list = await apiFetch<DonorPledgeOut[]>("/api/me/pledges");
-      setPledges(list.slice().sort((a, b) => b.id - a.id)); // newest first
-    } catch {
-      setPledgesFailed(true);
-    }
-  }, []);
-
   useEffect(loadCategories, [loadCategories]);
-  useEffect(() => {
-    loadPledges();
-  }, [loadPledges]);
 
   const nameOf = (code: string) => {
     const found = categories?.find((c) => c.code === code);
@@ -84,19 +71,19 @@ export default function DonorPage() {
               <Words text={t("donor.never_show")} />
             </p>
           </header>
-          {pledgesFailed && pledges === null ? (
-            <LoadFailed text={t("donor.list_failed")} onRetry={loadPledges} />
-          ) : pledges === null ? (
+          {loadError != null && <LoadFailed text={t("donor.list_failed")} onRetry={loadPledges} />}
+          {pledges === null && loadError == null && (
             <p className="loading" role="status">
               {t("donor.list_loading")}
             </p>
-          ) : pledges.length === 0 ? (
+          )}
+          {pledges && (pledges.length === 0 ? (
             <EmptyState picture={<Carton className="empty-state-picture" />} title={t("donor.empty")}>
               {t("donor.empty_text")}
             </EmptyState>
           ) : (
-            <PledgeTable pledges={pledges} nameOf={nameOf} />
-          )}
+            <PledgeTable pledges={pledges.slice().sort((a, b) => b.id - a.id)} nameOf={nameOf} />
+          ))}
         </section>
       </div>
     </MemberPage>

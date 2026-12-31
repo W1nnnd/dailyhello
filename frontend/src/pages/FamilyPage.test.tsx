@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { AbsenceOut, DayState, FamilySeniorOut, MessageOut } from "../api/types";
@@ -667,4 +667,187 @@ test("not asked, the band keeps the sky of the hour and its scene", async () => 
   const band = main().getByRole("heading", { level: 1 }).closest(".page-band")!;
   await waitFor(() => expect(band).toHaveClass("page-band-morning"));
   expect(band).not.toHaveClass("action-first");
+});
+
+test("returning to Family shows a new alert and notice without losing an away-date draft", async () => {
+  let alerted = false;
+  familyApi({
+    "GET /api/family/seniors": () => [alerted ? ALERTED : senior("WAITING")],
+    "GET /api/me/messages": () => (alerted ? NOTICES : []),
+  });
+  const card = await awayCard();
+  await userEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+  setDate(card.getByLabelText("Last day away"), "2026-12-04");
+  expect(main().getByText("No notices yet")).toBeInTheDocument();
+
+  alerted = true;
+  fireEvent.focus(window);
+  expect(await main().findByRole("button", { name: "I can't reach them" })).toBeInTheDocument();
+  expect(await main().findByText("Seventh")).toBeInTheDocument();
+  expect(card.getByLabelText("Last day away")).toHaveValue("2026-12-04");
+});
+
+describe("family updates from another device", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function advance(ms = 30_000) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  }
+
+  function reads(api: ReturnType<typeof familyApi>) {
+    return ["GET /api/family/seniors", "GET /api/me/messages"].map((path) => requestsTo(api, path).length);
+  }
+
+  test("a new question and notice arrive without a tab switch or losing an away-date draft", async () => {
+    let alerted = false;
+    const api = familyApi({
+      "GET /api/family/seniors": () => [alerted ? ALERTED : senior("WAITING")],
+      "GET /api/me/messages": () => alerted ? NOTICES : [],
+    });
+    const card = await awayCard();
+    fireEvent.click(await card.findByRole("button", { name: "Add away dates" }));
+    const last = card.getByLabelText("Last day away");
+    setDate(last, "2026-12-04");
+    last.focus();
+    alerted = true;
+    await advance(15_000);
+    expect(reads(api)).toEqual([1, 1]);
+    await advance(15_000);
+    expect(reads(api)).toEqual([2, 2]);
+    expect(main().getByRole("button", { name: "I can't reach them" })).toBeInTheDocument();
+    expect(main().getByText("Lim Boon Huat has not checked in today")).toHaveAttribute("aria-live", "polite");
+    expect(main().getAllByText("Seventh")).toHaveLength(1);
+    expect(card.getByLabelText("Last day away")).toHaveValue("2026-12-04");
+    expect(last).toHaveFocus();
+    expect(requestsTo(api, "GET /api/seniors/211/absences")).toHaveLength(1);
+  });
+
+  test("a hidden tab stops polling, focus refreshes both feeds, and leaving removes both timers", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const api = awayApi();
+    const { unmount } = renderAt("/family");
+    await main().findByText("Checked in at 07:42");
+    hidden.mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    await advance(90_000);
+    expect(reads(api)).toEqual([1, 1]);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent.focus(window);
+    await advance(30_000);
+    expect(reads(api)).toEqual([3, 3]);
+    unmount();
+    await advance(60_000);
+    expect(reads(api)).toEqual([3, 3]);
+  });
+
+  test("a slow notices response never overlaps the next poll or holds back a new question", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let alerted = false;
+    const api = familyApi({
+      "GET /api/family/seniors": () => [alerted ? ALERTED : senior("WAITING")],
+      "GET /api/me/messages": async () => {
+        if (!alerted) return [];
+        await pending;
+        return NOTICES;
+      },
+    });
+    renderAt("/family");
+    await main().findByText("No notices yet");
+    alerted = true;
+    await advance(60_000);
+    expect(reads(api)).toEqual([3, 2]);
+    expect(main().getByRole("button", { name: "I can't reach them" })).toBeInTheDocument();
+    await act(async () => { release(); });
+    expect(main().getByText("Seventh")).toBeInTheDocument();
+  });
+
+  test("leaving the foreground cancels a slow poll and its late response cannot undo a newer answer", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let reads = 0;
+    let signal: AbortSignal | null | undefined;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    familyApi({
+      "GET /api/family/seniors": async (_body: unknown, init: RequestInit) => {
+        if (++reads === 1) return [senior("WAITING")];
+        if (reads > 2) return [ALL_WELL];
+        signal = init.signal;
+        await pending;
+        return [ALERTED];
+      },
+      "GET /api/me/messages": [],
+    });
+    renderAt("/family");
+    await main().findByText("Not checked in yet");
+    await advance();
+    hidden.mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(signal?.aborted).toBe(true);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent.focus(window);
+    await main().findByText("Checked in at 07:42");
+    await act(async () => { release(); });
+    expect(main().getByText("Checked in at 07:42")).toBeInTheDocument();
+    expect(main().queryByRole("button", { name: "I can't reach them" })).toBeNull();
+  });
+
+  test("failed polls keep the last successful feeds without repeated alerts and recover on their own", async () => {
+    let fail = false;
+    let done = false;
+    const api = familyApi({
+      "GET /api/family/seniors": () => fail ? reply(503, {}) : [done ? ALL_WELL : ALERTED],
+      "GET /api/me/messages": () => fail ? reply(503, {}) : done ? [] : NOTICES,
+    });
+    renderAt("/family");
+    await main().findByText("Seventh");
+    fail = true;
+    await advance(60_000);
+    expect(reads(api)).toEqual([3, 3]);
+    expect(main().getByText("Seventh")).toBeInTheDocument();
+    expect(main().getByRole("button", { name: "I can't reach them" })).toBeInTheDocument();
+    expect(main().queryByRole("alert")).toBeNull();
+    // A foreground refresh still offers a retry without clearing the last successful results.
+    await act(async () => { fireEvent.focus(window); });
+    expect(main().getAllByRole("alert")).toHaveLength(2);
+    expect(main().getByText("Seventh")).toBeInTheDocument();
+    fail = false;
+    done = true;
+    await advance();
+    expect(main().queryByRole("alert")).toBeNull();
+    expect(main().getByText("No notices yet")).toBeInTheDocument();
+    expect(main().getByText("Checked in at 07:42")).toBeInTheDocument();
+  });
+
+  test("polls pause during a reply and resume after the normal post-save refresh", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    let done = false;
+    const api = familyApi({
+      "GET /api/family/seniors": () => [done ? senior("CLOSED") : ALERTED],
+      "GET /api/me/messages": [],
+      "POST /api/escalations/77/family-reply": async () => {
+        await pending;
+        done = true;
+        return { id: 77, family_reply: "reached_ok" };
+      },
+    });
+    renderAt("/family");
+    fireEvent.click(await main().findByRole("button", { name: "I reached them, they're OK" }));
+    await advance(60_000);
+    expect(reads(api)).toEqual([1, 1]);
+    await act(async () => { release(); });
+    expect(reads(api)).toEqual([2, 2]);
+    expect(main().getByText("Settled today")).toBeInTheDocument();
+    await advance();
+    expect(reads(api)).toEqual([3, 3]);
+  });
 });

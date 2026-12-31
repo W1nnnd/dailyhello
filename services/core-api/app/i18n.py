@@ -118,6 +118,7 @@ CATALOGUE: dict[str, dict[Lang, str]] = {
 
     # --- errors ------------------------------------------------------------------------------------------------
     "error.not_found": {"en": "Not found", "zh": "找不到相关内容"},
+    "error.classroom_only": {"en": "Please use the assigned demo account.", "zh": "请使用分配的演示账号。"},
     "error.forbidden": {"en": "You do not have access to this.", "zh": "您没有权限进行此操作。"},
     "error.sign_in": {"en": "Please sign in.", "zh": "请登录。"},
     "error.sign_in_again": {"en": "Please sign in again.", "zh": "请重新登录。"},
@@ -195,11 +196,14 @@ CATALOGUE: dict[str, dict[Lang, str]] = {
     "notice.centre_missed_earlier_day": {
         "en": "{name} did not check in on {day} and no one was alerted that day. Please follow up.",
         "zh": "{name} {day}未报平安，当天没有通知任何人。请跟进。"},
-    "notice.new_task": {"en": "New {kind}: {name}, {address}", "zh": "新{kind}任务：{name}，{address}"},
-    "notice.new_task_by_today": {"en": "New {kind}: {name}, {address}, by {time} today",
-                                 "zh": "新{kind}任务：{name}，{address}，请在今天 {time} 前完成"},
-    "notice.new_task_by_day": {"en": "New {kind}: {name}, {address}, by {time} on {day}",
-                               "zh": "新{kind}任务：{name}，{address}，请在 {day} {time} 前完成"},
+    "notice.new_task": {"en": "{kind} for {name}. See My tasks for the address.",
+                        "zh": "已为您安排{kind}任务，服务对象是 {name}。地址见「我的任务」。"},
+    "notice.new_task_by_today": {"en": "{kind} for {name} by {time} today. See My tasks for the address.",
+                                 "zh": "请在今天 {time} 前完成 {name} 的{kind}任务。地址见「我的任务」。"},
+    "notice.new_task_by_day": {"en": "{kind} for {name} by {time} on {day}. See My tasks for the address.",
+                               "zh": "请在 {day} {time} 前完成 {name} 的{kind}任务。地址见「我的任务」。"},
+    "notice.legacy_assignment": {"en": "Task assigned. See My tasks for current assignments.",
+                                 "zh": "已收到任务分配通知。请到「我的任务」查看当前任务。"},
     "notice.visit_cancelled": {"en": "Visit to {name} is cancelled: {reason}.", "zh": "{name} 的探访已取消：{reason}。"},
     "notice.meal_cancelled": {"en": "Meal delivery for {name} is cancelled: the order was cancelled.",
                               "zh": "{name} 的送餐已取消：订单已取消。"},

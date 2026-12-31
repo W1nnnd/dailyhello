@@ -385,3 +385,31 @@ test("a switch of language in place asks again for the rows on screen, so the se
   expect(asked).toEqual(["limit=50", "limit=100", "limit=100"]);
   expectNoEnglish(container, ZH_NAMES);
 });
+
+test("search matches subjects, actors and visible actions, keeps the query on refresh and ignores hidden detail", async () => {
+  const entries = [
+    entry("senior.viewed", { detail: { private: "unrendered" } }),
+    entry("senior.created", { subject: "Tan Ah Mei", actor_name: "Daniel Koh" }),
+  ];
+  signedInAs(STAFF, { "GET /api/audit?limit=50": () => [...entries] });
+  renderAt("/staff/audit");
+  const field = await main().findByRole("searchbox");
+  await userEvent.type(field, "lim boon");
+  expect(main().getByText("1 of 2 entries match")).toBeInTheDocument();
+  expect(main().queryByText("Daniel Koh")).not.toBeInTheDocument();
+  entries.push(entry("senior.created"));
+  act(() => { window.dispatchEvent(new Event("focus")); });
+  expect(await main().findByText("2 of 3 entries match")).toBeInTheDocument();
+  await userEvent.clear(field);
+  await userEvent.type(field, "daniel");
+  expect(main().getByText("Daniel Koh")).toBeInTheDocument();
+  await userEvent.clear(field);
+  await userEvent.type(field, "opened");
+  expect(main().getByText("1 of 3 entries match")).toBeInTheDocument();
+  await userEvent.clear(field);
+  await userEvent.type(field, "unrendered");
+  expect(main().queryByRole("table")).not.toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Clear search" }));
+  expect(field).toHaveFocus();
+  expect(main().getAllByRole("row")).toHaveLength(4);
+});

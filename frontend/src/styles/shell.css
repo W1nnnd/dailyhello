@@ -199,9 +199,57 @@
   font-weight: 600;
 }
 .demo-clock-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1;
   gap: var(--space-xs);
+  font-variant-numeric: tabular-nums;
+}
+.demo-clock-actions .btn {
+  font-weight: 600;
+  border-color: var(--color-hairline-strong);
+}
+.demo-clock-actions .btn:hover {
+  border-color: var(--color-slate);
+  background: var(--color-surface-soft);
+}
+.demo-phase {
+  color: var(--color-slate);
+  font-size: var(--font-size-caption);
+  font-weight: 400;
+}
+.demo-clock-actions .btn[aria-current] {
+  background: var(--sky-morning-bg);
+  border-color: var(--color-brand-orange-deep);
+}
+.demo-clock-actions [aria-current] .demo-phase {
+  color: var(--color-brand-orange-deep);
+  font-weight: 600;
+}
+.demo-clock .demo-real {
+  margin-left: auto;
+  color: var(--color-slate);
+}
+@container topbar (max-width: 60rem) {
+  .demo-clock-actions .btn {
+    flex-direction: column;
+    gap: 0;
+    padding: var(--space-xxs) 0;
+  }
+}
+@container topbar (max-width: 44rem) {
+  .demo-clock-actions {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .demo-phase {
+    font-size: var(--font-size-min);
+  }
+}
+@container topbar (max-width: 20rem) {
+  .demo-clock-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .demo-clock-error {
   color: var(--state-centre-ink);

@@ -549,7 +549,13 @@
 .case-facts dt {
   color: var(--color-slate);
 }
+.case-facts > div:has(a) {
+  align-items: center;
+}
 .case-facts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-compact);
   font-variant-numeric: tabular-nums;
 }
 .case-contacts {
@@ -690,7 +696,8 @@
   border-color: var(--color-ink);
   color: var(--color-ink);
 }
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-pressed="true"] {
   border-color: var(--color-ink-deep);
   background: var(--color-ink-deep);
   color: var(--color-on-dark);

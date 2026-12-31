@@ -365,7 +365,7 @@ def test_deliver_request_creates_an_open_goods_task_and_done_marks_delivered(w, 
     assert mine[0]["kind"] == "goods" and mine[0]["items"] == ["Rice (5 kg bag) × 1"]
     # The window ends two Singapore days later, so the notice names that day rather than saying "today".
     notice = [m.body for m in messages(w.db, w.vol, "in_app")][-1]
-    assert notice == f"New goods: Mdm Tan, {w.senior.address}, by 18:00 on Thu 3 Dec"
+    assert notice == "Goods delivery for Mdm Tan by 18:00 on Thu 3 Dec. See My tasks for the address."
     r = w.client.post(f"/api/tasks/{task.id}/done", json={"seen_well": True}, headers=w.vol_h)
     assert r.status_code == 200
     w.db.expire_all()

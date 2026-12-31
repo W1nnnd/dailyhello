@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { StaffTaskOut, StaffUserOut } from "../../api/types";
+import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { renderAt, signedInAs } from "../../test/app";
 import { expectNoEnglish } from "../../test/chinese";
 import { testUser } from "../../test/users";
@@ -374,4 +375,48 @@ test("a switch of language in place asks again for the tasks, so the server's wo
   expect(goodsZh).toHaveTextContent("成人纸尿片（包） × 2");
   expect(within(mealZh).getByRole("combobox", { name: "为 Tan Ah Mei 选择义工" })).toHaveValue("340");
   expectNoEnglish(container, ZH_NAMES);
+});
+
+test("returning to Tasks refreshes the selected scope while a volunteer stays selected", async () => {
+  let today = [MEAL];
+  tasksApi(() => [GOODS], () => today);
+  renderAt("/staff/tasks");
+  await userEvent.click(await main().findByRole("tab", { name: "Today" }));
+  const select = await main().findByRole("combobox", { name: "Volunteer for Tan Ah Mei" });
+  await userEvent.selectOptions(select, "Siti Rahman");
+  today = [VISIT, MEAL];
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+
+  expect(main().getByRole("rowheader", { name: "Lim Boon Huat" })).toBeInTheDocument();
+  expect(main().getByRole("combobox", { name: "Volunteer for Tan Ah Mei" })).toHaveValue("342");
+  expect(main().getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a slow clock refresh cannot revert an assignment saved while it was in flight", async () => {
+  let read = 0;
+  let release: () => void;
+  const slow = new Promise<void>((resolve) => { release = resolve; });
+  let meal = MEAL;
+  tasksApi(() => [], () => [], {
+    "GET /api/tasks?scope=todo": async () => {
+      const snapshot = [meal];
+      if (++read === 2) await slow;
+      return snapshot;
+    },
+    "POST /api/tasks/31/assign": () => {
+      meal = { ...MEAL, status: "assigned", volunteer_id: 342, volunteer_name: "Siti Rahman" };
+      return meal;
+    },
+  });
+  renderAt("/staff/tasks");
+  const [row] = await rowsOf();
+  await userEvent.selectOptions(within(row).getByRole("combobox"), "Siti Rahman");
+  await act(async () => { window.dispatchEvent(new Event(DEMO_CLOCK_EVENT)); });
+  expect(read).toBe(2);
+
+  await userEvent.click(within(row).getByRole("button", { name: "Assign" }));
+  await main().findByText("Assigned");
+  await act(async () => release());
+  expect(main().getByText("Siti Rahman")).toBeInTheDocument();
+  expect(main().queryByText("Open")).not.toBeInTheDocument();
 });

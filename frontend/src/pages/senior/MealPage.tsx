@@ -161,6 +161,7 @@ function MealSteps({ meal, params, setParams }: StepsProps) {
         <h2 id="step-title" tabIndex={-1}>
           {t("senior.meal.choose_centre")}
         </h2>
+        <p className="hint">{t("senior.meal.snapshot")}</p>
         {options.centres.length === 0 ? (
           <p className="empty">{t("senior.meal.no_centres")}</p>
         ) : (

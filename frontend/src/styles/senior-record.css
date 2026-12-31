@@ -42,7 +42,16 @@
   margin-top: 0.25em; /* on the first line's centre: (1.5em - 1em) / 2 */
   color: var(--color-slate);
 }
+.record-meta li:has(.phone) {
+  align-items: center;
+}
+.staff-page .record-meta li:has(.phone) .icon {
+  margin-top: 0;
+}
 .record-meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-compact);
   color: var(--color-link-blue-pressed); /* 6.8:1 on white */
   font-weight: 500;
   text-decoration: none;

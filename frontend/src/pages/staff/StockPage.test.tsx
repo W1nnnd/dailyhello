@@ -545,3 +545,24 @@ test("a refresh that fails keeps the old list and says it may be out of date, in
   expect(await main().findByText("没能刷新认捐记录。显示的内容可能已过时")).toBeInTheDocument();
   expectNoEnglish(container, ZH_NAMES);
 });
+
+test("returning to Stock refreshes all three counts without resetting the quantity being received", async () => {
+  let changed = false;
+  stockApi({
+    "GET /api/pledges?status=pledged": () => changed ? [MILK, WIPES] : [WIPES],
+    "GET /api/stock": () => changed ? STOCK : { lots: [], totals: [] },
+    "GET /api/item-requests": () => changed ? [READY] : [],
+  });
+  renderAt("/staff/stock");
+  await userEvent.click(await main().findByRole("button", { name: "Receive" }));
+  const count = main().getByLabelText("How many arrived");
+  await userEvent.clear(count);
+  await userEvent.type(count, "9");
+  changed = true;
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+
+  expect(await tab(/^To receive 2$/)).toHaveAttribute("aria-selected", "true");
+  expect(await tab(/^In stock 3$/)).toBeInTheDocument();
+  expect(await tab(/^Requests 1$/)).toBeInTheDocument();
+  expect(main().getByLabelText("How many arrived")).toHaveValue("9");
+});

@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from app.clock import Clock, get_clock
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.errors import Forbidden
+from app.i18n import text
 from app.models import Centre, User
 from app.schemas import CentreOut, LoginIn, RegisterDonorIn, SeniorLoginIn, TokenOut, UpdateMeIn, UserOut
 from app.security.deps import get_current_user
@@ -27,7 +29,9 @@ def list_centres(session: Session = Depends(get_session)):
 
 @router.post("/register-donor", status_code=201, response_model=UserOut)
 def register_donor(data: RegisterDonorIn, session: Session = Depends(get_session),
-                   clock: Clock = Depends(get_clock)):
+                   clock: Clock = Depends(get_clock), settings: Settings = Depends(get_settings)):
+    if settings.classroom:
+        raise Forbidden("classroom_only", text("error.classroom_only"))
     return auth_service.register_donor(session, data, clock.now())
 
 

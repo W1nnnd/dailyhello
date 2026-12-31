@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { VolunteerTaskOut } from "../api/types";
@@ -585,4 +585,25 @@ test("with a task to do the band gives its scene up on a phone; with none it kee
   renderAt("/volunteer");
   await main().findByText("No tasks right now");
   expect(main().getByRole("heading", { level: 1 }).closest(".page-band")).not.toHaveClass("action-first");
+});
+
+test("a new assignment keeps the visit draft, then losing the visit hides its address and unlocks the remaining task", async () => {
+  let tasks = [VISIT];
+  withTasks(() => tasks);
+  renderAt("/volunteer");
+  const [visit] = await cards();
+  await userEvent.click(within(visit).getByRole("button", { name: "Done" }));
+  await userEvent.type(within(visit).getByLabelText("Note (optional)"), "First knock");
+
+  tasks = [MEAL, VISIT];
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  const meal = await main().findByRole("article", { name: MEAL.senior_name });
+  expect(within(visit).getByLabelText("Note (optional)")).toHaveValue("First knock");
+  expect(within(meal).getByRole("button", { name: "Done" })).toBeDisabled();
+
+  tasks = [MEAL];
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(await main().findByText("This task has changed")).toBeInTheDocument();
+  expect(main().queryByText("Blk 79 Redhill Lane #08-03")).not.toBeInTheDocument();
+  expect(within(meal).getByRole("button", { name: "Done" })).toBeEnabled();
 });

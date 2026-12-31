@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 import CentreDay from "../components/CentreDay";
 import { errorText } from "../components/ErrorMessage";
 import { SignedOutPage } from "../components/Layout";
+import { cast, classroom } from "../demoRoles";
 import { Key, useI18n } from "../i18n";
 import { sgtTimeOfDay, TimeOfDay } from "../utils/time";
 
@@ -46,9 +47,11 @@ export default function LoginPage() {
   const { t } = i18n;
   const [params, setParams] = useSearchParams();
   const mode: Mode = params.get("mode") === "senior" ? "senior" : "email";
-  const [email, setEmail] = useState("");
+  // The rehearsal links only prefill a fictional identifier. Every tab still authenticates normally.
+  const actor = cast.find((item) => item.role === params.get("cast"));
+  const [email, setEmail] = useState<string>(actor && actor.role !== "senior" ? actor.id : "");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState<string>(actor?.role === "senior" ? actor.id : "");
   const [pin, setPin] = useState("");
   // What went wrong, written out when shown, so a switch of language rewrites it too.
   const [error, setError] = useState<((i18n: I18n) => string) | null>(null);
@@ -99,7 +102,7 @@ export default function LoginPage() {
   );
 
   return (
-    <SignedOutPage time={time} title={t(GREETING[time])} lead={t("auth.tagline")} senior={mode === "senior"}>
+    <SignedOutPage time={time} title={t(GREETING[time])} lead={t(classroom ? "auth.classroom" : "auth.tagline")} senior={mode === "senior"}>
       <section className="card auth-panel" aria-label={t("auth.panel")}>
         {/* Two equal halves, each named by the words it shows (WCAG 2.5.3, label in name); the email half's full
             wording, who it is for, is its description. */}
@@ -143,9 +146,11 @@ export default function LoginPage() {
             <button className="btn btn-primary" type="submit" disabled={busy}>
               {t(busy ? "auth.signing_in" : "auth.sign_in")}
             </button>
-            <p className="auth-foot">
-              {t("auth.donor_prompt")} <Link to="/register">{t("auth.donor_link")}</Link>
-            </p>
+            {!classroom && (
+              <p className="auth-foot">
+                {t("auth.donor_prompt")} <Link to="/register">{t("auth.donor_link")}</Link>
+              </p>
+            )}
           </form>
         ) : (
           <form key="senior" className="form" onSubmit={onSenior} noValidate>

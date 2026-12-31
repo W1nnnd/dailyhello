@@ -12,6 +12,7 @@ import DemoClock from "./DemoClock";
 import { Words } from "./Keep";
 import LanguageSwitch from "./LanguageSwitch";
 import { BlockSunrise } from "./pictures";
+import { roleLabels } from "../demoRoles";
 
 const STAFF_NAV: [Key, string][] = [
   ["shell.nav.today", "/staff"],
@@ -100,6 +101,11 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]); // a chosen page closes the collapsed menu
+  // Only the role is needed to distinguish tabs on a projector. Names stay out of browser history.
+  useEffect(() => {
+    const product = t("common.product");
+    document.title = role ? `${t(roleLabels[role])} · ${product}` : product;
+  }, [role, t]);
 
   const seniorSignIn = location.pathname === "/login" && new URLSearchParams(location.search).get("mode") === "senior";
 

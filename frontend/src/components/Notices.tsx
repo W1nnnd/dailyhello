@@ -1,9 +1,7 @@
 // "Notices": the signed-in user's own messages, newest first. A text message also arrives in the app, so the
 // same words at the same moment show once.
-import { useCallback, useEffect, useState } from "react";
-
-import { apiFetch } from "../api/client";
 import type { MessageOut } from "../api/types";
+import { useRefreshingList } from "../api/useRefreshingList";
 import { useI18n } from "../i18n";
 import { IconBell } from "./icons";
 import { Words } from "./Keep";
@@ -21,24 +19,14 @@ function once(messages: MessageOut[]): MessageOut[] {
 }
 
 /** `reloadKey` changes when the page knows a new notice may have arrived. */
-export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
-  const [messages, setMessages] = useState<MessageOut[] | null>(null);
-  const [failed, setFailed] = useState(false);
+export default function Notices({ reloadKey = 0, pollMs = 0 }: { reloadKey?: number; pollMs?: number }) {
+  const { list: messages, loadError, load } = useRefreshingList<MessageOut>("/api/me/messages", reloadKey, pollMs);
   const { t, fmt } = useI18n();
-
-  const load = useCallback(() => {
-    setFailed(false);
-    apiFetch<MessageOut[]>("/api/me/messages")
-      .then((list) => setMessages(once(list).slice(0, SHOWN)))
-      .catch(() => setFailed(true));
-  }, []);
-
-  useEffect(load, [load, reloadKey]);
 
   return (
     <section className="member-section" aria-labelledby="notices-title">
       <h2 id="notices-title">{t("common.notices.title")}</h2>
-      {failed ? (
+      {loadError != null && (
         <div className="member-stack">
           <p className="alert" role="alert">
             {t("common.notices.failed")}
@@ -47,15 +35,14 @@ export default function Notices({ reloadKey = 0 }: { reloadKey?: number }) {
             {t("common.try_again")}
           </button>
         </div>
-      ) : messages === null ? (
-        <p className="loading" role="status">
-          {t("common.notices.loading")}
-        </p>
+      )}
+      {messages === null ? (
+        loadError == null && <p className="loading" role="status">{t("common.notices.loading")}</p>
       ) : messages.length === 0 ? (
         <p className="notice-empty">{t("common.notices.empty")}</p>
       ) : (
         <ul className="notice-list" aria-labelledby="notices-title">
-          {messages.map((m) => (
+          {once(messages).slice(0, SHOWN).map((m) => (
             <li key={m.id} className="notice-row">
               <span className="notice-icon">
                 <IconBell />

@@ -1,9 +1,8 @@
-// The outbox: every text message the system has "sent" to people in this centre, newest first. There is no real SMS
-// provider; the page says so under its title.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+// The centre's simulated texts and the signed-in staff member's own in-app alerts are separate feeds.
+import { ReactNode, useState } from "react";
 
-import { apiFetch } from "../../api/client";
-import type { OutboxOut } from "../../api/types";
+import type { MessageOut, OutboxOut } from "../../api/types";
+import { useRefreshingList } from "../../api/useRefreshingList";
 import EmptyState from "../../components/EmptyState";
 import { Telephone } from "../../components/pictures";
 import { useI18n } from "../../i18n";
@@ -11,82 +10,85 @@ import { LoadFailed } from "./shared";
 import StaffHead from "./StaffHead";
 
 export default function OutboxPage() {
-  const { t, tn, fmt } = useI18n();
-  const [messages, setMessages] = useState<OutboxOut[] | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const latest = useRef(0);
+  const [mine, setMine] = useState(false);
+  const { t } = useI18n();
 
-  const load = useCallback(async () => {
-    const id = ++latest.current;
-    setLoadError(null);
-    try {
-      const list = await apiFetch<OutboxOut[]>("/api/outbox");
-      if (id === latest.current) setMessages(list);
-    } catch (err) {
-      if (id === latest.current) setLoadError(err);
-    }
-  }, []);
+  const switcher = (
+    <div className="tab-row" role="group" aria-label={t("shell.nav.outbox")}>
+      <button type="button" className="tab" aria-pressed={!mine} onClick={() => setMine(false)}>
+        {t("staff.outbox.sms")}
+      </button>
+      <button type="button" className="tab" aria-pressed={mine} onClick={() => setMine(true)}>
+        {t("staff.outbox.mine")}
+      </button>
+    </div>
+  );
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Keep the buttons mounted for keyboard focus. A previous response must never appear in the other feed.
+  const { list: sent, load: loadSent, loadError: sentError } = useRefreshingList<OutboxOut>("/api/outbox");
+  return (
+    <div className="staff-page">
+      <MessageHead count={mine ? undefined : sent?.length} mine={mine} />
+      {switcher}
+      <div className="records-panel">
+        {mine ? <PersonalNotices /> : <Messages messages={sent} error={sentError} retry={loadSent} mine={false} />}
+      </div>
+    </div>
+  );
+}
 
-  let body: ReactNode;
-  if (loadError != null) {
-    body = <LoadFailed what={t("staff.what.outbox")} error={loadError} onRetry={load} />;
-  } else if (messages === null) {
-    body = (
-      <p className="loading" role="status">
-        {t("staff.outbox.loading")}
-      </p>
-    );
-  } else if (messages.length === 0) {
-    body = (
-      <EmptyState picture={<Telephone className="empty-state-picture" />} title={t("staff.outbox.empty")}>
-        {t("staff.outbox.empty_text")}
+function PersonalNotices() {
+  const { list, load, loadError } = useRefreshingList<MessageOut>("/api/me/messages");
+  const items = list?.filter((m) => m.channel === "in_app") ?? null;
+  return <Messages messages={items} error={loadError} retry={load} mine />;
+}
+
+function MessageHead({ mine, count }: { mine: boolean; count?: number }) {
+  const { t, tn } = useI18n();
+  return (
+    <StaffHead
+      title={t(mine ? "staff.outbox.mine" : "shell.nav.outbox")}
+      line={t(mine ? "staff.outbox.personal" : "staff.outbox.sub")}
+      aside={count ? <p className="staff-stamp">{tn("staff.outbox.count", count)}</p> : null}
+    />
+  );
+}
+
+function Messages({ messages, error, retry, mine }: {
+  messages: (MessageOut | OutboxOut)[] | null;
+  error: unknown;
+  retry: () => void;
+  mine: boolean;
+}): ReactNode {
+  const { t, fmt } = useI18n();
+  if (error != null) return <LoadFailed what={t(mine ? "staff.what.notices" : "staff.what.outbox")} error={error} onRetry={retry} />;
+  if (!messages) return <p className="loading" role="status">{t(mine ? "common.notices.loading" : "staff.outbox.loading")}</p>;
+  if (!messages.length) {
+    return (
+      <EmptyState picture={<Telephone className="empty-state-picture" />} title={t(mine ? "common.notices.empty" : "staff.outbox.empty")}>
+        {mine ? null : t("staff.outbox.empty_text")}
       </EmptyState>
-    );
-  } else {
-    body = (
-      <table className="table staff-table outbox" aria-label={t("staff.outbox.table")}>
-        <thead>
-          <tr>
-            <th scope="col" className="col-at">
-              {t("staff.outbox.col.when")}
-            </th>
-            <th scope="col" className="col-to">
-              {t("staff.outbox.col.to")}
-            </th>
-            <th scope="col" className="col-body">
-              {t("staff.outbox.col.message")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {messages.map((m) => (
-            <tr key={m.id}>
-              <td className="col-at">
-                <time dateTime={m.created_at}>{fmt.formatSgt(m.created_at)}</time>
-              </td>
-              <th scope="row" className="col-to">
-                {m.recipient_name}
-              </th>
-              <td className="col-body">{m.body}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     );
   }
 
   return (
-    <div className="staff-page">
-      <StaffHead
-        title={t("shell.nav.outbox")}
-        line={t("staff.outbox.sub")}
-        aside={messages && messages.length > 0 && <p className="staff-stamp">{tn("staff.outbox.count", messages.length)}</p>}
-      />
-      <div className="records-panel">{body}</div>
-    </div>
+    <table className="table staff-table outbox" aria-label={t(mine ? "staff.outbox.mine" : "staff.outbox.table")}>
+      <thead>
+        <tr>
+          <th scope="col" className="col-at">{t("staff.outbox.col.when")}</th>
+          {!mine && <th scope="col" className="col-to">{t("staff.outbox.col.to")}</th>}
+          <th scope="col" className="col-body">{t("staff.outbox.col.message")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {messages.map((m) => (
+          <tr key={m.id}>
+            <td className="col-at"><time dateTime={m.created_at}>{fmt.formatSgt(m.created_at)}</time></td>
+            {"recipient_name" in m && <th scope="row" className="col-to">{m.recipient_name}</th>}
+            <td className="col-body">{m.body}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

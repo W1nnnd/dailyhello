@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { SeniorListOut } from "../../api/types";
+import type { SeniorListOut, SeniorOut } from "../../api/types";
 import { renderAt, signedInAs } from "../../test/app";
 import { testUser } from "../../test/users";
 import { expectNoEnglish } from "../../test/chinese";
@@ -20,15 +20,9 @@ function senior(id: number, name: string, fields: Partial<SeniorListOut> = {}): 
     name,
     phone: "+6580000002",
     address: "Blk 118 Bukit Merah View, #08-34",
-    x: 26420,
-    y: 29780,
     checkin_start: "07:00:00",
     checkin_end: "10:00:00",
     diet_flags: [],
-    weekly_meal_credit_cents: 3000,
-    consent_at: "2026-10-28T01:00:00Z",
-    staff_notes: null,
-    care_note: null,
     contact_count: 1,
     ...fields,
   };
@@ -114,7 +108,21 @@ test("a failed load says so and offers to try again", async () => {
 
 // ---- enrolment ---------------------------------------------------------------------------------------------
 
-const CREATED = senior(800, "Tan Ah Kow", { phone: "+6591234567", contact_count: 0 });
+const CREATED: SeniorOut = {
+  id: 800,
+  name: "Tan Ah Kow",
+  phone: "+6591234567",
+  address: "Blk 85 Redhill Lane, #05-12",
+  x: 26300,
+  y: 30080,
+  checkin_start: "07:00:00",
+  checkin_end: "10:00:00",
+  diet_flags: ["soft"],
+  weekly_meal_credit_cents: 3000,
+  consent_at: "2026-10-28T01:00:00Z",
+  staff_notes: null,
+  care_note: null,
+};
 
 async function fillForm() {
   const form = await main().findByRole("form", { name: "Enrol a senior" });

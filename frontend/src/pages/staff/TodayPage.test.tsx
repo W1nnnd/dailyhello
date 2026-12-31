@@ -317,6 +317,119 @@ test("the panel shows who, the contacts and the case as a timeline in plain word
   ]);
 });
 
+test("a failed volunteer lookup can be retried without reading the senior's record again", async () => {
+  let attempts = 0;
+  const api = board(() => ELEVEN, {
+    "GET /api/users?role=volunteer": () => ++attempts === 1 ? reply(503, { message: "Unavailable" }) : VOLUNTEERS,
+  });
+  renderStrictAt("/staff");
+  const panel = await openPanel();
+  expect(await panel.findByText(LIM.address)).toBeInTheDocument();
+  expect(panel.getByRole("button", { name: "Send" })).toBeDisabled();
+  // A successful refresh of the case must not dismiss the volunteer error.
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(panel.getByRole("alert")).toHaveTextContent("We cannot load the volunteer list");
+  const reads = requestsTo(api, "GET /api/escalations/97").length;
+  await userEvent.click(panel.getByRole("button", { name: "Try again" }));
+  await userEvent.selectOptions(panel.getByRole("combobox", { name: "Send a visit" }), "Ahmad Ismail");
+  expect(panel.getByRole("button", { name: "Send" })).toBeEnabled();
+  expect(panel.queryByRole("alert")).toBeNull();
+  expect(attempts).toBe(2);
+  expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
+  expect(requestsTo(api, "GET /api/escalations/97")).toHaveLength(reads);
+});
+
+test("in Chinese a failed lookup is distinct from an empty volunteer list", async () => {
+  inChinese();
+  let attempts = 0;
+  board(() => ELEVEN, {
+    "GET /api/users?role=volunteer": () => ++attempts === 1 ? reply(503, { message: "服务暂时不可用" }) : [],
+  });
+  renderAt("/staff", ZH);
+  const panel = await openPanel();
+  expect(await panel.findByRole("alert")).toHaveTextContent("没能加载义工名单");
+  await userEvent.click(panel.getByRole("button", { name: "再试一次" }));
+  expect(panel.queryByRole("alert")).toBeNull();
+  expect(panel.getByRole("combobox")).toHaveDisplayValue("暂无可选的义工");
+  expect(panel.getByRole("button", { name: "发送" })).toBeDisabled();
+  expect(panel.getByRole("button", { name: "选择结果并结案" })).toBeEnabled();
+});
+
+test("a senior record retry keeps the case timeline and the volunteer picked for a visit", async () => {
+  let attempts = 0;
+  const api = board(() => ELEVEN, {
+    "GET /api/seniors/355": () => ++attempts === 1 ? reply(503, { message: "Unavailable" }) : LIM,
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  expect(await panel.findByRole("alert")).toHaveTextContent("We cannot load this record");
+  expect(panel.getByText("Lim Mei Ling asked by SMS")).toBeInTheDocument();
+  await userEvent.selectOptions(panel.getByRole("combobox"), "Ong Wei Jie");
+  await userEvent.click(panel.getByRole("button", { name: "Try again" }));
+  expect(await panel.findByText(LIM.address)).toBeInTheDocument();
+  expect(panel.getByRole("combobox")).toHaveDisplayValue("Ong Wei Jie");
+  expect(requestsTo(api, "GET /api/users")).toHaveLength(1);
+  expect(requestsTo(api, "GET /api/escalations/97")).toHaveLength(1);
+});
+
+test("retrying the first case load reuses the successful record and volunteer reads", async () => {
+  let attempts = 0;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => ++attempts === 1 ? reply(503, { message: "Unavailable" }) : CASE,
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  expect(await panel.findByRole("alert")).toHaveTextContent("We cannot load this case");
+  await userEvent.click(panel.getByRole("button", { name: "Try again" }));
+  expect(await panel.findByText(LIM.address)).toBeInTheDocument();
+  expect(panel.getByRole("option", { name: "Ahmad Ismail" })).toBeInTheDocument();
+  expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
+  expect(requestsTo(api, "GET /api/users")).toHaveLength(1);
+});
+
+test("a case refresh failure and retry preserve the unsaved closure note and outcome", async () => {
+  let attempts = 0;
+  const api = board(() => ELEVEN, {
+    "GET /api/escalations/97": () => ++attempts === 2 ? reply(503, { message: "Unavailable" }) : CASE,
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await userEvent.click(await panel.findByRole("button", { name: "Close with outcome" }));
+  await userEvent.click(panel.getByLabelText("Fine, they forgot to check in"));
+  await userEvent.type(panel.getByLabelText("Note (optional)"), "Called twice");
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(await panel.findByRole("alert")).toHaveTextContent("Could not refresh this case");
+  await userEvent.click(panel.getByRole("button", { name: "Try again" }));
+  expect(panel.queryByRole("alert")).toBeNull();
+  expect(panel.getByLabelText("Fine, they forgot to check in")).toBeChecked();
+  expect(panel.getByLabelText("Note (optional)")).toHaveValue("Called twice");
+  expect(attempts).toBe(3);
+  expect(requestsTo(api, "GET /api/seniors/355")).toHaveLength(1);
+});
+
+test.each(["open", "failed"])("a late %s response cannot overwrite a newer closure", async (result) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  let attempts = 0;
+  board(() => ELEVEN, {
+    "GET /api/escalations/97": async () => {
+      if (++attempts === 1) return CASE;
+      if (attempts > 2) return CLOSED;
+      await pending;
+      return result === "open" ? VISITING : reply(503, { message: "Unavailable" });
+    },
+  });
+  renderAt("/staff");
+  const panel = await openPanel();
+  await panel.findByRole("button", { name: "Send" });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await panel.findByRole("button", { name: "Done" });
+  await act(async () => { release(); });
+  expect(panel.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  expect(panel.queryByRole("alert")).toBeNull();
+});
+
 test("send a visit posts the chosen volunteer, then refreshes the panel and the board", async () => {
   let detail = CASE;
   const api = board(() => ELEVEN, {

@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 
 import { apiFetch, postJson } from "../../api/client";
 import type { ConcernOut, DemoClockOut, FollowUpOut, TodayGoods, TodayMeal, TodayOut, TodayRow } from "../../api/types";
-import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
+import { useRefreshOnFocus } from "../../utils/useRefreshOnFocus";
 import EmptyState from "../../components/EmptyState";
 import EscalationPanel, { usePanelBeside } from "../../components/EscalationPanel";
 import { errorText } from "../../components/ErrorMessage";
@@ -413,14 +413,9 @@ export default function TodayPage() {
   useEffect(() => {
     load();
     const id = window.setInterval(refresh, REFRESH_MS);
-    window.addEventListener("focus", refresh);
-    window.addEventListener(DEMO_CLOCK_EVENT, refresh);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener(DEMO_CLOCK_EVENT, refresh);
-    };
+    return () => window.clearInterval(id);
   }, [load, refresh]);
+  useRefreshOnFocus(refresh);
 
   // Closing the panel puts focus back on the button that opened it.
   useEffect(() => {

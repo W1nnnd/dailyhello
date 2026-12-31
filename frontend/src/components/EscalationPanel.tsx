@@ -15,6 +15,7 @@ import {
   Badge,
   closedWords,
   formatPhone,
+  LoadFailed,
   outcomeWords,
   STAFF_OUTCOMES,
   timeOn,
@@ -155,6 +156,32 @@ export function timeline(
 
 type Mode = "idle" | "closing";
 
+/** Each part of the panel keeps its own last good data and retries independently. */
+function usePanelRead<T>(path: string, refreshKey = 0) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    setError(null);
+    try {
+      const result = await apiFetch<T>(path);
+      if (request === latest.current) setData(result);
+    } catch (err) {
+      if (request === latest.current) setError(err);
+    }
+  }, [path]);
+
+  // A senior record read is audited. StrictMode may run the same opening effect twice.
+  const lastRead = useRef<{ path: string; refreshKey: number }>();
+  useEffect(() => {
+    if (lastRead.current?.path === path && lastRead.current.refreshKey === refreshKey) return;
+    lastRead.current = { path, refreshKey };
+    load();
+  }, [load, path, refreshKey]);
+  return { data, error, load };
+}
+
 export default function EscalationPanel({
   escalationId,
   seniorId,
@@ -173,10 +200,12 @@ export default function EscalationPanel({
   onClose: () => void;
 }) {
   const { t, tn, fmt, lang } = useI18n();
-  const [detail, setDetail] = useState<EscalationDetailOut | null>(null);
-  const [senior, setSenior] = useState<SeniorDetailOut | null>(null);
-  const [volunteers, setVolunteers] = useState<StaffUserOut[]>([]);
-  const [loadError, setLoadError] = useState<unknown>(null);
+  // Only the case follows board refreshes. The record and roster are read once per opening.
+  const { data: detail, error: caseError, load: loadCase } = usePanelRead<EscalationDetailOut>(
+    `/api/escalations/${escalationId}`, refreshKey,
+  );
+  const { data: senior, error: recordError, load: loadRecord } = usePanelRead<SeniorDetailOut>(`/api/seniors/${seniorId}`);
+  const { data: volunteers, error: rosterError, load: loadRoster } = usePanelRead<StaffUserOut[]>("/api/users?role=volunteer");
   const [volunteerId, setVolunteerId] = useState("");
   const [mode, setMode] = useState<Mode>("idle");
   const [outcome, setOutcome] = useState<StaffOutcome | null>(null);
@@ -199,45 +228,6 @@ export default function EscalationPanel({
   }, []);
   const sheet = useNarrow();
   const titleId = `case-${escalationId}-title`;
-
-  const loadCase = useCallback(async () => {
-    try {
-      setDetail(
-        await apiFetch<EscalationDetailOut>(`/api/escalations/${escalationId}`),
-      );
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(err);
-    }
-  }, [escalationId]);
-
-  // The senior's record and the volunteers once per opening: reading a senior's record is audited.
-  const loadOnce = useCallback(async () => {
-    setLoadError(null);
-    try {
-      const [s, v] = await Promise.all([
-        apiFetch<SeniorDetailOut>(`/api/seniors/${seniorId}`),
-        apiFetch<StaffUserOut[]>("/api/users?role=volunteer"),
-      ]);
-      setSenior(s);
-      setVolunteers(v);
-    } catch (err) {
-      setLoadError(err);
-    }
-  }, [seniorId]);
-
-  // Once per opening, even when the effect runs twice (StrictMode mounts effects twice in development): each read
-  // of the record writes an "Opened … record" entry in the activity log. "Try again" calls loadOnce itself.
-  const recordRead = useRef(false);
-  useEffect(() => {
-    if (recordRead.current) return;
-    recordRead.current = true;
-    loadOnce();
-  }, [loadOnce]);
-
-  useEffect(() => {
-    loadCase();
-  }, [loadCase, refreshKey]);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -416,6 +406,17 @@ export default function EscalationPanel({
   const hasContact = detail ? detail.family_contact_name !== null || (senior?.contacts.length ?? 0) > 0 : null;
   const steps = detail ? timeline(detail, senior?.checkin_end ?? null, t, hasContact) : [];
 
+  const caseWarning = caseError != null && (
+    <div className="staff-stack">
+      <p className="alert" role="alert">
+        {t(detail ? "staff.case.refresh_failed" : "staff.case.load_failed", { error: errorText(caseError, t) })}
+      </p>
+      <button type="button" className="btn btn-secondary staff-retry" onClick={loadCase}>
+        {t("common.try_again")}
+      </button>
+    </div>
+  );
+
   const actions = closed ? (
     <div className="case-done">
       <p className="case-outcome state-away">
@@ -439,11 +440,12 @@ export default function EscalationPanel({
         <div className="case-send-row">
           <select
             id={`${titleId}-volunteer`}
+            disabled={!volunteers?.length}
             value={volunteerId}
             onChange={(e) => setVolunteerId(e.target.value)}
           >
-            <option value="">{t("staff.case.choose_volunteer")}</option>
-            {volunteers.map((v) => (
+            <option value="">{t(volunteers?.length === 0 ? "staff.case.no_volunteers" : "staff.case.choose_volunteer")}</option>
+            {volunteers?.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
               </option>
@@ -452,11 +454,14 @@ export default function EscalationPanel({
           <button
             type="submit"
             className={sendIsPrimary ? "btn btn-primary" : "btn btn-secondary"}
-            disabled={busy}
+            disabled={busy || !volunteers?.length}
           >
             {t("staff.case.send")}
           </button>
         </div>
+        {rosterError != null && (
+          <LoadFailed what={t("staff.what.volunteers")} error={rosterError} onRetry={loadRoster} />
+        )}
         {onItsWay && (
           <p className="hint">
             {t("staff.case.on_its_way")}
@@ -582,29 +587,9 @@ export default function EscalationPanel({
         </button>
       </div>
 
-      {loadError != null && detail === null ? (
+      {detail === null ? (
         <div className="case-body">
-          <div className="staff-stack">
-            <p className="alert" role="alert">
-              {t("staff.case.load_failed", { error: errorText(loadError, t) })}
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary staff-retry"
-              onClick={() => {
-                loadOnce();
-                loadCase();
-              }}
-            >
-              {t("common.try_again")}
-            </button>
-          </div>
-        </div>
-      ) : detail === null ? (
-        <div className="case-body">
-          <p className="loading" role="status">
-            {t("staff.case.loading")}
-          </p>
+          {caseWarning || <p className="loading" role="status">{t("staff.case.loading")}</p>}
         </div>
       ) : (
         <>
@@ -645,8 +630,10 @@ export default function EscalationPanel({
               )}
             </div>
 
-            {/* In the close step the case keeps its status line only, so the outcomes and Close case fit any laptop
-                screen without the case being squeezed; who, where and the timeline come back on Cancel */}
+            {caseWarning}
+            {mode === "idle" && recordError != null && (
+              <LoadFailed what={t("staff.what.record")} error={recordError} onRetry={loadRecord} />
+            )}
             {senior && mode === "idle" && (
               <section className="case-section" aria-label={t("staff.case.who")}>
                 <dl className="case-facts">

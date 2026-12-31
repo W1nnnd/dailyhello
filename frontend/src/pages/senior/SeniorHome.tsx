@@ -143,19 +143,34 @@ export default function SeniorHome() {
   // reader has asked for less motion.
   const [answered, setAnswered] = useState(false);
 
+  // A tab can return while a check-in, cancellation or refresh is in flight. Keep
+  // only the newest read of each resource so an older day cannot undo an action.
+  const latest = useRef({ day: 0, absences: 0, cutoffs: 0 });
   const loadDay = useCallback(async () => {
-    setDay(await apiFetch<SeniorTodayOut>("/api/me/today"));
+    const id = ++latest.current.day;
+    const next = await apiFetch<SeniorTodayOut>("/api/me/today");
+    if (id === latest.current.day) setDay(next);
   }, []);
 
   const seniorId = user?.id;
   const loadAbsences = useCallback(async () => {
-    if (seniorId !== undefined) setAbsences(await apiFetch<AbsenceOut[]>(absencesPath(seniorId)));
+    if (seniorId === undefined) return;
+    const id = ++latest.current.absences;
+    const next = await apiFetch<AbsenceOut[]>(absencesPath(seniorId));
+    if (id === latest.current.absences) setAbsences(next);
   }, [seniorId]);
 
   const loadAll = useCallback(() => {
     if (clock === undefined) return;
+    const id = ++latest.current.cutoffs;
     setLoadFailed(false);
-    Promise.all([loadDay(), loadCutoffs(clock).then(setCutoffs), loadAbsences()]).catch(() => setLoadFailed(true));
+    Promise.all([loadDay(), loadCutoffs(clock), loadAbsences()])
+      .then(([, times]) => {
+        if (id === latest.current.cutoffs) setCutoffs(times);
+      })
+      .catch(() => {
+        if (id === latest.current.cutoffs) setLoadFailed(true);
+      });
   }, [clock, loadDay, loadAbsences]);
 
   useEffect(loadAll, [loadAll]);

@@ -80,7 +80,7 @@ test("the registration page keeps its title, its form and what a donor will see,
   const h1 = screen.getAllByRole("heading", { level: 1 });
   expect(h1).toHaveLength(1);
   expect(h1[0]).toHaveTextContent("Create a donor account");
-  expect(screen.getByText("Pledge goods to a centre, then follow how many were received and given out")).toBeInTheDocument();
+  expect(screen.getByText("Pledge goods and see how many the centre receives and allocates")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "DailyHello" })).toHaveAttribute("href", "/");
 
   const form = screen.getByRole("region", { name: "Your details" });
@@ -95,7 +95,7 @@ test("the registration page keeps its title, its form and what a donor will see,
   expect(Array.from(view.querySelectorAll("dt")).map((dt) => dt.textContent)).toEqual([
     "Pledged",
     "Received",
-    "Given out",
+    "Allocated",
     "In stock",
     "Written off",
   ]);

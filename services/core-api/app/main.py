@@ -14,7 +14,7 @@ from app.hawker_client import HawkerClient, HttpHawkerClient
 def create_app(settings: Settings | None = None, clock: Clock | None = None,
                hawker_client: HawkerClient | None = None) -> FastAPI:
     settings = settings or Settings()
-    app = FastAPI(title="DailyHello core-api")
+    app = FastAPI(title="DailyHello core-api", openapi_url=None if settings.classroom else "/openapi.json")
     app.state.settings = settings
     app.state.clock = clock or SystemClock()
     app.state.hawker_client = hawker_client or HttpHawkerClient(settings.hawker_directory_url, settings.service_token)

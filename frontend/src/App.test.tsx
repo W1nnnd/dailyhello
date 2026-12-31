@@ -133,9 +133,11 @@ test("the demo clock shows only for staff of the demo centre", async () => {
   let view = renderAt("/staff");
   const clock = await screen.findByRole("group", { name: "Demo clock" });
   expect(within(clock).getByText(/Demo time/)).toHaveTextContent("Demo time 08:30");
-  for (const label of ["08:30", "10:00", "11:00", "Real time"]) {
+  for (const label of ["08:30", "10:00", "11:00", "12:00", "Real time"]) {
     expect(within(clock).getByRole("button", { name: label })).toBeInTheDocument();
   }
+  expect(within(clock).getByRole("button", { name: "08:30" })).toHaveAttribute("aria-current", "step");
+  expect(within(clock).getByRole("button", { name: "12:00" })).toHaveAccessibleDescription("Lunch");
   view.unmount();
   vi.unstubAllGlobals();
 

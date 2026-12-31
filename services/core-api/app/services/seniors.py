@@ -86,18 +86,16 @@ def create_senior(session: Session, staff: User, data: CreateSeniorIn, now: date
     return senior
 
 
-def list_seniors(session: Session, staff: User) -> list[Senior]:
-    return list(session.scalars(
-        select(Senior).join(User, User.id == Senior.user_id)
-        .where(User.centre_id == staff.centre_id).order_by(User.name, Senior.user_id)))
-
-
 def senior_list(session: Session, staff: User) -> list[SeniorListOut]:
-    seniors = list_seniors(session, staff)
-    counts = dict(session.execute(
-        select(SeniorContact.senior_id, func.count()).where(SeniorContact.senior_id.in_([s.user_id for s in seniors]))
-        .group_by(SeniorContact.senior_id)).all())
-    return [SeniorListOut(**senior_out(s).model_dump(), contact_count=counts.get(s.user_id, 0)) for s in seniors]
+    # Keep private record fields out of the register query, including both kinds of free-text notes.
+    contacts = select(func.count(SeniorContact.id)).where(SeniorContact.senior_id == Senior.user_id)
+    rows = session.execute(
+        select(Senior.user_id.label("id"), User.name, User.phone, Senior.address, Senior.checkin_start,
+               Senior.checkin_end, Senior.diet_flags, contacts.scalar_subquery().label("contact_count"))
+        .select_from(Senior).join(User, User.id == Senior.user_id)
+        .where(User.centre_id == staff.centre_id).order_by(User.name, Senior.user_id)
+    ).mappings()
+    return [SeniorListOut.model_validate(row) for row in rows]
 
 
 def view_senior(session: Session, staff: User, senior_id: int, now: datetime) -> Senior:

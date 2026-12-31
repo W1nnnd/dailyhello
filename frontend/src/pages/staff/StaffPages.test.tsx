@@ -27,16 +27,20 @@ afterEach(() => {
 const STAFF = testUser({ id: 1, name: "Priya Nair", role: "staff", centre_id: 1 });
 const CLOCK = { now: "2026-12-01T01:15:00Z", offset_minutes: 0, is_demo: false }; // 1 Dec, 09:15 in Singapore
 
-const LIM: SeniorDetailOut = {
+const LIM_FIELDS: Omit<SeniorListOut, "contact_count"> = {
   id: 739,
   name: "Lim Boon Huat",
   phone: "+6580000002",
   address: "Blk 118 Bukit Merah View, #08-34",
-  x: 26420,
-  y: 29780,
   checkin_start: "07:00:00",
   checkin_end: "10:00:00",
   diet_flags: ["soft"],
+};
+const LIM_ROW: SeniorListOut = { ...LIM_FIELDS, contact_count: 1 };
+const LIM: SeniorDetailOut = {
+  ...LIM_FIELDS,
+  x: 26420,
+  y: 29780,
   weekly_meal_credit_cents: 3000,
   consent_at: "2026-10-28T01:00:00Z",
   staff_notes: "Daughter works shifts",
@@ -44,7 +48,6 @@ const LIM: SeniorDetailOut = {
   contacts: [{ family_id: 728, family_name: "Lim Mei Ling", priority: 1 }],
   language: "en",
 };
-const LIM_ROW: SeniorListOut = { ...LIM, contact_count: 1 };
 
 function todayRow(fields: Partial<TodayRow> = {}): TodayRow {
   return {

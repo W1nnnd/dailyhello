@@ -1,10 +1,11 @@
 // Away dates on the standard scale, shared by the family page and the staff record: the list of periods that have not
 // ended (dates, reason, "Remove" or "End today", each asking first in words), and the form that adds one. Each page
 // puts them in its own card and decides when the form is open.
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { apiFetch, postJson } from "../api/client";
 import type { AbsenceIn, AbsenceOut } from "../api/types";
+import { useRefreshingList } from "../api/useRefreshingList";
 import { Key, useI18n } from "../i18n";
 import {
   absencesPath,
@@ -47,19 +48,7 @@ export function DaysSentence({ template, days }: { template: string; days: strin
 
 /** The senior's periods that have not ended, soonest first; null while loading. */
 export function useAbsences(seniorId: number) {
-  const [absences, setAbsences] = useState<AbsenceOut[] | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const load = useCallback(async () => {
-    setLoadError(null);
-    try {
-      setAbsences(await apiFetch<AbsenceOut[]>(absencesPath(seniorId)));
-    } catch (err) {
-      setLoadError(err);
-    }
-  }, [seniorId]);
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { list: absences, loadError, load } = useRefreshingList<AbsenceOut>(absencesPath(seniorId));
   return { absences, loadError, load };
 }
 

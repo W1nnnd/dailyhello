@@ -1,3 +1,6 @@
+import userEvent from "@testing-library/user-event";
+import { translate } from "../../i18n";
+import { DEMO_CLOCK_EVENT } from "../../components/DemoClock";
 import { act, screen, within } from "@testing-library/react";
 
 import type { OutboxOut } from "../../api/types";
@@ -104,4 +107,42 @@ test("the outbox in Chinese: loading, empty and failed states have no English le
   const failed = renderAt("/staff/outbox", { lang: "zh" });
   expect(await main().findByRole("alert")).toHaveTextContent("没能加载发件箱。服务器出错了");
   expectNoEnglish(failed.container, ["Priya Nair"]);
+});
+
+test("staff can read personal in-app alerts without mixing in the centre's SMS, even during a clock change", async () => {
+  let arrived = false;
+  const event = { channel: "in_app", body: "Please follow up with Lim Boon Huat.", id: 5, created_at: SENT[0].created_at };
+  signedInAs(STAFF, {
+    "GET /api/outbox": SENT,
+    "GET /api/me/messages": () => [
+      { ...event, id: 4, body: "Duplicate by SMS", channel: "sms" },
+      ...(arrived ? [event] : []),
+    ],
+  });
+  renderAt("/staff/outbox");
+  expect(await main().findByText("Goh Li Ting")).toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "My notices" }));
+  expect(await main().findByText("No notices yet")).toBeInTheDocument();
+  arrived = true;
+  act(() => { window.dispatchEvent(new Event(DEMO_CLOCK_EVENT)); });
+  expect(await main().findByText(event.body)).toBeInTheDocument();
+  expect(main().queryByText("Duplicate by SMS")).not.toBeInTheDocument();
+  expect(main().queryByText("Goh Li Ting")).not.toBeInTheDocument();
+  await userEvent.click(main().getByRole("button", { name: "Sent texts" }));
+  expect(await main().findByText("Goh Li Ting")).toBeInTheDocument();
+  expect(main().queryByText(event.body)).not.toBeInTheDocument();
+});
+
+test("a failed personal feed can be retried without leaving the Chinese page", async () => {
+  let failed = true;
+  signedInAs(STAFF, {
+    "GET /api/outbox": [],
+    "GET /api/me/messages": () => failed ? reply(500, { message: "服务器出错了" }) : [],
+  });
+  renderAt("/staff/outbox", { lang: "zh" });
+  await userEvent.click(await main().findByRole("button", { name: "我的通知" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("服务器出错了");
+  failed = false;
+  await userEvent.click(main().getByRole("button", { name: translate("zh", "common.try_again") }));
+  expect(await main().findByText(translate("zh", "common.notices.empty"))).toBeInTheDocument();
 });
