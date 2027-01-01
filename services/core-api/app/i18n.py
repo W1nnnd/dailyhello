@@ -151,6 +151,9 @@ CATALOGUE: dict[str, dict[Lang, str]] = {
     "error.overlaps": {"en": "These dates overlap an away period that is already saved",
                        "zh": "这些日期与已保存的外出时间重叠"},
     "error.escalation_closed": {"en": "This case is already closed", "zh": "这个个案已经结案"},
+    "error.family_prompt_expired": {
+        "en": "This question is no longer active. Your reply was not saved. Please contact the centre.",
+        "zh": "此询问已失效，回复未保存。请联系中心。"},
     "error.outcome_required": {"en": "Choose how this case ended: {outcomes}", "zh": "请选择个案的结果：{outcomes}"},
     "error.already_done": {"en": "This call-back is already marked done", "zh": "这个回电已经标记为完成"},
     "error.invalid_volunteer": {"en": "Choose a volunteer of this centre", "zh": "请选择本中心的义工"},

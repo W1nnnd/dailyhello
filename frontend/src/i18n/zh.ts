@@ -344,6 +344,7 @@ export const zh: Record<keyof typeof en, string> = {
   "family.ask.failed": "没能发送您的回复。请再试一次",
   "family.thanks": "谢谢您。我们已通知中心",
   "family.settled": "这件事已经处理完了",
+  "family.expired": "{day}的询问已过期。您的回复未保存，请联系中心",
   "family.days": "最近 14 天",
   "family.day_state": "{day}的状态：{state}",
   "family.legend": "各日的含义",

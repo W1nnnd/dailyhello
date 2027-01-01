@@ -385,8 +385,8 @@ class FamilySeniorOut(BaseModel):
     senior_id: int
     name: str
     days: list[FamilyDayOut]
-    open_escalation_id: int | None
-    family_reply: Literal["reached_ok", "not_reached"] | None  # the family's answer on the open case, if any
+    open_escalation_id: int | None  # today's open case with a recorded family notice, in Singapore time
+    family_reply: Literal["reached_ok", "not_reached"] | None  # the reply to that question, if any
 
 
 # --- volunteer tasks and the today board ---------------------------------------------------------------------------

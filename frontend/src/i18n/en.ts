@@ -343,6 +343,7 @@ export const en = {
   "family.ask.failed": "We could not send your answer. Please try again",
   "family.thanks": "Thank you. We have told the centre",
   "family.settled": "This has already been settled",
+  "family.expired": "The request for {day} has expired. Your reply was not saved. Please contact the centre",
   "family.days": "Last 14 days",
   "family.day_state": "{day}: {state}",
   "family.legend": "What the days mean",

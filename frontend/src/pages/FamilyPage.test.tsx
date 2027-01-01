@@ -46,6 +46,12 @@ function senior(
 const ALL_WELL = senior("CHECKED_IN", null, "2026-11-30T23:42:00Z");
 const ALERTED = senior("FAMILY_ALERTED", 77);
 
+function nextDaySenior(state: DayState, open: number | null = null) {
+  const next = senior(state, open);
+  next.days = [...ALERTED.days.slice(1), { day: "2026-12-02", state, checked_in_at: null }];
+  return next;
+}
+
 /** A native date field set the way a picker sets it: the whole value at once. */
 function setDate(input: HTMLElement, value: string) {
   fireEvent.change(input, { target: { value } });
@@ -222,6 +228,30 @@ test("a case already closed says so and reloads the card", async () => {
   expect(await main().findByText("Checked in at 10:03")).toBeInTheDocument();
   expect(requestsTo(fetchMock, "GET /api/family/seniors")).toHaveLength(2);
   expect(main().queryByRole("button", { name: "I reached them, they're OK" })).not.toBeInTheDocument();
+});
+
+test("a new day's question can be answered after an expired reply, with a dated warning in Chinese", async () => {
+  let now = ALERTED;
+  const api = familyApi({
+    "GET /api/family/seniors": () => [now],
+    "GET /api/me/messages": [],
+    "POST /api/escalations/77/family-reply": () => {
+      now = nextDaySenior("FAMILY_ALERTED", 78);
+      return reply(409, { error: "family_prompt_expired", message: "Expired" });
+    },
+    "POST /api/escalations/78/family-reply": () => {
+      now = nextDaySenior("CLOSED");
+      return { id: 78, family_reply: "reached_ok" };
+    },
+  });
+  renderAt("/family", { lang: "zh" });
+  await userEvent.click(await main().findByRole("button", { name: "我联系不上" }));
+  expect(await main().findByRole("alert")).toHaveTextContent("12月1日的询问已过期。您的回复未保存，请联系中心");
+  await userEvent.click(await main().findByRole("button", { name: "我联系上了，长者平安" }));
+  await main().findByText("今天已处理");
+  expect(main().queryByRole("alert")).toBeNull();
+  expect(requestsTo(api, "POST /api/escalations/77/family-reply")).toEqual([{ reply: "not_reached" }]);
+  expect(requestsTo(api, "POST /api/escalations/78/family-reply")).toEqual([{ reply: "reached_ok" }]);
 });
 
 const NOTICES: MessageOut[] = [
@@ -825,6 +855,46 @@ describe("family updates from another device", () => {
     expect(main().queryByRole("alert")).toBeNull();
     expect(main().getByText("No notices yet")).toBeInTheDocument();
     expect(main().getByText("Checked in at 07:42")).toBeInTheDocument();
+  });
+
+  test("an expired prompt stays disabled when the reload fails, then polling picks up the new case", async () => {
+    let reads = 0;
+    familyApi({
+      "GET /api/family/seniors": () => {
+        if (++reads === 1) return [ALERTED];
+        return reads === 2 ? reply(503) : [nextDaySenior("FAMILY_ALERTED", 78)];
+      },
+      "GET /api/me/messages": [],
+      "POST /api/escalations/77/family-reply": reply(409, { error: "family_prompt_expired", message: "Expired" }),
+    });
+    renderAt("/family");
+    fireEvent.click(await main().findByRole("button", { name: "I can't reach them" }));
+    await waitFor(() => expect(main().getAllByRole("alert")).toHaveLength(2));
+    expect(main().getByText(/The request for 1 Dec has expired/)).toHaveTextContent("Your reply was not saved. Please contact the centre");
+    expect(main().queryByText("This has already been settled")).toBeNull();
+    expect(main().queryByRole("button", { name: "I can't reach them" })).toBeNull();
+    await advance();
+    expect(main().getByRole("button", { name: "I can't reach them" })).toBeEnabled();
+  });
+
+  test("a successful reply cannot be sent twice on reload failure or carried into a new day", async () => {
+    let reads = 0;
+    familyApi({
+      "GET /api/family/seniors": () => {
+        if (++reads === 1) return [ALERTED];
+        return reads === 2 ? reply(503) : [nextDaySenior("FAMILY_ALERTED", 78)];
+      },
+      "GET /api/me/messages": [],
+      "POST /api/escalations/77/family-reply": { id: 77, family_reply: "reached_ok" },
+    });
+    renderAt("/family");
+    fireEvent.click(await main().findByRole("button", { name: "I reached them, they're OK" }));
+    await main().findByRole("alert");
+    expect(main().getByText("Thank you. We have told the centre")).toBeInTheDocument();
+    expect(main().queryByRole("button", { name: "I can't reach them" })).toBeNull();
+    await advance();
+    expect(main().queryByText("Thank you. We have told the centre")).toBeNull();
+    expect(main().getByRole("button", { name: "I can't reach them" })).toBeEnabled();
   });
 
   test("polls pause during a reply and resume after the normal post-save refresh", async () => {

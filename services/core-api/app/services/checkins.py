@@ -178,6 +178,10 @@ def family_reply(session: Session, escalation: Escalation, family_user: User, re
     session.refresh(escalation, with_for_update=True)
     if escalation.closed_at is not None:
         raise Conflict("escalation_closed", text("error.escalation_closed"))
+    # A tab can outlive the Singapore day. The centre still owns outstanding work
+    # after midnight, and a staff-only case never asked the family a question.
+    if escalation.day != sgt_day(now) or escalation.family_notified_at is None:
+        raise Conflict("family_prompt_expired", text("error.family_prompt_expired"))
     senior = session.get(Senior, escalation.senior_id)
     escalation.family_reply = reply
     escalation.family_reply_at = now
@@ -395,8 +399,11 @@ def family_view(session: Session, family: User, now: datetime) -> list[FamilySen
         days = _days_back(senior, today, FAMILY_VIEW_DAYS) or [today]
         rows = [FamilyDayOut(day=day, state=day_state(snapshot, now).value, checked_in_at=snapshot.checked_in_at)
                 for day, snapshot, _ in _day_snapshots(session, senior, days)]
-        open_escalation = session.scalars(select(Escalation).where(
-            Escalation.senior_id == senior_id, Escalation.closed_at.is_(None)).order_by(Escalation.day.desc())).first()
+        # The derived day state can change before the tick. Only a recorded
+        # notification for today can supply an answer target for today's card.
+        open_escalation = session.scalar(select(Escalation).where(
+            Escalation.senior_id == senior_id, Escalation.day == today,
+            Escalation.family_notified_at.is_not(None), Escalation.closed_at.is_(None)))
         out.append(FamilySeniorOut(senior_id=senior_id, name=senior.user.name, days=rows,
                                    open_escalation_id=open_escalation.id if open_escalation else None,
                                    family_reply=open_escalation.family_reply if open_escalation else None))

@@ -60,13 +60,26 @@ function todayWords(day: FamilyDayOut, t: Translate): string {
 /** Today's states in which the family is still asked: the hour may have passed, but they can still answer. */
 const ASKING: DayState[] = ["FAMILY_ALERTED", "CENTRE_ALERTED"];
 
-/** Whether the family is being asked about this senior today: "Can you reach them?" with its answers. */
-function asked(senior: FamilySeniorOut): boolean {
-  const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1];
-  return senior.open_escalation_id !== null && today !== undefined && ASKING.includes(today.state);
+type Outcome = {
+  day: string;
+  id: number;
+  kind: "thanks" | "settled" | "expired" | "failed";
+  reply: FamilyReply;
+};
+
+// A closed case loses its open ID. Keep its acknowledgement for that day only.
+function currentOutcome(senior: FamilySeniorOut, outcome?: Outcome) {
+  if (!outcome || outcome.day !== senior.days[senior.days.length - 1]?.day) return undefined;
+  return senior.open_escalation_id === null || senior.open_escalation_id === outcome.id ? outcome : undefined;
 }
 
-type Outcome = { kind: "thanks"; reply: FamilyReply } | { kind: "settled" } | { kind: "failed" };
+function asked(senior: FamilySeniorOut, outcome?: Outcome): boolean {
+  const today = senior.days[senior.days.length - 1];
+  if (senior.open_escalation_id === null || !today || !ASKING.includes(today.state)) return false;
+  // A failed reload keeps the previous list. Only a failed send or a follow-up can still be answered.
+  const current = currentOutcome(senior, outcome);
+  return !current || current.kind === "failed" || (current.kind === "thanks" && current.reply === "not_reached");
+}
 
 export default function FamilyPage() {
   const { t } = useI18n();
@@ -80,16 +93,20 @@ export default function FamilyPage() {
 
   async function answer(senior: FamilySeniorOut, escalationId: number, reply: FamilyReply) {
     setSending({ id: senior.senior_id, reply });
-    let outcome: Outcome;
+    const day = senior.days[senior.days.length - 1].day;
+    let kind: Outcome["kind"];
     try {
       await postJson<FamilyEscalationOut>(`/api/escalations/${escalationId}/family-reply`, { reply });
-      outcome = { kind: "thanks", reply };
+      kind = "thanks";
     } catch (err) {
-      outcome = err instanceof ApiError && err.status === 409 ? { kind: "settled" } : { kind: "failed" };
+      const conflict = err instanceof ApiError && err.status === 409 ? err.error : null;
+      if (conflict === "family_prompt_expired") kind = "expired";
+      else if (conflict === "escalation_closed" || conflict === "conflict") kind = "settled";
+      else kind = "failed";
     }
-    setOutcomes((all) => ({ ...all, [senior.senior_id]: outcome }));
+    setOutcomes((all) => ({ ...all, [senior.senior_id]: { kind, day, id: escalationId, reply } }));
     setSending(null);
-    if (outcome.kind !== "failed") {
+    if (kind !== "failed") {
       await load();
       setNoticesKey((k) => k + 1);
     }
@@ -125,7 +142,7 @@ export default function FamilyPage() {
   // The sky of the centre's hour (the device's until the centre's clock answers), the scene of the same hour. While
   // the family is asked, the day sky, so the question's bold yellow is the only yellow on the screen; and on a phone
   // the band gives its scene up (action-first, in member.css), so the question starts near the top.
-  const askOpen = seniors?.some(asked) ?? false;
+  const askOpen = seniors?.some((s) => asked(s, outcomes[s.senior_id])) ?? false;
   const time = askOpen ? "day" : timeOfDayFor(clock ?? null);
   return (
     <MemberPage narrow>
@@ -161,8 +178,9 @@ function SeniorCard({
   const { t, fmt } = useI18n();
   const today: FamilyDayOut | undefined = senior.days[senior.days.length - 1]; // none for a senior enrolled just now
   const openId = senior.open_escalation_id;
-  const asking = asked(senior);
-  const toldCentre = senior.family_reply === "not_reached";
+  const asking = asked(senior, outcome);
+  const current = currentOutcome(senior, outcome);
+  const toldCentre = senior.family_reply === "not_reached" || (current?.kind === "thanks" && current.reply === "not_reached");
   const titleId = `senior-${senior.senior_id}`;
   const look = today ? LOOK[today.state] : NO_DAYS;
   const shown = [...new Map(senior.days.map((d) => [LOOK[d.state].word, LOOK[d.state]])).values()];
@@ -204,7 +222,7 @@ function SeniorCard({
               </button>
             )}
           </div>
-          {outcome?.kind === "failed" && (
+          {current?.kind === "failed" && (
             <p className="alert by-words" role="alert">
               <Words text={t("family.ask.failed")} />
             </p>
@@ -212,7 +230,7 @@ function SeniorCard({
         </section>
       )}
 
-      {outcome?.kind === "thanks" && outcome.reply === "reached_ok" && (
+      {current?.kind === "thanks" && current.reply === "reached_ok" && (
         <p className="member-done state-ok" role="status">
           <IconCheck />
           <span className="by-words">
@@ -220,9 +238,14 @@ function SeniorCard({
           </span>
         </p>
       )}
-      {outcome?.kind === "settled" && (
+      {current?.kind === "settled" && (
         <p className="alert by-words" role="alert">
           <Words text={t("family.settled")} />
+        </p>
+      )}
+      {outcome?.kind === "expired" && (
+        <p className="alert by-words" role="alert">
+          <Words text={t("family.expired", { day: fmt.dayParts(outcome.day).short })} />
         </p>
       )}
 
