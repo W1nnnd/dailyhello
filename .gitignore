@@ -11,3 +11,5 @@ test-results/
 playwright-report/
 .taste-skill/
 .superpowers/
+output/playwright/
+output/demo-sms/

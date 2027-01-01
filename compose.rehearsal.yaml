@@ -1,0 +1,26 @@
+# Used only by rehearse.sh. Do not expose classroom data or services to the LAN.
+services:
+  core-api:
+    ports: !override
+      - "127.0.0.1:8102:8000"
+    environment:
+      FRONTEND_ORIGIN: http://127.0.0.1:5175
+      SECRET_KEY: rehearsal-only-separate-signing-key-localhost
+  hawker-directory:
+    ports: !reset []
+  frontend:
+    # Keep matching Linux dependencies for an offline restart after the first online rehearsal.
+    command:
+      - sh
+      - -ec
+      - |
+        if ! test -x node_modules/.bin/vite || ! sha256sum -c node_modules/.rehearsal-inputs >/dev/null 2>&1; then
+          npm ci --no-audit --no-fund
+          sha256sum package.json package-lock.json > node_modules/.rehearsal-inputs
+        fi
+        exec npm run dev -- --host
+    ports: !override
+      - "127.0.0.1:5175:5173"
+    environment:
+      VITE_API_BASE_URL: http://127.0.0.1:8102
+      VITE_REHEARSAL: "true"
