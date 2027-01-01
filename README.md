@@ -7,6 +7,64 @@ donors pledge goods that the centre gives out. This is a coursework prototype: e
 - Design: [docs/原型设计.md](docs/原型设计.md)
 - Development plan: [docs/开发计划.md](docs/开发计划.md)
 
+## Classroom build and current source
+
+The [classroom build](https://github.com/W1nnnd/dailyhello/tree/7ec343e4a3a62a856e4616a9dac512fc15a130dd) runs in a
+[single Docker service](deploy/classroom/README.md) with separate credentials and fictional records.
+The sample resets when the service restarts. Staff advance its clock to trigger checks.
+No scheduled job or outbound SMS is required.
+
+The current source accepts a family reply only for an open case with a family notice on the current
+Singapore date. After midnight an old tab asks the relative to contact the centre. Staff can still
+follow up the previous case. See the [API tests](services/core-api/tests/api/test_family_day.py)
+and [family page tests](frontend/src/pages/FamilyPage.test.tsx).
+
+## CN7021 rehearsal
+
+Use Docker with a current Compose plugin (2.24.4 or newer for YAML overrides). Run from this directory.
+
+```bash
+./rehearse.sh
+```
+
+Open [the rehearsal page](http://127.0.0.1:5175/demo) at that exact address. Each of the five links opens a separate sign-in tab.
+Use the [demo credentials](#demo-data). The links fill in fictional identifiers only. The role appears in the
+tab title after sign-in. This launcher is available only in the opt-in Vite development environment.
+
+The separate `dailyhello-rehearsal` project exposes only the frontend and [core API](http://127.0.0.1:8102/api/health)
+on loopback. On startup, the script checks the frontend and the database-backed centre list. From inside
+the core container it checks the demo date and looks for an available lunch menu using the directory token.
+Repeat with **`./rehearse.sh check`** while the services are running. This command makes no changes.
+An unavailable service or missing menu gives a non-zero exit code. A different opening scene gives a warning
+so you can continue a previous rehearsal. The check samples Tan, Lim and Rajan, and does not test sign-in or stock.
+Use the lunch option printed by the command if the usual centre is closed. `./rehearse.sh logs` shows startup problems.
+`./rehearse.sh stop` stops the rehearsal services. Use `./rehearse.sh resume` to restart existing containers without
+a rebuild. Prepare with an internet connection first. Matching dependencies are reused on restart.
+Both startup commands keep the previous rehearsal.
+**Only when ready to discard that run**, use `./rehearse.sh reset` with the services running. It rebuilds the rehearsal
+centre, including all its accounts and history. Close the old role tabs and sign in again. The development database
+on the standard stack is separate.
+
+### Optional free SMS test
+
+The app keeps its simulated outbox and in-app alerts. Only a presenter running
+[`scripts/demo_sms.py`](scripts/demo_sms.py) in a separate terminal can request one real test.
+The script uses Python 3.9+ and its standard library. The demo clock, web app, seed and scheduler cannot send SMS.
+
+1. Preview the generic English message offline with `python3 scripts/demo_sms.py`.
+2. During the 10:00 scene, before Mei Ling responds, run `python3 scripts/demo_sms.py --check`.
+   Enter the [demo family password](#demo-data) when prompted. This checks the demo API only.
+3. Only if you want to receive the test on your **own** Singapore mobile, run
+   `python3 scripts/demo_sms.py --send` against the same API. Confirm at the prompt.
+   [Textbelt](https://textbelt.com/) receives that number and the fixed test text. No case data is sent.
+
+The script uses the public `textbelt` key and has no automatic retries or paid fallback.
+Delivery depends on provider coverage and quota. Check your carrier terms before sending.
+You can complete the whole rehearsal using the simulated outbox.
+One request attempt per project copy per actual Singapore date is recorded by an empty file in
+`output/demo-sms/`, including when the outcome is unknown. The script never marks a message as delivered.
+Run its offline tests separately with `python3 -m unittest discover -s scripts -p 'test_demo_sms.py'`.
+
 ## Parts
 
 | Part | Folder | Host port | What it does |
@@ -17,7 +75,7 @@ donors pledge goods that the centre gives out. This is a coursework prototype: e
 
 The database (`db`) publishes no host port.
 
-## Run locally
+## Run locally for development
 
 You only need Docker.
 
@@ -32,15 +90,16 @@ docker compose up --build
 ## Demo data
 
 A fresh `docker compose up` migrates the database and, if there is no demo centre yet, builds one
-(`python -m app.seed.reset_demo --if-missing`). `docker-compose.yml` also sets `DEMO_MODE: "true"`, as the deployed
-demo does, which turns on the reset route described under Deploy. To wipe and rebuild it before a rehearsal or a recording:
+(`python -m app.seed.reset_demo --if-missing`). `docker-compose.yml` sets `DEMO_MODE: "true"`, which enables the
+reset route described under Deploy. **For the isolated rehearsal on port 5175 use only `./rehearse.sh reset`.**
+The following command deletes and rebuilds the demo centre on the **regular development stack**.
 
 ```bash
 docker compose exec core-api python -m app.seed.reset_demo
 ```
 
 It runs as the database owner, deletes only the demo centre and everything in it (other centres are never touched),
-rebuilds it, and sets the demo clock to 08:00 Singapore time today. It prints the logins:
+rebuilds it, and sets the demo clock to about 08:00 Singapore time today (nearest minute offset). It prints the logins:
 
 | Who | Login | Secret |
 |---|---|---|
@@ -61,7 +120,32 @@ in the development plan (`docs/开发计划.md`).
 ### The demo clock
 
 For a rehearsal or a recording, staff can move the demo centre's clock from the bar at the top of staff pages:
-08:30 (Mdm Tan checks in), 10:00 (Mr Lim's daughter is told), 11:00 (the centre is alerted), and Real time to go back.
+08:30 (Mdm Tan checks in), 10:00 (Mr Lim's daughter is told), 11:00 (the centre is alerted after an hour of silence)
+and 12:00 (lunch delivery). Real time restores the actual clock. No clock button undoes transactions.
+Select each time in sequence. Jumping straight to 11:00 sends the first family notice at 11:00.
+
+The board, task list, donation records, messages and other role views reload on focus. In the isolated rehearsal,
+a successful business change also signals other tabs of the same origin to refetch, even on a split screen.
+Only a timestamp crosses tabs. Authentication stays in each tab's session storage. Clients on different devices
+do not receive this signal.
+
+### Optional Chrome acceptance test
+
+The browser test creates an order, visits, a pledge and stock movements in a **fresh rehearsal**. Run it before
+preparing the five recording tabs. It needs Node 22, Google Chrome and Playwright. The commands below keep the
+optional browser tooling in a temporary directory and leave the app's dependencies alone.
+
+```bash
+tools_dir=$(mktemp -d)
+npm install --prefix "$tools_dir" --no-save playwright@1.62.1
+NODE_PATH="$tools_dir/node_modules" node scripts/check-rehearsal.cjs
+```
+
+It uses only the isolated local address, opens the five links, submits the real sign-in forms and checks the
+handover, lunch, activity log and the donor's view. It never resets data. After a successful test, reset
+the rehearsal centre as described above before recording. To capture 23 steps at three widths, use
+`scripts/inspect-rehearsal.cjs` **in place of** `scripts/check-rehearsal.cjs` in the command. It runs the same scenario
+and saves screenshots and measurements in `output/playwright/story/`.
 
 ### Recording the demo in English
 
@@ -134,10 +218,21 @@ hawker-directory tests, then type-checks, tests and builds the frontend. The las
 when everything passes. Tests run in their own Docker Compose project (`dailyhello-test`), so they never touch
 your local data.
 
-## Deploy (cost: zero)
+### Replay the volunteer lookup tests
 
-Everything runs on free plans: three Render services (from `render.yaml`) and one Neon database. Keep them running
-until at least 28 February 2027 (submission, Q&A and the marking period).
+With Node 22, installed frontend dependencies (`cd frontend && npm ci`) and a full clone, run
+`bash scripts/replay-dh01.sh` from the repository root. The script extracts two historical versions
+into a temporary directory and runs the same three frontend tests against each version. It prints
+the directory containing the results. The original build (`c9f4984`) passes routine dispatch and
+fails both recovery tests. The classroom build (`7ec343e`) passes all three. These comparisons
+use mock responses and run separately from the current regression suite.
+
+## Deployment plan
+
+The following sections describe an **optional alternative** with three Render services and a Neon
+database. The live classroom uses [one service](deploy/classroom/README.md). Skip this Blueprint, the database
+setup and the scheduled workflows for the classroom. Applying them would create additional resources.
+Review plans, quota, access controls and seed credentials before considering a separate deployment.
 
 ### 1. Neon database
 
@@ -198,9 +293,9 @@ In the GitHub repository, open **Settings → Secrets and variables → Actions*
 
 Until both are set, the two scheduled workflows below print a message and stop without error.
 
-Both scheduled workflows are switched off in GitHub until the app is deployed. Once the secrets are set, switch each
-back on: **Actions → Tick → Enable workflow**, and the same for **Reset demo data**. From a terminal:
-`gh workflow enable tick.yml` and `gh workflow enable reset-demo.yml`.
+The repository review on 3 December 2026 found both scheduled workflows disabled. Check the Actions tab before
+relying on either one. Enable them only for a dedicated demo whose data can be replaced each morning.
+Local rehearsals use the staff clock and need neither GitHub scheduling nor an external deployment.
 
 ### 4. Reset the demo data once
 
@@ -248,6 +343,8 @@ If the SPA rewrite in `render.yaml` is not applied (refreshing `/staff/outbox` g
 
 ## The scheduled tick and the nightly reset
 
+These workflows are for the optional deployment. They are not configured for the classroom origin.
+
 Two GitHub Actions workflows call core-api with the `X-Service-Token` header:
 
 | Workflow | File | When (UTC) | Singapore time | What it does |
@@ -255,8 +352,8 @@ Two GitHub Actions workflows call core-api with the `X-Service-Token` header:
 | Tick | `.github/workflows/tick.yml` | `*/10 0-7 * * *` | every 10 minutes, 08:00 to 15:59 | `POST /api/internal/tick`: tells family about a missed check-in, alerts the centre when family has not replied in 60 minutes, opens a case for a missed check-in of the last three days that no run reached, voids stale pledges |
 | Reset demo data | `.github/workflows/reset-demo.yml` | `55 23 * * *` | 07:55 every day | `POST /api/internal/reset-demo`: rebuilds the demo centre with its clock at 08:00 |
 
-So each morning the demo starts again at 08:00 with only Mdm Tan and Mr Lim still to check in, and a visitor during
-the day sees the alerts arrive in real time. Both can also be started by hand from the Actions tab.
+When enabled and successful, the nightly reset rebuilds the sample with only Mdm Tan and Mr Lim still to
+check in. Scheduled runs may be late. Both workflows can also be started by hand once enabled.
 
 The plan says the tick runs every 10 minutes. It is limited to these hours because every Actions run is billed as at
 least one minute: 48 tick runs and 1 reset a day is about 1,470 minutes a month, inside the 2,000 free minutes a month of a
@@ -288,12 +385,18 @@ off and remove the reset workflow.
 - Snapshot taken on 2026-11-26, under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence).
   Details: `services/hawker-directory/data/SOURCE.md`.
 - Stalls, dishes and prices are simulated; they are not NEA data.
-- Text messages are simulated: nothing is really sent. Staff see every message in the Outbox.
+- Staff see simulated SMS in **Outbox → Sent texts** and their own in-app alerts in **Outbox → My notices**. The [optional SMS test](#optional-free-sms-test) is separate and does not change these records.
 
 ## Privacy
 
-- Only what the centre needs to look after a senior is stored: contact details, family contacts, check-ins, meals and requests.
-- Every time staff open a senior's record, it is written to the audit log.
+- Care records include contact details, family contacts, check-ins, meals and requests.
+- Volunteer addresses are shown on current assignments only. New task notifications omit addresses. The API masks
+  the old English and Chinese assignment formats on read. Previously stored originals remain in the database.
+- Donor counts use **Allocated** for goods already reserved or delivered. Allocation alone does not prove delivery.
+- The staff register (`GET /api/seniors`) returns only the ID, name, phone, address, check-in start and end,
+  dietary flags and contact count. It omits coordinates, weekly credit, consent time and both kinds of notes.
+  Opening a full record (`GET /api/seniors/{id}`) writes an audit entry. Staff can retry a failed volunteer
+  lookup in Follow up without fetching the profile again.
 - Mood and staff notes are for centre staff only; volunteers, family and donors never see them.
 
 ## Known limits
@@ -301,7 +404,7 @@ off and remove the reset workflow.
 - One centre only.
 - Text messages are simulated (see the Outbox).
 - A senior's SVY21 coordinates are typed in by hand, from OneMap.
-- The scheduled tick runs only from 08:00 to 16:00 Singapore time (see above).
+- When enabled, the scheduled checks run every ten minutes from 08:00 through 15:50 Singapore time.
 - A family contact cannot be removed or replaced once added. A contact linked by mistake keeps seeing that senior's
   check-ins until the link is deleted in the database.
 - Chinese uses the device's own fonts; no Chinese font is downloaded, so the shapes of the characters differ a
@@ -311,5 +414,5 @@ off and remove the reset workflow.
 - Hawker centre names are not translated: a Chinese reader sees them as NEA publishes them. Anything a person typed
   (a name, a note, an address) is shown as it was typed.
 - The Chinese wording was written without a review by a second reader.
-- The activity log shows the latest 200 entries only, and cannot be filtered by senior or by action. A centre with
-  many seniors fills that in less than a day.
+- Activity searches only the rows currently loaded by displayed name or action. It starts with 50 entries.
+  Show more extends the search to at most 200. Older history requires a separate retrieval tool.
