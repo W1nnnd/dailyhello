@@ -27,9 +27,8 @@ export function DaysWords({ text }: { text: string }) {
   const parts = text.split(/( to |至)/); // the odd ones are the joiners
   return (
     <>
-      {parts.map((p, i) => (
-        <span key={i}>{i % 2 === 1 ? p : <span className="nobreak">{p}</span>}</span>
-      ))}
+      {/* Keep the spaces around "to" as text between dates in the accessible name. */}
+      {parts.map((part, i) => i % 2 ? part : <span key={i} className="nobreak">{part}</span>)}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { render, screen } from "@testing-library/react";
 
 import { BrandMark } from "../Brand";
@@ -188,19 +189,20 @@ test("the spot pictures of the services say which they are, for the pages' tests
 
 test("the category lookup needs no Object.hasOwn (Safari before 15.4) and ignores names every object inherits", () => {
   const original = Object.hasOwn;
-  const shown = (code: string) => {
-    const { container, unmount } = render(<CategoryPicture code={code} />);
-    const name = container.querySelector("svg")!.getAttribute("data-picture");
-    unmount();
-    return name;
-  };
-  let names: (string | null)[] = [];
-  // An older iPhone: the API is not there at all (put back before asserting: the test runner's own equality uses it).
+  // The DOM emulator itself requires Object.hasOwn. Render just the application without that API.
+  let html: string[];
   delete (Object as { hasOwn?: unknown }).hasOwn;
   try {
-    names = ["rice", "kettle", "walking_frame", "toString", "constructor", "__proto__"].map(shown);
+    html = ["rice", "kettle", "walking_frame", "toString", "constructor", "__proto__"].map((code) =>
+      renderToStaticMarkup(<CategoryPicture code={code} />),
+    );
   } finally {
     Object.hasOwn = original;
   }
+  const names = html.map((markup) => {
+    const node = document.createElement("div");
+    node.innerHTML = markup;
+    return node.querySelector("svg")!.getAttribute("data-picture");
+  });
   expect(names).toEqual(["rice", "kettle", "box", "box", "box", "box"]);
 });
